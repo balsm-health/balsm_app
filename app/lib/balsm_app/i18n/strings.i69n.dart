@@ -1750,6 +1750,8 @@ class CommonStrings implements i69n.I69nMessageBundle {
   String get ph_country_search => "Search name or code";
   String get ph_no_match => "No matches";
   String ph_country_of(String dial) => "Country code, currently $dial";
+  String get deleted_meanwhile =>
+      "This was deleted while you were editing it, maybe on another phone. Your change was not saved.";
   String get a11y_close => "Close";
   String get a11y_back => "Back";
   String get a11y_next => "Next";
@@ -1897,6 +1899,8 @@ class CommonStrings implements i69n.I69nMessageBundle {
         return ph_no_match;
       case 'ph_country_of':
         return ph_country_of;
+      case 'deleted_meanwhile':
+        return deleted_meanwhile;
       case 'a11y_close':
         return a11y_close;
       case 'a11y_back':
@@ -2569,6 +2573,16 @@ class MedsStrings implements i69n.I69nMessageBundle {
   String adherence_a11y(int taken, String doses) =>
       "Taken $taken of $doses in the last 7 days";
   String get adherence_none => "No doses were scheduled in the last 7 days";
+  String get med_changed_t => "This medicine has changed";
+  String med_changed_b(String name) =>
+      "$name was changed while you were editing it, maybe on another phone. Which one is right?";
+  String get med_stopped_t => "This medicine was stopped";
+  String med_stopped_b(String name) =>
+      "$name was stopped or deleted while you were editing it, maybe on another phone. What is right?";
+  String get med_leave_stopped => "Leave it stopped";
+  String get med_still_taken => "It’s still taken, like this:";
+  String get med_as_stored => "Saved now";
+  String get med_as_typed => "What you entered";
   String dose_twice(String times) => "Logged as taken more than once: $times";
   String dose_differs(String entries) => "Recorded differently: $entries";
   String get dose_differs_q =>
@@ -2788,6 +2802,22 @@ class MedsStrings implements i69n.I69nMessageBundle {
         return adherence_a11y;
       case 'adherence_none':
         return adherence_none;
+      case 'med_changed_t':
+        return med_changed_t;
+      case 'med_changed_b':
+        return med_changed_b;
+      case 'med_stopped_t':
+        return med_stopped_t;
+      case 'med_stopped_b':
+        return med_stopped_b;
+      case 'med_leave_stopped':
+        return med_leave_stopped;
+      case 'med_still_taken':
+        return med_still_taken;
+      case 'med_as_stored':
+        return med_as_stored;
+      case 'med_as_typed':
+        return med_as_typed;
       case 'dose_twice':
         return dose_twice;
       case 'dose_differs':
@@ -7424,6 +7454,7 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get rv_plan_times => "times";
   String get rv_plan_dates => "dates";
   String get rv_plan_controlled => "controlled medicine";
+  String get rv_plan_note => "note";
   String get rv_plan_nothing => "nothing Balsm can show";
   String get md_no_dose => "No amount";
   String md_daily(String times) => "Every day at $times";
@@ -7437,6 +7468,7 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String md_last(String day) => "Last day: $day";
   String md_stopped(String day) => "Stopped. Last day: $day";
   String get md_open => "No end date";
+  String md_note(String note) => "Note: $note";
   String get md_asked => "Two versions. Choose the right one above.";
   String md_stale(String when) => "Last synced $when";
   String get md_never => "Not synced on this phone yet";
@@ -8100,6 +8132,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return rv_plan_dates;
       case 'rv_plan_controlled':
         return rv_plan_controlled;
+      case 'rv_plan_note':
+        return rv_plan_note;
       case 'rv_plan_nothing':
         return rv_plan_nothing;
       case 'md_no_dose':
@@ -8122,6 +8156,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return md_stopped;
       case 'md_open':
         return md_open;
+      case 'md_note':
+        return md_note;
       case 'md_asked':
         return md_asked;
       case 'md_stale':

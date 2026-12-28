@@ -22,6 +22,7 @@ import '../storage_target.dart';
 import '../widgets/data_loc_pill.dart';
 import '../widgets/delete_kit.dart';
 import '../widgets/entry_attribution.dart';
+import '../widgets/med_changed_question.dart';
 import '../widgets/med_plan_form.dart';
 import 'family/profile_bar.dart';
 
@@ -104,20 +105,16 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
   void _announce(String message) =>
       unawaited(SemanticsService.sendAnnouncement(View.of(context), message, AppScope.of(context).dir));
 
-  Future<void> _addMedication(UserId userId, Medication med) async {
+  Future<MedicationEditQuestion?> _addMedication(UserId userId, Medication med) async {
     await ref.read(addMedicationUseCaseProvider(userId)).call(med);
-    if (!mounted) return;
-    ref
-      ..invalidate(todayDosesProvider)
-      ..invalidate(medicationListProvider);
+    if (mounted) _reload();
+    return null;
   }
 
-  Future<void> _editMedication(UserId userId, Medication med) async {
-    await ref.read(editMedicationUseCaseProvider(userId)).call(med);
-    if (!mounted) return;
-    ref
-      ..invalidate(todayDosesProvider)
-      ..invalidate(medicationListProvider);
+  Future<MedicationEditQuestion?> _editMedication(UserId userId, Medication med, Medication? since) async {
+    final question = await ref.read(editMedicationUseCaseProvider(userId)).call(med, since: since);
+    if (mounted) _reload();
+    return question;
   }
 
   /// Asks before ending [meds]; nothing changes on Cancel.
@@ -180,8 +177,12 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
       name: 'meds/edit',
       size: SheetSize.lg,
       textDirection: s.dir,
-      builder: (_) =>
-          _AddMedSheet(s: s, userId: userId, initial: med, onSave: (edited) => _editMedication(userId, edited)),
+      builder: (_) => _AddMedSheet(
+        s: s,
+        userId: userId,
+        initial: med,
+        onSave: (edited, since) => _editMedication(userId, edited, since),
+      ),
     );
   }
 
@@ -193,7 +194,7 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
       name: 'meds/add',
       size: SheetSize.lg,
       textDirection: s.dir,
-      builder: (_) => _AddMedSheet(s: s, userId: userId, onSave: (med) => _addMedication(userId, med)),
+      builder: (_) => _AddMedSheet(s: s, userId: userId, onSave: (med, _) => _addMedication(userId, med)),
     );
   }
 
@@ -1092,7 +1093,10 @@ class _AddMedSheet extends ConsumerStatefulWidget {
   final PatientAppState s;
   final UserId userId;
   final Medication? initial;
-  final Future<void> Function(Medication med) onSave;
+
+  /// Stores the medication, which was the second one when the form opened on
+  /// it, or returns what has to be asked first.
+  final Future<MedicationEditQuestion?> Function(Medication med, Medication? since) onSave;
   @override
   ConsumerState<_AddMedSheet> createState() => _AddMedSheetState();
 }
@@ -1101,18 +1105,40 @@ class _AddMedSheetState extends ConsumerState<_AddMedSheet> {
   /// This sheet's own draft, gone when it closes.
   late final MedPlanKey _key = (form: Object(), initial: widget.initial);
   bool get _editing => widget.initial != null;
+  late final MedPlanDraft _opened;
   bool _saving = false;
   bool _done = false;
 
+  /// Set when another phone changed the medicine while the form was open.
+  MedicationEditQuestion? _question;
+
   PatientAppState get s => widget.s;
+
+  @override
+  void initState() {
+    super.initState();
+    _opened = ref.read(medPlanDraftProvider(_key));
+  }
 
   Future<void> _submit() async {
     final draft = ref.read(medPlanDraftProvider(_key));
     if (!draft.isNamed || _saving) return;
+    final initial = widget.initial;
+    // Untouched, it says exactly what it opened with.
+    await _store(initial != null && draft == _opened ? initial : draft.toMedication(widget.userId), since: initial);
+  }
+
+  Future<void> _store(Medication med, {Medication? since}) async {
     setState(() => _saving = true);
-    await widget.onSave(draft.toMedication(widget.userId));
+    final question = await widget.onSave(med, since);
     if (!mounted) return;
-    setState(() => _done = true);
+    setState(() {
+      _question = question;
+      _done = question == null;
+    });
+    if (question != null) {
+      return SemanticsService.sendAnnouncement(View.of(context), MedChangedQuestion.titleOf(s, question), s.dir);
+    }
     // The sheet shows a tick and closes on its own; say it was saved.
     unawaited(
       SemanticsService.sendAnnouncement(
@@ -1130,6 +1156,18 @@ class _AddMedSheetState extends ConsumerState<_AddMedSheet> {
     final m = s.strings.meds;
     if (_done) {
       return _SheetChrome(s: s, title: '', child: _Added(s: s, label: _editing ? m.med_changes_saved : m.med_added));
+    }
+    if (_question case final question?) {
+      return _SheetChrome(
+        s: s,
+        title: m.med_edit_title,
+        child: MedChangedQuestion(
+          s: s,
+          question: question,
+          onStored: () async => Navigator.pop(context),
+          onMine: () => _store(question.mine, since: question.stored),
+        ),
+      );
     }
     final draft = ref.watch(medPlanDraftProvider(_key));
     final ready = draft.isNamed && !_saving;

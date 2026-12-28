@@ -179,6 +179,33 @@ void main() {
     expect(await ds.findAll(scope: child), hasLength(1), reason: 'an edit never adds a row');
   });
 
+  group('changed by another phone while the form was open:', () {
+    const id = VaccinationRecordId.value('e1');
+    late VaccinationRecord stored;
+    setUp(() async {
+      final opened = dose('e1');
+      await ds.put(id, opened, scope: child);
+      final use = UpdateVaccinationUseCase(ds);
+      Future<void> save({required int number, required DateTime given, String? clinic}) => use(
+            id: id,
+            vaccine: opened.vaccine,
+            doseNumber: number,
+            administeredOn: given,
+            clinic: clinic,
+            nextDueOn: opened.nextDueOn,
+            now: now,
+            profileId: child,
+            since: opened,
+          );
+      await save(number: opened.doseNumber, given: DateTime.utc(2026, 9, 9), clinic: opened.clinic);
+      await save(number: 4, given: opened.administeredOn, clinic: opened.clinic);
+      stored = (await ds.find(id, scope: child))!;
+    });
+
+    test('its day stays', () => expect(stored.administeredOn, DateTime.utc(2026, 9, 9)));
+    test('the number picked here is stored', () => expect(stored.doseNumber, 4));
+  });
+
   test('DeleteVaccinationUseCase soft-deletes; another account and a closed profile are refused', () async {
     await ds.put(const VaccinationRecordId.value('e1'), dose('e1'), scope: child);
     final use = DeleteVaccinationUseCase(ds);

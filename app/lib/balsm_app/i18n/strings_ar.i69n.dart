@@ -1882,6 +1882,8 @@ class CommonStrings_ar extends CommonStrings {
   String get ph_country_search => "ابحث بالاسم أو الرمز";
   String get ph_no_match => "لا توجد نتائج";
   String ph_country_of(String dial) => "رمز الدولة الحالي: $dial";
+  String get deleted_meanwhile =>
+      "حُذف هذا أثناء التعديل، ربما على هاتف آخر. لم يُحفظ التغيير.";
   String get a11y_close => "إغلاق";
   String get a11y_back => "رجوع";
   String get a11y_next => "التالي";
@@ -2042,6 +2044,8 @@ class CommonStrings_ar extends CommonStrings {
         return ph_no_match;
       case 'ph_country_of':
         return ph_country_of;
+      case 'deleted_meanwhile':
+        return deleted_meanwhile;
       case 'a11y_close':
         return a11y_close;
       case 'a11y_back':
@@ -2774,6 +2778,16 @@ class MedsStrings_ar extends MedsStrings {
   String adherence_a11y(int taken, String doses) =>
       "أُخذت $taken من $doses خلال آخر 7 أيام";
   String get adherence_none => "لا توجد جرعات مجدولة خلال آخر 7 أيام";
+  String get med_changed_t => "تغيّر هذا الدواء";
+  String med_changed_b(String name) =>
+      "تغيّر «$name» أثناء التعديل، ربما على هاتف آخر. أيهما الصحيح؟";
+  String get med_stopped_t => "تم إيقاف هذا الدواء";
+  String med_stopped_b(String name) =>
+      "تم إيقاف «$name» أو حذفه أثناء التعديل، ربما على هاتف آخر. ما الصحيح؟";
+  String get med_leave_stopped => "يبقى متوقفًا";
+  String get med_still_taken => "ما زال مستمرًا، هكذا:";
+  String get med_as_stored => "المحفوظ الآن";
+  String get med_as_typed => "ما أدخلته";
   String dose_twice(String times) => "مسجلة كمأخوذة أكثر من مرة: $times";
   String dose_differs(String entries) => "مسجلة بشكل مختلف: $entries";
   String get dose_differs_q =>
@@ -2993,6 +3007,22 @@ class MedsStrings_ar extends MedsStrings {
         return adherence_a11y;
       case 'adherence_none':
         return adherence_none;
+      case 'med_changed_t':
+        return med_changed_t;
+      case 'med_changed_b':
+        return med_changed_b;
+      case 'med_stopped_t':
+        return med_stopped_t;
+      case 'med_stopped_b':
+        return med_stopped_b;
+      case 'med_leave_stopped':
+        return med_leave_stopped;
+      case 'med_still_taken':
+        return med_still_taken;
+      case 'med_as_stored':
+        return med_as_stored;
+      case 'med_as_typed':
+        return med_as_typed;
       case 'dose_twice':
         return dose_twice;
       case 'dose_differs':
@@ -7793,6 +7823,7 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get rv_plan_times => "المواعيد";
   String get rv_plan_dates => "التواريخ";
   String get rv_plan_controlled => "دواء خاضع للرقابة";
+  String get rv_plan_note => "الملاحظة";
   String get rv_plan_nothing => "لا شيء يمكن عرضه";
   String get md_no_dose => "بلا كمية";
   String md_daily(String times) => "كل يوم الساعة $times";
@@ -7806,6 +7837,7 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String md_last(String day) => "آخر يوم: $day";
   String md_stopped(String day) => "متوقف. آخر يوم: $day";
   String get md_open => "بلا تاريخ انتهاء";
+  String md_note(String note) => "ملاحظة: $note";
   String get md_asked => "له نسختان. يلزم اختيار الصحيحة أعلاه.";
   String md_stale(String when) => "آخر مزامنة $when";
   String get md_never => "لم تتم المزامنة على هذا الهاتف بعد";
@@ -8479,6 +8511,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return rv_plan_dates;
       case 'rv_plan_controlled':
         return rv_plan_controlled;
+      case 'rv_plan_note':
+        return rv_plan_note;
       case 'rv_plan_nothing':
         return rv_plan_nothing;
       case 'md_no_dose':
@@ -8501,6 +8535,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return md_stopped;
       case 'md_open':
         return md_open;
+      case 'md_note':
+        return md_note;
       case 'md_asked':
         return md_asked;
       case 'md_stale':

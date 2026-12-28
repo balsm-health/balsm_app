@@ -146,6 +146,18 @@ class Medication {
   /// True when an end date is set and has passed (medication no longer active).
   bool isExpired() => endDate != null && DateTime.now().isAfter(endDate!);
 
+  /// Whether [other] says the same of the medication: every field a form can
+  /// change, and not who changed it.
+  bool saysTheSameAs(Medication other) =>
+      other.name == name &&
+      other.doseAmount == doseAmount &&
+      other.scheduleType == scheduleType &&
+      other.scheduleConfig == scheduleConfig &&
+      other.startDate == startDate &&
+      other.endDate == endDate &&
+      other.isControlled == isControlled &&
+      other.notes == notes;
+
   /// Validates the invariants of a dose event before it is appended to history.
   ///
   /// A [DoseOutcome.correction] event must reference the original event it

@@ -1043,12 +1043,15 @@ class _AddCareProviderSheetState extends ConsumerState<AddCareProviderSheet> {
       return;
     }
     setState(() => _saving = false);
-    _fail();
+    _fail(result.error);
   }
 
-  void _fail() => ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppScope.of(context).strings.care.care_save_failed(AppScope.of(context).gender))),
-      );
+  void _fail([AppFailure? failure]) {
+    final s = AppScope.of(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(s.saveFailed(failure, orElse: s.strings.care.care_save_failed(s.gender)))),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

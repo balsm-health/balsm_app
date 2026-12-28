@@ -224,6 +224,10 @@ class PatientAppState extends ChangeNotifier {
   /// (e.g. `t(rows[i].key)`). For static keys prefer [strings].
   String t(String key) => tr(key, lang.value);
 
+  /// Why an edit was not saved: what was edited is gone by now, or [orElse].
+  String saveFailed(AppFailure? failure, {required String orElse}) =>
+      failure is NotFoundFailure ? strings.common.deleted_meanwhile : orElse;
+
   /// Locale-aware, compile-time-checked message bundle:
   /// `s.strings.meds.med_snooze15` fails to compile on a typo, whereas
   /// `s.t('meds.med_snooze15')` silently returns the key at runtime.

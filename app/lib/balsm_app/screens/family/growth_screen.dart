@@ -83,7 +83,9 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
       final invalid = result.error is ValidationFailure;
       messenger.showSnackBar(
         SnackBar(
-          content: Text(invalid ? g.invalid(s.gender) : s.strings.family.save_failed(s.gender)),
+          content: Text(
+            invalid ? g.invalid(s.gender) : s.saveFailed(result.error, orElse: s.strings.family.save_failed(s.gender)),
+          ),
         ),
       );
       return;

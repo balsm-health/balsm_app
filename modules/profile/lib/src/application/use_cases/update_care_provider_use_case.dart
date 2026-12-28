@@ -21,7 +21,8 @@ import 'add_care_provider_use_case.dart';
 ///
 /// `provider` is the entry as the form opened on it. What the patient left as
 /// it was there is kept as it is stored now: it may have come from another
-/// phone while the form was open.
+/// phone while the form was open. One that was deleted meanwhile is a
+/// [NotFoundFailure]: saving does not bring it back.
 ///
 /// On-device SQLCipher only: no network call, and no provider detail in logs.
 class UpdateCareProviderUseCase {
@@ -60,8 +61,10 @@ class UpdateCareProviderUseCase {
     }
 
     try {
-      final stored = await _providers.find(provider.id, scope: provider.healthProfileId) ?? provider;
-      String? edited(String? value, String? Function(CareProvider p) of, {int max = AddCareProviderUseCase.maxFieldLength}) =>
+      final stored = await _providers.find(provider.id, scope: provider.healthProfileId);
+      if (stored == null) return AppResult.failure(const NotFoundFailure('care provider'));
+      String? edited(String? value, String? Function(CareProvider p) of,
+              {int max = AddCareProviderUseCase.maxFieldLength}) =>
           editedSince(clean(value, max: max), since: clean(of(provider), max: max), stored: of(stored));
       final updated = CareProvider(
         id: provider.id,

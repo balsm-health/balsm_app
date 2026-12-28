@@ -35,7 +35,10 @@ class _EditRecorder implements EditMedicationUseCase {
   MedicationsDataSource get dao => throw UnimplementedError();
 
   @override
-  Future<void> call(Medication medication) async => edited.add(medication);
+  Future<MedicationEditQuestion?> call(Medication medication, {Medication? since}) async {
+    edited.add(medication);
+    return null;
+  }
 }
 
 void main() {

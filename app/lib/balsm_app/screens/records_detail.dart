@@ -740,7 +740,9 @@ class _AddRecordSheetState extends ConsumerState<_AddRecordSheet> {
     if (!mounted) return;
     if (result.isFailure) {
       setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.strings.records.rec_save_failed(s.gender))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(s.saveFailed(result.error, orElse: s.strings.records.rec_save_failed(s.gender)))),
+      );
       return;
     }
     setState(() {

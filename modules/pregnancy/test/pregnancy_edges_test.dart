@@ -137,6 +137,36 @@ void main() {
     });
   });
 
+  group('the next visit, changed by another phone while its form was open', () {
+    final opened = NextVisit(date: DateTime.utc(2026, 11, 20), time: '10:00', clinic: 'Test Clinic');
+    final moved = NextVisit(date: DateTime.utc(2026, 11, 27), time: '12:30', clinic: 'Test Clinic');
+
+    Future<NextVisit?> after(NextVisit? meanwhile, NextVisit form) async {
+      final ds = source();
+      final p = await start(ds);
+      final records = PregnancyRecordsUseCase(pregnancies: ds, babies: babies);
+      await records.setNextVisit(p.id, meanwhile, motherId: self, now: now);
+      await records.setNextVisit(p.id, form, motherId: self, now: now, since: opened);
+      return (await ds.find(p.id))!.nextVisit;
+    }
+
+    test('keeps its new day when the form was not touched', () async {
+      expect((await after(moved, opened))!.date, moved.date);
+    });
+
+    test('keeps its new day and time when only the clinic was typed', () async {
+      final kept = (await after(moved, NextVisit(date: opened.date, time: '10:00', clinic: 'Other Clinic')))!;
+      expect((kept.date, kept.time, kept.clinic), (moved.date, '12:30', 'Other Clinic'));
+    });
+
+    test('stays removed when the form was not touched', () async => expect(await after(null, opened), isNull));
+
+    test('is there again with what was typed after it was removed', () async {
+      final typed = NextVisit(date: DateTime.utc(2026, 11, 22), time: '10:00', clinic: 'Test Clinic');
+      expect((await after(null, typed))!.date, typed.date);
+    });
+  });
+
   group('value objects', () {
     test('a measurement with over-long own wording is refused', () {
       final result = PregnancyItem.create(

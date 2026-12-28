@@ -1,10 +1,22 @@
 import 'dart:convert';
 
 import 'package:collection/collection.dart';
-import 'package:medications/medications.dart' show DurationKind, ScheduleConfig, ScheduleType;
+import 'package:medications/medications.dart' show DurationKind, Medication, ScheduleConfig, ScheduleType;
 
 import '../../app_state.dart';
 import 'own_sync_words.dart';
+
+/// [medicine]'s plan and note the way sync stores them.
+Map<String, Object?> planOfMedicine(Medication medicine) => {
+      'name': medicine.name,
+      'dose_amount': medicine.doseAmount,
+      'schedule_type': medicine.scheduleType.name,
+      'schedule_config': jsonEncode(medicine.scheduleConfig.toJson()),
+      'start_date': medicine.startDate.toIso8601String(),
+      'end_date': medicine.endDate?.toIso8601String(),
+      'is_controlled': medicine.isControlled ? 1 : 0,
+      'notes': medicine.notes,
+    };
 
 /// A medicine's plan as sync stores it, in full and in the same order for
 /// every version, so that two of them can be compared line by line. PHI: for
@@ -29,6 +41,7 @@ extension OwnSyncPlanWords on PatientAppState {
       if (has('end_date')) _endOf(value['end_date'], config, now ?? DateTime.now()),
       if (config?.durationNote case final note?) '«$note»',
       if (value['is_controlled'] == 1) strings.meds.controlled,
+      if (value['notes'] case final String note when note.trim().isNotEmpty) t.md_note(note.trim()),
     ];
   }
 
@@ -42,6 +55,7 @@ extension OwnSyncPlanWords on PatientAppState {
       if (differs('schedule_type') || differs('schedule_config')) t.rv_plan_times,
       if (differs('start_date') || differs('end_date')) t.rv_plan_dates,
       if (differs('is_controlled')) t.rv_plan_controlled,
+      if (differs('notes')) t.rv_plan_note,
     ];
     return fields.isEmpty ? t.rv_plan_nothing : fields.join(t.comma);
   }

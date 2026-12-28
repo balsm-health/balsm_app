@@ -60,7 +60,8 @@ void showQuickLog(BuildContext context, {String source = ProductSource.tabBar}) 
 /// [isPhotoElsewhere]: its photo is only on another phone, and the form says so.
 /// [symptom] picks one symptom of the check-in to edit. Saving stores the
 /// edit over the reading and resolves to the check-in as stored; closing
-/// without saving resolves to null. [onDelete] adds "Delete this entry",
+/// without saving resolves to null, and so does saving over one that was
+/// deleted meanwhile, which is said. [onDelete] adds "Delete this entry",
 /// which closes the form first.
 Future<CheckIn?> showEditReading(
   BuildContext context, {
@@ -412,23 +413,33 @@ class _QuickLogSheetState extends ConsumerState<_QuickLogSheet> {
     final stored = await ref.read(editCheckInReadingUseCaseProvider).call(
           original,
           edit.metric,
-          CheckIn(
-            id: original.id,
-            healthProfileId: original.healthProfileId,
-            recordedAt: capture.when ?? original.recordedAt,
-            mood: capture.mood,
-            painLevel: capture.painLevel,
-            painSites: capture.painSites,
-            symptoms: capture.symptoms,
-            symptomDetails: capture.symptomDetails,
-            vitals: capture.vitals,
-            note: capture.note,
-            photoRecordId: photo,
-          ),
+          // Untouched it is what it opened with: a value shown in another unit
+          // does not come back exactly.
+          !_dirty
+              ? original
+              : CheckIn(
+                  id: original.id,
+                  healthProfileId: original.healthProfileId,
+                  recordedAt: capture.when ?? original.recordedAt,
+                  mood: capture.mood,
+                  painLevel: capture.painLevel,
+                  painSites: capture.painSites,
+                  symptoms: capture.symptoms,
+                  symptomDetails: capture.symptomDetails,
+                  vitals: capture.vitals,
+                  note: capture.note,
+                  photoRecordId: photo,
+                ),
           symptom: edit.symptom,
         );
-    if (oldPhoto != null && oldPhoto != photo) await _dropPhoto(oldPhoto);
+    // Of two photos the one that the stored check-in does not name goes; of
+    // one that was deleted meanwhile, the one that was just added.
+    final unused = stored == null ? photo : oldPhoto;
+    if (unused != null && oldPhoto != photo) await _dropPhoto(unused);
     if (!mounted) return;
+    if (stored == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.strings.common.deleted_meanwhile)));
+    }
     Navigator.pop(context, stored);
   }
 

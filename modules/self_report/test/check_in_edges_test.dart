@@ -129,7 +129,7 @@ void main() {
         CheckInMetric.heartRate,
         entry(a, vitals: const Vitals(heartRate: 80)),
       );
-      expect(edited.vitals.heartRate, 80);
+      expect(edited!.vitals.heartRate, 80);
       final left = await c.read(removeCheckInReadingsUseCaseProvider)(edited.id, [CheckInMetric.heartRate]);
       expect(left!.isEmpty, isTrue, reason: 'an emptied check-in is deleted');
       expect(await c.read(listCheckInsUseCaseProvider)(), isEmpty);

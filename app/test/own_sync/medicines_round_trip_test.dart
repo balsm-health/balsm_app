@@ -85,6 +85,27 @@ void main() {
     }
   });
 
+  group('an edit form that was open while the other phone’s change arrived', () {
+    Future<void> saveOver(Future<void> Function() change) async {
+      await change();
+      await sync([b, a]);
+      await a.container.read(editMedicationUseCaseProvider(user))(plan, since: plan);
+      await sync([a, b]);
+    }
+
+    for (final (name, phone) in [('this phone', () => a), ('the other', () => b)]) {
+      test('does not bring the old amount back on $name', () async {
+        await saveOver(() => edit(b, plan.copyWith(doseAmount: '2 mg')));
+        expect((await source(phone()).find(plan.id))!.doseAmount, '2 mg');
+      });
+
+      test('does not start a stopped medicine again on $name', () async {
+        await saveOver(() => b.container.read(deleteMedicationUseCaseProvider(user))(plan.id));
+        expect((await source(phone()).find(plan.id))!.isExpired(), isTrue);
+      });
+    }
+  });
+
   group('both phones changed the plan', () {
     final one = plan.copyWith(doseAmount: '10 mg', scheduleConfig: const ScheduleConfig(times: ['09:00']));
     final two = plan.copyWith(

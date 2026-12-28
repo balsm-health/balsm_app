@@ -369,11 +369,14 @@ class _AddVaccinationScreenState extends ConsumerState<AddVaccinationScreen> {
             nextDueOn: draft.next,
             now: DateTime.now(),
             profileId: widget.id,
+            since: editing,
           );
     if (!mounted) return;
     setState(() => _saving = false);
     if (result.isFailure) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.strings.family.save_failed(s.gender))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(s.saveFailed(result.error, orElse: s.strings.family.save_failed(s.gender)))),
+      );
       return;
     }
     Navigator.pop(context);
