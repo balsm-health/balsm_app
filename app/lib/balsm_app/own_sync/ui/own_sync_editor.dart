@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +11,7 @@ import '../../app_state.dart';
 import '../../kit.dart';
 import '../../storage_target.dart';
 import '../../widgets/storage_locations.dart';
+import '../../widgets/storage_overview.dart';
 import '../../widgets/storage_sheet_parts.dart';
 import '../own_sync.dart';
 import '../own_sync_choices.dart';
@@ -192,6 +194,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
     final t = s.strings.own_sync;
     final sync = ref.watch(ownSyncProvider);
     final backup = ref.watch(syncStatusProvider);
+    final fileBytes = _fileBytes(ref.watch(storageUsageProvider).value);
     return ValueListenableBuilder(
       valueListenable: _view,
       builder: (context, view, _) {
@@ -254,8 +257,12 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
                   text: scope == DataCategory.appts ? t.kind_nothing : t.kind_not_yet_body(_midSentence(label)),
                 ),
               if (scope == null) _Note(s: s, text: t.all_only),
-              if (scope == DataCategory.care) _Note(s: s, text: t.kind_files),
-              if (scope == DataCategory.checkins) _Note(s: s, text: t.kind_files_checkins),
+              if (canSync && fileBytes > 0)
+                _Note(
+                  s: s,
+                  icon: LucideIcons.paperclip,
+                  text: t.kind_files(formatBytes(s.strings.storage, fileBytes)),
+                ),
               if (canSync) OwnSyncAttention(s: s),
               StorageEyebrow(s: s, text: s.strings.storage.store_stored_in),
               Container(
@@ -313,7 +320,8 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
                   isBusy: view.isBusy || sync.runningIn != null,
                   isChanged: view.draft.isNotEmpty,
                   isSaved: view.isSaved &&
-                      _syncKinds.every((k) => sync.stateOf(k, _profiles).state.index >= OwnSyncState.synced.index),
+                      _syncKinds
+                          .every((k) => sync.stateOf(k, _profiles).state.index >= OwnSyncState.filesUploading.index),
                   hasChosen: chosen.isNotEmpty,
                   isAllowed: sync.isAllowed,
                   onSave: () => unawaited(_save()),
@@ -356,6 +364,23 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
       },
     );
   }
+
+  /// How much the files of these kinds take on this phone.
+  int _fileBytes(StorageUsage? usage) => _kinds
+      .map(
+        (k) => switch (k) {
+          DataCategory.labs => UsageCategory.labTests,
+          DataCategory.scans => UsageCategory.scans,
+          DataCategory.reports => UsageCategory.reports,
+          DataCategory.rx => UsageCategory.prescriptions,
+          DataCategory.care => UsageCategory.careFiles,
+          DataCategory.checkins => UsageCategory.checkInPhotos,
+          _ => null,
+        },
+      )
+      .nonNulls
+      .map((c) => usage?.bytes[c] ?? 0)
+      .sum;
 
   /// A kind's name within a sentence: "medicines and doses".
   static String _midSentence(String kind) => kind.toLowerCase();

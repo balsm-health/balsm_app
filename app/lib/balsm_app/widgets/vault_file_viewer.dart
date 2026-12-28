@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:core/core.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -8,7 +9,8 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../app_state.dart';
 import '../kit.dart';
-import '../tokens.dart';
+import '../own_sync/own_sync_files.dart';
+import '../own_sync/ui/own_sync_file_note.dart';
 import 'balsm_mark.dart';
 import 'photo_attach.dart';
 
@@ -19,8 +21,7 @@ enum VaultFileKind { image, pdf }
 /// but older rows carried free-form names, so `%PDF` in the header wins when
 /// the extension says nothing.
 VaultFileKind vaultFileKind(String path, Uint8List bytes) {
-  final lower = path.toLowerCase();
-  if (lower.endsWith('.pdf')) return VaultFileKind.pdf;
+  if (isVaultPdf(path)) return VaultFileKind.pdf;
   if (bytes.length >= 4 && bytes[0] == 0x25 && bytes[1] == 0x50 && bytes[2] == 0x44 && bytes[3] == 0x46) {
     return VaultFileKind.pdf; // "%PDF"
   }
@@ -45,7 +46,7 @@ String attachmentSpokenLabel(
   DateTime? date,
 }) {
   final r = s.strings.records;
-  final kind = path.toLowerCase().endsWith('.pdf') ? r.att_a11y_pdf : r.att_a11y_photo;
+  final kind = isVaultPdf(path) ? r.att_a11y_pdf : r.att_a11y_photo;
   final name = title?.trim() ?? '';
   final day = switch (date) { final d? => _spokenDate(d, s), _ => null };
   final owner = switch ((name.isEmpty, day)) {
@@ -144,8 +145,8 @@ class _VaultFileViewerState extends ConsumerState<VaultFileViewer> {
               child: blob.when(
                 loading: () => const Center(child: MarkSpinner(size: 44)),
                 // The reason is not something to render over PHI — keep it generic.
-                error: (_, __) => _CantOpen(s: s),
-                data: (bytes) => bytes == null ? _CantOpen(s: s) : _content(context, bytes),
+                error: (_, __) => _CantOpen(s: s, path: path),
+                data: (bytes) => bytes == null ? _CantOpen(s: s, path: path) : _content(context, bytes),
               ),
             ),
           ),
@@ -291,19 +292,31 @@ class _VaultFileViewerState extends ConsumerState<VaultFileViewer> {
 String _fmtSize(int b) =>
     b > 1048576 ? '${(b / 1048576).toStringAsFixed(1)} MB' : '${(b / 1024).clamp(1, double.infinity).round()} KB';
 
-class _CantOpen extends StatelessWidget {
-  const _CantOpen({required this.s});
+/// In place of a file that cannot be shown, with the reason when it is that
+/// the file is on another phone.
+class _CantOpen extends ConsumerWidget {
+  const _CantOpen({required this.s, required this.path});
   final PatientAppState s;
+  final String path;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final standing = ref.watch(fileStandingProvider(path)).value;
+    final away = standing == null || standing.isHere ? null : standing;
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(LucideIcons.fileX, size: 40, color: AppColors.white38),
+          Icon(away?.icon ?? LucideIcons.fileX, size: 40, color: AppColors.white38),
           const SizedBox(height: 12),
-          Text(s.strings.records.rec_preview_failed, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.white70)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32),
+            child: Text(
+              away?.words(s) ?? s.strings.records.rec_preview_failed,
+              textAlign: TextAlign.center,
+              style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.white70),
+            ),
+          ),
         ],
       ),
     );
@@ -398,7 +411,7 @@ class _ThumbStrip extends StatelessWidget {
                       border: Border.all(color: n == current ? AppColors.white : Colors.transparent, width: 2),
                     ),
                     clipBehavior: Clip.antiAlias,
-                    child: p.toLowerCase().endsWith('.pdf')
+                    child: isVaultPdf(p)
                         ? const Icon(LucideIcons.fileText, size: 18, color: AppColors.white70)
                         : VaultImage(path: p, height: 54),
                   ),

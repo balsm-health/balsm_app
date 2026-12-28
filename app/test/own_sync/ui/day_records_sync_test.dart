@@ -1,8 +1,11 @@
 import 'package:app/balsm_app/kit.dart';
 import 'package:app/balsm_app/own_sync/own_sync.dart';
+import 'package:app/balsm_app/own_sync/own_sync_files.dart';
+import 'package:app/balsm_app/own_sync/ui/own_sync_file_note.dart';
 import 'package:app/balsm_app/screens/day_records_screen.dart';
 import 'package:app/balsm_app/screens/family/growth_screen.dart';
 import 'package:app/balsm_app/widgets/attachment_thumb.dart';
+import 'package:app/balsm_app/widgets/photo_attach.dart';
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
 import 'package:drift/native.dart';
@@ -46,9 +49,22 @@ void main() {
         [file],
       );
 
-  Future<void> open(WidgetTester tester, OwnSync sync, CheckIn entry, {LanguageCode lang = LanguageCode.en}) async {
+  Future<void> open(
+    WidgetTester tester,
+    OwnSync sync,
+    CheckIn entry, {
+    LanguageCode lang = LanguageCode.en,
+    FileStanding? photoIs,
+  }) async {
     await DriftCheckInsDataSource(db, () => selfId).put(entry.id, entry);
-    await SyncScreen.pump(tester, sync, db: db, lang: lang, home: (_) => DayRecordsScreen(checkIns: [entry]));
+    await SyncScreen.pump(
+      tester,
+      sync,
+      db: db,
+      lang: lang,
+      home: (_) => DayRecordsScreen(checkIns: [entry]),
+      overrides: [fileStandingProvider.overrideWith((ref, path) => photoIs)],
+    );
   }
 
   group('a photo that is on another phone', () {
@@ -56,7 +72,7 @@ void main() {
 
     testWidgets('is said to be there', (tester) async {
       await open(tester, both, checkIn(hasPhoto: true));
-      expect(find.text('This check-in has a photo. It is on the phone it was added on.'), findsWidgets);
+      expect(find.text('This check-in has a photo. It is not on this phone yet.'), findsWidgets);
     });
 
     testWidgets('is not shown as a picture', (tester) async {
@@ -71,7 +87,7 @@ void main() {
 
     testWidgets('is said in Arabic', (tester) async {
       await open(tester, both, checkIn(hasPhoto: true), lang: LanguageCode.ar);
-      expect(find.text('لهذه المتابعة صورة، وهي على الهاتف الذي أُضيفت منه.'), findsWidgets);
+      expect(find.text('لهذه المتابعة صورة لم تصل إلى هذا الهاتف بعد.'), findsWidgets);
     });
 
     testWidgets('the edit form says a new one replaces it', (tester) async {
@@ -92,11 +108,11 @@ void main() {
     });
   });
 
-  // A photo of an early version is filed as a scan, and scans do not sync yet.
+  // A photo of an early version is filed as a scan, and scans may not sync.
   group('a photo whose record has not come', () {
     testWidgets('is said to be elsewhere', (tester) async {
       await open(tester, both, checkIn(hasPhoto: true));
-      expect(find.text('This check-in has a photo. It is on the phone it was added on.'), findsWidgets);
+      expect(find.text('This check-in has a photo. It is not on this phone yet.'), findsWidgets);
     });
 
     testWidgets('and so says the edit form', (tester) async {
@@ -114,16 +130,20 @@ void main() {
 
   group('a photo on this phone', () {
     setUp(() => addPhoto(file: 'invented.enc'));
-    const stays = 'This photo stays on this phone for now. Photos don’t sync yet.';
 
-    testWidgets('is said to stay while check-ins sync', (tester) async {
-      await open(tester, both, checkIn(hasPhoto: true));
-      expect(find.text(stays), findsWidgets);
+    testWidgets('is said to be uploading until it is in the cloud', (tester) async {
+      await open(tester, both, checkIn(hasPhoto: true), photoIs: FileStanding.uploading);
+      expect(find.textContaining('Still uploading.'), findsOneWidget);
     });
 
-    testWidgets('needs no word while they do not', (tester) async {
-      await open(tester, readingsOnly, checkIn(hasPhoto: true));
-      expect(find.text(stays), findsNothing);
+    testWidgets('needs no word once it is there', (tester) async {
+      await open(tester, both, checkIn(hasPhoto: true));
+      expect(find.byType(OwnSyncNote), findsNothing);
+    });
+
+    testWidgets('that came damaged is not shown as a picture', (tester) async {
+      await open(tester, both, checkIn(hasPhoto: true), photoIs: FileStanding.damaged);
+      expect(find.byType(VaultImage), findsNothing);
     });
   });
 

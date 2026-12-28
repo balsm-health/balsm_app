@@ -58,13 +58,28 @@ final class CloudKitSyncPlugin {
     case "get":
       guard let name else { return wait.end(.failure(CKError(.invalidArguments))) }
       get(name: name, wait: wait)
+    case "has":
+      guard let name else { return wait.end(.failure(CKError(.invalidArguments))) }
+      has(name: name, wait: wait)
+    case "getFile":
+      guard let name, let path = args["path"] as? String else {
+        return wait.end(.failure(CKError(.invalidArguments)))
+      }
+      getFile(name: name, into: URL(fileURLWithPath: path), wait: wait)
     case "put":
-      guard let name, let tag = args["tag"] as? String, let bytes = args["bytes"] as? FlutterStandardTypedData else {
+      guard let name, let tag = args["tag"] as? String else {
+        return wait.end(.failure(CKError(.invalidArguments)))
+      }
+      let removing = args["removing"] as? [String] ?? []
+      if let path = args["path"] as? String {
+        return putFile(name: name, tag: tag, file: URL(fileURLWithPath: path), removing: removing, wait: wait)
+      }
+      guard let bytes = args["bytes"] as? FlutterStandardTypedData else {
         return wait.end(.failure(CKError(.invalidArguments)))
       }
       put(
         name: name, tag: tag, data: bytes.data, asAsset: args["asAsset"] as? Bool ?? false,
-        removing: args["removing"] as? [String] ?? [], wait: wait)
+        removing: removing, wait: wait)
     case "delete":
       guard let names = args["names"] as? [String] else { return wait.end(.failure(CKError(.invalidArguments))) }
       delete(names: names, wait: wait)
@@ -165,17 +180,51 @@ final class CloudKitSyncPlugin {
   /// Nil: the record is there, but its bytes cannot be read now. One that is
   /// not there is the error `missing`.
   private func get(name: String, wait: CloudKitWait) {
+    fetch(name: name, wait: wait) { record in
+      let stored = record["data"] as? Data
+      let file = (record["asset"] as? CKAsset)?.fileURL
+      let data = stored ?? file.flatMap { try? Data(contentsOf: $0) }
+      wait.end(.success(data.map { FlutterStandardTypedData(bytes: $0) } as Any?))
+    }
+  }
+
+  /// Whether the record is there; its bytes stay in iCloud.
+  private func has(name: String, wait: CloudKitWait) {
+    fetch(name: name, keys: ["tag"], wait: wait) { _ in wait.end(.success(true)) }
+  }
+
+  /// Puts the record's bytes at `target`, in place of what is there. False:
+  /// the record is there, but its bytes cannot be had now.
+  private func getFile(name: String, into target: URL, wait: CloudKitWait) {
+    fetch(name: name, wait: wait) { record in
+      do {
+        if let stored = record["data"] as? Data {
+          try stored.write(to: target, options: .atomic)
+        } else if let source = (record["asset"] as? CKAsset)?.fileURL {
+          // iCloud's own copy is only lent, and gone after this.
+          try? FileManager.default.removeItem(at: target)
+          try FileManager.default.copyItem(at: source, to: target)
+        } else {
+          return wait.end(.success(false))
+        }
+        wait.end(.success(true))
+      } catch {
+        wait.end(.failure(error))
+      }
+    }
+  }
+
+  private func fetch(
+    name: String, keys: [String]? = nil, wait: CloudKitWait, completion: @escaping (CKRecord) -> Void
+  ) {
     let operation = CKFetchRecordsOperation(recordIDs: [CKRecord.ID(recordName: name, zoneID: Self.objects)])
+    operation.desiredKeys = keys
     var found: Result<CKRecord, Error>?
     operation.perRecordProgressBlock = { _, _ in wait.isAlive() }
     operation.perRecordResultBlock = { _, outcome in found = outcome }
     operation.fetchRecordsResultBlock = { outcome in
       switch (found, outcome) {
-      case (.success(let record)?, _):
-        let stored = record["data"] as? Data
-        let file = (record["asset"] as? CKAsset)?.fileURL
-        let data = stored ?? file.flatMap { try? Data(contentsOf: $0) }
-        wait.end(.success(data.map { FlutterStandardTypedData(bytes: $0) } as Any?))
+      case (.success(let record)?, _): completion(record)
       case (.failure(let error)?, _), (nil, .failure(let error)): wait.end(.failure(error))
       case (nil, .success): wait.end(.failure(CKError(.internalError)))
       }
@@ -205,6 +254,16 @@ final class CloudKitSyncPlugin {
     }
     save(record, removing: removing, policy: .ifServerRecordUnchanged, wait: wait) { outcome in
       if let staged { try? FileManager.default.removeItem(at: staged) }
+      wait.end(outcome.map { Self.milliseconds($0.creationDate) as Any? })
+    }
+  }
+
+  /// The same for a file that Dart keeps in place until this is answered.
+  private func putFile(name: String, tag: String, file: URL, removing: [String], wait: CloudKitWait) {
+    let record = CKRecord(recordType: Self.recordType, recordID: CKRecord.ID(recordName: name, zoneID: Self.objects))
+    record["tag"] = tag
+    record["asset"] = CKAsset(fileURL: file)
+    save(record, removing: removing, policy: .ifServerRecordUnchanged, wait: wait) { outcome in
       wait.end(outcome.map { Self.milliseconds($0.creationDate) as Any? })
     }
   }

@@ -7039,6 +7039,7 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String st_synced(String when) => "Synced $when";
   String get st_synced_plain => "Synced";
   String get st_files => "Synced. Files still uploading";
+  String get st_files_away => "Synced. Some files are not on this phone yet";
   String get st_offline => "Waiting for the internet";
   String get st_wifi => "Waiting for Wi-Fi";
   String st_signed_out(String cloud) => "Signed out of $cloud. Not syncing";
@@ -7077,16 +7078,21 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String kind_not_ready(String kind) => "Not ready for $kind yet";
   String get kind_backup_only => "Your backup is here · can’t sync yet";
   String get kind_nothing => "Nothing to sync yet";
-  String get kind_files =>
-      "Files attached to your care team stay on this device for now. Links sync.";
-  String get kind_files_checkins =>
-      "Photos in check-ins stay on the phone they were added on for now. The rest syncs.";
-  String get photo_stays =>
-      "This photo stays on this phone for now. Photos don’t sync yet.";
+  String kind_files(String size) =>
+      "Files on this phone: $size. They sync too.";
   String get photo_elsewhere =>
-      "This check-in has a photo. It is on the phone it was added on.";
+      "This check-in has a photo. It is not on this phone yet.";
+  String get file_uploading =>
+      "Still uploading. It reaches your other phones once it is in your cloud.";
+  String get file_away =>
+      "This file is not on this phone yet. Balsm gets it when it syncs.";
+  String get file_damaged => "This file arrived damaged. Balsm will try again.";
+  String get file_large =>
+      "Too large to sync (over 100 MB). It stays on this phone, and in your backup when backup is on.";
+  String get file_large_there =>
+      "Too large to sync (over 100 MB). It stays on the phone it was added on.";
   String get photo_replace =>
-      "This check-in has a photo on the phone it was added on. A photo you add here replaces it.";
+      "This check-in has a photo that is not on this phone yet. A photo you add here replaces it.";
   String get all_only =>
       "The other kinds can’t sync yet. They stay on this device, and in your backup when backup is on.";
   String get ed_back => "All data";
@@ -7140,6 +7146,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get pr_reading => "Reading the synced copy";
   String get pr_adding => "Adding to this device";
   String get pr_sending => "Sending";
+  String get pr_files_up => "Sending files";
+  String get pr_files_down => "Getting files";
   String pr_count(int n, int m) => "$n of $m";
   String get pr_use => "You can keep using Balsm while this runs.";
   String get pr_stop => "Stop";
@@ -7469,6 +7477,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return st_synced_plain;
       case 'st_files':
         return st_files;
+      case 'st_files_away':
+        return st_files_away;
       case 'st_offline':
         return st_offline;
       case 'st_wifi':
@@ -7535,12 +7545,18 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return kind_nothing;
       case 'kind_files':
         return kind_files;
-      case 'kind_files_checkins':
-        return kind_files_checkins;
-      case 'photo_stays':
-        return photo_stays;
       case 'photo_elsewhere':
         return photo_elsewhere;
+      case 'file_uploading':
+        return file_uploading;
+      case 'file_away':
+        return file_away;
+      case 'file_damaged':
+        return file_damaged;
+      case 'file_large':
+        return file_large;
+      case 'file_large_there':
+        return file_large_there;
       case 'photo_replace':
         return photo_replace;
       case 'all_only':
@@ -7631,6 +7647,10 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return pr_adding;
       case 'pr_sending':
         return pr_sending;
+      case 'pr_files_up':
+        return pr_files_up;
+      case 'pr_files_down':
+        return pr_files_down;
       case 'pr_count':
         return pr_count;
       case 'pr_use':
@@ -8023,6 +8043,19 @@ class RvFieldsOwnSyncStrings implements i69n.I69nMessageBundle {
   String get fetal_hr_bpm => "Heart rate (bpm)";
   String get efw_g => "Est. weight (g)";
   String get other => "Other measurement";
+  String get tags => "Tags";
+  String get result_note => "Result";
+  String get taken_at => "Date";
+  String get filing => "Type";
+  String get file => "About the file";
+  String get attachment => "File";
+  String get attachment_kind => "Kind of file";
+  String get clinician => "Prescribed by";
+  String get reference => "Reference";
+  String get items => "Medicines";
+  String get issued_at => "Date issued";
+  String get valid_until => "Valid until";
+  String get source => "Added by";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -8088,6 +8121,32 @@ class RvFieldsOwnSyncStrings implements i69n.I69nMessageBundle {
         return efw_g;
       case 'other':
         return other;
+      case 'tags':
+        return tags;
+      case 'result_note':
+        return result_note;
+      case 'taken_at':
+        return taken_at;
+      case 'filing':
+        return filing;
+      case 'file':
+        return file;
+      case 'attachment':
+        return attachment;
+      case 'attachment_kind':
+        return attachment_kind;
+      case 'clinician':
+        return clinician;
+      case 'reference':
+        return reference;
+      case 'items':
+        return items;
+      case 'issued_at':
+        return issued_at;
+      case 'valid_until':
+        return valid_until;
+      case 'source':
+        return source;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }

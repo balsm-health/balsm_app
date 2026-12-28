@@ -10,6 +10,7 @@ import 'package:records/records.dart';
 import '../app_state.dart';
 import '../flags.dart';
 import '../kit.dart';
+import '../own_sync/ui/own_sync_deletion.dart';
 import '../responsive.dart';
 import '../widgets/badges.dart';
 import '../widgets/entry_attribution.dart';
@@ -115,7 +116,7 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen> {
     final userId = ref.read(currentUserIdProvider);
     if (sel == null || sel.isEmpty || userId == null) return;
     final doomed = shown.where((r) => sel.contains(r.id.value)).toList();
-    final confirmed = await _confirmDelete(doomed.length);
+    final confirmed = await _confirmDelete(doomed);
     // Riverpod 3 throws on a disposed ConsumerState's ref.
     if (!confirmed || !mounted) return;
     final deleteRecord = ref.read(deleteRecordDocumentUseCaseProvider);
@@ -138,8 +139,15 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen> {
 
   /// Deleting PHI in bulk is irreversible, so it asks first — the design's
   /// destructive affordance sits in a selection bar where a mis-tap is easy.
-  Future<bool> _confirmDelete(int count) async {
+  Future<bool> _confirmDelete(List<RecordDocument> doomed) async {
+    final count = doomed.length;
     final s = AppScope.of(context);
+    final also = ref.alsoDeletedAll(
+      s,
+      doomed.map((r) => r.type.syncKind),
+      ref.read(currentProfileIdProvider),
+      count: count,
+    );
     final r = s.strings.records;
     return await showDialog<bool>(
           routeSettings: const RouteSettings(name: 'records/delete'),
@@ -150,7 +158,7 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen> {
               count == 1 ? r.rec_delete_1_title : r.rec_delete_n_title('$count'),
               style: Typo.subhead(ar: s.rtl),
             ),
-            content: Text(r.rec_delete_n_body, style: Typo.bodyOf(context, ar: s.rtl)),
+            content: Text([r.rec_delete_n_body, also].nonNulls.join(' '), style: Typo.bodyOf(context, ar: s.rtl)),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),

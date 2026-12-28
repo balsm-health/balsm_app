@@ -13,7 +13,7 @@ import 'package:self_report/self_report.dart';
 import '../app_state.dart';
 import '../kit.dart';
 import '../own_sync/ui/own_sync_deletion.dart';
-import '../own_sync/ui/own_sync_photo_note.dart';
+import '../own_sync/ui/own_sync_file_note.dart';
 import '../responsive.dart';
 import '../widgets/attachment_thumb.dart';
 import '../widgets/body_map.dart';
@@ -123,7 +123,8 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
     final path = record.filePath;
     if (path == null) return (bytes: null, isElsewhere: true);
     try {
-      return (bytes: await _files.read(path, scope: _userId), isElsewhere: false);
+      final bytes = await _files.read(path, scope: _userId);
+      return (bytes: bytes, isElsewhere: bytes == null && _syncs);
     } on StorageDecodeException {
       return none;
     }
@@ -572,9 +573,8 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
                                 child: RecordAttachmentThumb(
                                   recordId: photoRecordId,
                                   height: 160,
-                                  elsewhere: OwnSyncPhotoNote(s: s, text: s.strings.own_sync.photo_elsewhere),
+                                  elsewhere: OwnSyncNote(s: s, text: s.strings.own_sync.photo_elsewhere),
                                   mayBeElsewhere: _syncs,
-                                  note: _syncs ? OwnSyncPhotoNote(s: s, text: s.strings.own_sync.photo_stays) : null,
                                 ),
                               ),
                           ],

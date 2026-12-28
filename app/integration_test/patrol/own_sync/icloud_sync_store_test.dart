@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:core/own_sync.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:patrol/patrol.dart';
 
@@ -19,9 +21,15 @@ void main() {
   final large = Uint8List.fromList(List.generate(2 * 1024 * 1024, (i) => i % 251));
   late String set;
   late String other;
+  late Directory folder;
 
   Future<SyncObjectInfo> put({String? to, String tag = 'tag', Uint8List? bytes}) async =>
       store.putNew(to ?? set, name: await store.newName(), tag: tag, bytes: bytes ?? small);
+  Future<SyncObjectInfo> putFile(Uint8List bytes, {String? name}) async {
+    final file = File('${folder.path}/file')..writeAsBytesSync(bytes);
+    return store.putFile(set, name: name ?? await store.newName(), tag: 'file', file: file);
+  }
+
   Iterable<String> names(SyncChanges changes) => changes.present.map((o) => o.name);
   Future<void> clear(String copy) async => Future.wait(
         names(await store.changes(copy, null)).map((name) => store.delete(copy, name)),
@@ -33,6 +41,8 @@ void main() {
         (_) async {
           set = await store.newName();
           other = await store.newName();
+          folder = await Directory.systemTemp.createTemp('own_sync');
+          addTearDown(() => folder.delete(recursive: true));
           addTearDown(() => Future.wait([clear(set), clear(other)]));
           await body();
         },
@@ -138,6 +148,48 @@ void main() {
   check("the cloud's clock agrees with the time an object was stored", () async {
     final x = await put();
     expect((await store.serverTime()).difference(x.createdAt).abs(), lessThan(const Duration(minutes: 1)));
+  });
+
+  check('a file can be read back', () async {
+    final x = await putFile(large);
+    final into = File('${folder.path}/back');
+    await store.getFile(set, x.name, into: into);
+    expect(into.readAsBytesSync(), large);
+  });
+
+  check('a file that is not there is said not to be', () async {
+    await put();
+    expect(await store.getFile(set, await store.newName(), into: File('${folder.path}/back')), isFalse);
+  });
+
+  check('a file is listed with the time it was stored', () async {
+    final x = await putFile(large);
+    expect((await store.changes(set, null)).present.single.createdAt, x.createdAt);
+  });
+
+  check('a file that is there is known to be', () async {
+    final x = await putFile(large);
+    expect(await store.has(set, x.name), isTrue);
+  });
+
+  check('a deleted file is known to be gone', () async {
+    final x = await putFile(large);
+    await store.delete(set, x.name);
+    expect(await store.has(set, x.name), isFalse);
+  });
+
+  check('sending the same file again is no error, and answers the first time', () async {
+    final name = await store.newName();
+    final x = await putFile(large, name: name);
+    expect((await putFile(large, name: name)).createdAt, x.createdAt);
+  });
+
+  check('a file of 30 MB goes there and back', () async {
+    final big = Uint8List.fromList(List.generate(30 * 1024 * 1024, (i) => i % 253));
+    final x = await putFile(big);
+    final into = File('${folder.path}/back');
+    await store.getFile(set, x.name, into: into);
+    expect(listEquals(into.readAsBytesSync(), big), isTrue);
   });
 
   check('it says which account it is in, the same for a new store', () async {

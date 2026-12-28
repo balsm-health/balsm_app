@@ -7406,6 +7406,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String st_synced(String when) => "تمت المزامنة $when";
   String get st_synced_plain => "تمت المزامنة";
   String get st_files => "تمت المزامنة. ما زالت الملفات تُرفع";
+  String get st_files_away =>
+      "تمت المزامنة. بعض الملفات لم يصل إلى هذا الهاتف بعد";
   String get st_offline => "في انتظار الإنترنت";
   String get st_wifi => "في انتظار الواي فاي";
   String st_signed_out(String cloud) =>
@@ -7446,16 +7448,20 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String kind_not_ready(String kind) => "مزامنة «$kind» غير جاهزة بعد";
   String get kind_backup_only => "نسختك الاحتياطية هنا · لا يمكن المزامنة بعد";
   String get kind_nothing => "لا شيء للمزامنة بعد";
-  String get kind_files =>
-      "الملفات المرفقة بفريق الرعاية تبقى على هذا الجهاز حاليًا. أما الروابط فتُزامَن.";
-  String get kind_files_checkins =>
-      "صور المتابعة اليومية تبقى حاليًا على الهاتف الذي أُضيفت منه. أما الباقي فيُزامَن.";
-  String get photo_stays =>
-      "تبقى هذه الصورة على هذا الهاتف حاليًا. الصور لا تُزامَن بعد.";
-  String get photo_elsewhere =>
-      "لهذه المتابعة صورة، وهي على الهاتف الذي أُضيفت منه.";
+  String kind_files(String size) =>
+      "الملفات على هذا الهاتف: $size. تُزامَن هي أيضًا.";
+  String get photo_elsewhere => "لهذه المتابعة صورة لم تصل إلى هذا الهاتف بعد.";
+  String get file_uploading =>
+      "ما زال الملف يُرفع. يصل إلى هواتفك الأخرى بعد وصوله إلى سحابتك.";
+  String get file_away =>
+      "لم يصل هذا الملف إلى هذا الهاتف بعد. يصل عند المزامنة.";
+  String get file_damaged => "وصل هذا الملف تالفًا. ستتكرر المحاولة.";
+  String get file_large =>
+      "الملف أكبر من حد المزامنة (100 ميجابايت). يبقى على هذا الهاتف، وفي نسختك الاحتياطية إن كان النسخ يعمل.";
+  String get file_large_there =>
+      "الملف أكبر من حد المزامنة (100 ميجابايت). يبقى على الهاتف الذي أُضيف منه.";
   String get photo_replace =>
-      "لهذه المتابعة صورة على الهاتف الذي أُضيفت منه. أي صورة تُضاف هنا تحل محلها.";
+      "لهذه المتابعة صورة لم تصل إلى هذا الهاتف بعد. أي صورة تُضاف هنا تحل محلها.";
   String get all_only =>
       "باقي الأنواع لا يمكن مزامنتها بعد. تبقى على هذا الجهاز، وفي نسختك الاحتياطية إن كان النسخ يعمل.";
   String get ed_back => "كل البيانات";
@@ -7509,6 +7515,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get pr_reading => "قراءة النسخة المتزامنة";
   String get pr_adding => "الإضافة إلى هذا الجهاز";
   String get pr_sending => "الإرسال";
+  String get pr_files_up => "إرسال الملفات";
+  String get pr_files_down => "استلام الملفات";
   String pr_count(int n, int m) => "$n من $m";
   String get pr_use => "يمكنك استخدام بلسم أثناء ذلك.";
   String get pr_stop => "إيقاف";
@@ -7849,6 +7857,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return st_synced_plain;
       case 'st_files':
         return st_files;
+      case 'st_files_away':
+        return st_files_away;
       case 'st_offline':
         return st_offline;
       case 'st_wifi':
@@ -7915,12 +7925,18 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return kind_nothing;
       case 'kind_files':
         return kind_files;
-      case 'kind_files_checkins':
-        return kind_files_checkins;
-      case 'photo_stays':
-        return photo_stays;
       case 'photo_elsewhere':
         return photo_elsewhere;
+      case 'file_uploading':
+        return file_uploading;
+      case 'file_away':
+        return file_away;
+      case 'file_damaged':
+        return file_damaged;
+      case 'file_large':
+        return file_large;
+      case 'file_large_there':
+        return file_large_there;
       case 'photo_replace':
         return photo_replace;
       case 'all_only':
@@ -8011,6 +8027,10 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return pr_adding;
       case 'pr_sending':
         return pr_sending;
+      case 'pr_files_up':
+        return pr_files_up;
+      case 'pr_files_down':
+        return pr_files_down;
       case 'pr_count':
         return pr_count;
       case 'pr_use':
@@ -8403,6 +8423,19 @@ class RvFieldsOwnSyncStrings_ar extends RvFieldsOwnSyncStrings {
   String get fetal_hr_bpm => "نبض القلب (نبضة/د)";
   String get efw_g => "الوزن التقديري (جم)";
   String get other => "قياس آخر";
+  String get tags => "الوسوم";
+  String get result_note => "النتيجة";
+  String get taken_at => "التاريخ";
+  String get filing => "النوع";
+  String get file => "عن الملف";
+  String get attachment => "الملف";
+  String get attachment_kind => "نوع الملف";
+  String get clinician => "اسم الطبيب";
+  String get reference => "الرقم المرجعي";
+  String get items => "الأدوية";
+  String get issued_at => "تاريخ الإصدار";
+  String get valid_until => "صالحة حتى";
+  String get source => "أُضيف من";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -8468,6 +8501,32 @@ class RvFieldsOwnSyncStrings_ar extends RvFieldsOwnSyncStrings {
         return efw_g;
       case 'other':
         return other;
+      case 'tags':
+        return tags;
+      case 'result_note':
+        return result_note;
+      case 'taken_at':
+        return taken_at;
+      case 'filing':
+        return filing;
+      case 'file':
+        return file;
+      case 'attachment':
+        return attachment;
+      case 'attachment_kind':
+        return attachment_kind;
+      case 'clinician':
+        return clinician;
+      case 'reference':
+        return reference;
+      case 'items':
+        return items;
+      case 'issued_at':
+        return issued_at;
+      case 'valid_until':
+        return valid_until;
+      case 'source':
+        return source;
       default:
         return super[key];
     }

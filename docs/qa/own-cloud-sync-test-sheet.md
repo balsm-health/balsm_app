@@ -25,7 +25,7 @@ now**, first on the phone that changed something, then on the other.
 | 13 | A: add an adult | Says the adult is not synced until you say they agree. Say so; they appear on B | |
 | 14 | A: pick the child's chip → Care team → untick → Save | "Own choice" on the child, B stops too, both keep their data | |
 | 15 | A: pick You and the child | "Mixed" on Care team; nothing to save until a cloud is ticked, then it says what will change. "Use the same as all profiles" ends it | |
-| 16 | A: "Sync all", from Profiles and data and from Storage & cloud | Names the four kinds it applies to, and says the others can't sync yet | |
+| 16 | A: "Sync all", from Profiles and data and from Storage & cloud | Names the kinds it applies to, and says the others can't sync yet | |
 | 17 | A: turn mobile data off for sync, leave Wi-Fi, change something | "Waiting for Wi-Fi". It syncs back on Wi-Fi | |
 | 18 | A: with many items, turn on again and tap Stop; close Balsm; open it; Carry on | It goes on. Nothing is missing or doubled | |
 | 19 | B: Disconnect → Stop on this phone | A goes on syncing. B keeps its data | |
@@ -52,12 +52,31 @@ On phones A and B after row 7, with invented values.
 | 50 | Both offline: log a pulse on each at the same minute. Online, sync A, B, A | Both readings on both phones, each once | |
 | 51 | B: delete one reading | The warning names your other phones and Google Drive. It goes from A; the mood of the same check-in stays | |
 | 52 | Both offline: change the same reading to two values. Online, sync A, B, A | "Changed on two phones" with both values, units and the time of the reading. One answer ends it on both | |
-| 53 | A: add a photo to a check-in. Sync both. Open the day on both | A: "This photo stays on this phone for now". B: "It is on the phone it was added on", no broken picture | |
-| 54 | B: edit that check-in's reading | The form says a photo added here replaces the other. Saving without one keeps it: A still shows it | |
+| 53 | A: add a photo to a check-in. Sync both. Open the day on both | B shows the photo. Until it is there B says "It is not on this phone yet", never a broken picture | |
+| 54 | B, offline before the photo came: edit that check-in's reading | The form says a photo added here replaces the other. Saving without one keeps it: A still shows it | |
 | 55 | A: log weight and height for the child in Growth, and a measurement in a pregnancy. Sync both | On B for the same person, on the same day. Not on anybody else | |
 | 56 | B: set another time zone in the phone's settings and open the day's list | The same moments, in B's local time. No value changed | |
 | 57 | Both offline. A: delete a check-in with a photo. B: change its mood. Online, sync A, B, A | It is on both, whole, with "Changed on two phones". B still shows its photo | |
 | 58 | A: open a provider's form and leave it open. B: change their phone number; sync both. A: change the clinic, save, sync both | Both changes on both phones | |
+
+### Files
+
+Use invented pages only, never a real result.
+
+| # | Do | Expect | OK |
+|---|---|---|---|
+| 59 | A: add a lab test with a PDF, a scan with a photo, and a prescription with a photo. Open the editor of each kind before turning it on | "Files on this phone: …", with a size that is about right | |
+| 60 | Turn all three on. Sync A, then B | B opens each of them. The PDF opens as a PDF, under its own name | |
+| 61 | A: add a PDF of about 60 MB on Wi-Fi, and turn Wi-Fi off half way, mobile data not allowed | "Synced. Files still uploading"; the record says "Still uploading". On Wi-Fi again it goes on and does not start over (Drive) | |
+| 62 | As 61, but kill Balsm half way | The same after opening it again | |
+| 63 | B: receive that PDF, and kill Balsm half way | "This file is not on this phone yet", no empty page. After the next sync it opens | |
+| 64 | A: add a file over 100 MB | "Too large to sync", and it stays on A. B says that it stays on the phone it was added on | |
+| 65 | A: delete the scan. Sync both | The question names the other phones and the cloud. It is gone on B, and the space in the cloud is given back | |
+| 66 | A: change the lab test's type to Report, with Reports off | It leaves B and the cloud, with its file, and stays on A | |
+| 67 | A: attach the same picture to two care-team people. Delete it from one. Sync both | The other still has it on both phones | |
+| 68 | With the cloud almost full, add a file that does not fit | "Google Drive is full", nothing is lost, and what is there is still read | |
+| 69 | TalkBack and VoiceOver on a record whose file is uploading, and on one whose file is not here, in English and Arabic | The state is read with the file's name; nothing says "button" where there is nothing to open | |
+| 70 | 60 to 63 between two iPhones on iCloud | The same, but a file that broke off starts again | |
 
 ## iCloud: two iPhones
 

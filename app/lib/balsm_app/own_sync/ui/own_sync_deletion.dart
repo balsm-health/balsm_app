@@ -1,12 +1,22 @@
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:records/records.dart';
 
 import '../../app_state.dart';
 import '../../storage_target.dart';
 import '../own_sync_choices.dart';
 import '../own_sync_controller.dart';
 import 'own_sync_words.dart';
+
+extension OwnSyncOfRecord on RecordType {
+  /// The kind of data a record of this type syncs with.
+  SyncKind get syncKind => switch (this) {
+        RecordType.lab => SyncKind.labs,
+        RecordType.scan => SyncKind.scans,
+        RecordType.report => SyncKind.reports,
+      };
+}
 
 extension OwnSyncOfProfile on WidgetRef {
   /// The clouds [kind] of [profile] syncs to; without a profile, the

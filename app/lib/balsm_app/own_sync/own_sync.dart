@@ -16,6 +16,10 @@ const Set<SyncKind> kOwnSyncKinds = {
   SyncKind.checkins,
   SyncKind.medical,
   SyncKind.care,
+  SyncKind.labs,
+  SyncKind.scans,
+  SyncKind.reports,
+  SyncKind.rx,
 };
 
 /// The clouds this phone can sync to: iCloud is there only on an iPhone.
@@ -88,7 +92,10 @@ class OwnSyncCloud {
               // What stops a whole cloud is not said of each kind.
               (result!.state.index < OwnSyncState.someNotStored.index ? result!.state : OwnSyncState.notSyncedYet);
       return switch (last) {
-        OwnSyncState.synced when isDue || hasChanges => OwnSyncState.notSyncedYet,
+        OwnSyncState.filesUploading ||
+        OwnSyncState.filesNotHere ||
+        OwnSyncState.synced when isDue || hasChanges =>
+          OwnSyncState.notSyncedYet,
         _ => last,
       };
     }

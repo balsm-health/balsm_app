@@ -114,9 +114,9 @@ decision.
   clears only the halves whose kind syncs, and removes the row once nothing is left. A row has one time. When its
   halves arrive with two, because the time was edited on one phone while only one kind synced, the half edited last
   decides, and the other half follows it; no value is changed by that.
-- **Check-in photos.** The photo's record belongs to Check-ins. Until files sync (phase 5) the check-in and the record
-  sync without the picture. The phone that has it says that the photo stays there; the other phone says in words that
-  there is a photo elsewhere, never a broken picture, and its edit form says that a new photo replaces it. A photo
+- **Check-in photos.** The photo's record belongs to Check-ins. It syncs with its picture, as any
+  record with its file does. Until the picture is here, the phone says in words that there is one, never a broken
+  picture, and the edit form says that a new photo replaces it. A photo
   and its check-in are two items. When the check-in stays because it was edited later than it was deleted, its photo is
   put back too, by the phone that still has it ("Files that nothing uses", section 4).
 - **A record whose type is changed** (lab to scan) leaves one kind and enters another. If the new kind does not sync to
@@ -299,6 +299,9 @@ In the encrypted database, and part of its backup. Nothing is written to them un
 | `own_sync_paused` | Kinds waiting for "Were these deleted on purpose?" |
 | `own_sync_removed_row` | Rows with a file that sync removed here, as they were, for 30 days |
 | `own_sync_left_file` | Files on this phone that nothing uses, and since when |
+| `own_sync_file` | The hash, size and name of each file that takes part, by its path here, and what went wrong with it |
+| `own_sync_upload` | Uploads that broke off, to go on with. Emptied by a restore |
+| `own_sync_waiting` | Files that a cloud does not have yet. Emptied by a restore |
 | `own_sync_dirty`, `own_sync_suspended` | The triggers' marks (time 0: touched, time unknown); whether tracking is suspended |
 
 A backup made while another account is being deleted leaves out that account's rows and its marks, and keeps the marks
@@ -367,8 +370,29 @@ minutes, so its removal is never read as the end of the copy.
 Every store must keep these apart; `test/own_sync/store/sync_store_contract.dart` in
 `packages/core` holds the promises each store is tested against.
 
-Files (scans, PDFs) are separate encrypted objects named by a keyed hash of item, field and content. A file goes up
-before the item that points to it. A phone that still holds the file re-uploads it if it is missing.
+**Files** (scans, PDFs, photos) are separate encrypted objects.
+
+- **One object per content.** Its tag is a keyed hash of the content alone, so two records that share a file share one
+  object, and it goes when the last of them stops naming it. (The first draft had item and field in the hash; then the
+  same file would have been sent once for each.) Name, type and exact size are inside the encryption; the size is
+  padded.
+- **What an item says of its file:** the content's hash, its size and the name the patient gave it. Never a path. The
+  row gets a path at once, and the file follows.
+- **Up:** the data that names no unsent file first, then the files, then the items that name them. So no phone hears of
+  a file that is not there. Before every file the phone asks again whether it may use the network.
+- **Down:** after the data, to the app's cache folder, encrypted as it came. It is opened, checked by size and hash, and
+  only then stored in the encrypted vault. One that is missing or damaged is said to be so and tried again after an
+  hour, or at once with "Sync now".
+- **Broken off:** Google Drive goes on where it stopped, in both directions (parts of 2 MB, for files of 5 MB and more on
+  the way up). iCloud's API has no way to go on with a file, so that file starts again; finished ones are never sent
+  again.
+- **Limit: 100 MB a file.** To encrypt a file for the vault or for the cloud the phone holds it in memory once. A larger
+  one stays where it was added, which both phones say, and it is in the backup.
+- **Deleted from the cloud** when no item there names it any more: the record was deleted, given another file, or its
+  kind or person turned off. An object that nothing explains may belong to an item that another phone is about to send,
+  so it waits 7 days, and goes only after a run that could read everything.
+- **A file that cannot be read here** is no change. The item goes without a word about it, no other phone reads that as
+  "removed", and the cloud's copy stays.
 
 ### Turning off, moving, and different choices on two phones
 
@@ -540,7 +564,8 @@ waiting.
 | Running | Syncing… (n of m files) |
 | Done | Synced 5 min ago |
 | Read and written, but an item could not be stored here | Synced. Some of it couldn't be saved here. The item is set aside and tried again; it never holds up the others |
-| Items done, files not | Synced. 3 files still uploading |
+| Items done, files not sent | Synced. Files still uploading |
+| Items done, files not received | Synced. Some files are not on this phone yet |
 | Offline | Waiting for the internet · last synced … |
 | Mobile data not allowed | Waiting for Wi-Fi · last synced … |
 | Signed out of the cloud | Signed out of iCloud. Not syncing |
@@ -556,6 +581,9 @@ waiting.
 | Being removed | Waiting to be removed from Google Drive |
 | Turned off on another phone | Turned off on your other phone |
 | Copy gone | The synced copy is gone |
+
+Beside a record's own file: "Still uploading", "not on this phone yet", "arrived damaged", or "too large to sync", which
+says where it stays. A file that is not here is never drawn as an empty page, and there is nothing to open.
 
 A row covering several profiles or clouds shows the state that most needs attention, and names it. The state is in
 words, never only an icon or a colour. A cloud that cannot sync says so wherever it is shown, and is never called

@@ -23,6 +23,7 @@ OwnSyncPorts buildOwnSyncPorts({
       connect: _connect,
       vault: SyncKeyVault(local: keychain, synced: _syncedKeys()),
       files: files,
+      fileTemp: locations.syncTempDir,
       tokens: keychain,
       prefs: OwnSyncPrefs(kv),
       lock: () => BackupRunLock(locations.syncLockFile),

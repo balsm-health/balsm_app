@@ -40,7 +40,7 @@ Future<void> runBackgroundSync() async {
   final db = await AppDatabase.open();
   try {
     await OwnSyncOwed(ports, db).retryAlone();
-    final engine = ownSyncEngineFor(db, userId: userId, allowed: () => ownSyncOn(flags));
+    final engine = ownSyncEngineFor(db, userId: userId, allowed: () => ownSyncOn(flags), files: ports.filePlace);
     await OwnSyncRunner(db: db, engine: engine, ports: ports, userId: userId).run();
   } finally {
     await db.close();

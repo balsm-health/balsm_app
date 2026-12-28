@@ -65,7 +65,7 @@ class OwnSyncRunner {
     try {
       return await alone(waits: waits, () async {
         await owed.dropInUse();
-        return _relay(copies, watch);
+        return _relay(copies, watch, mayTransfer: onAnyNetwork ? _always : ports.mayUseNetwork);
       });
     } on OwnSyncBusyException {
       return null;
@@ -76,13 +76,14 @@ class OwnSyncRunner {
   /// brought something: it goes on to them now, not at the next run.
   Future<Map<StorageTarget, SyncRunResult>> _relay(
     Map<StorageTarget, OwnSyncCopy> copies,
-    SyncWatch Function(StorageTarget cloud) watch,
-  ) async {
+    SyncWatch Function(StorageTarget cloud) watch, {
+    required Future<bool> Function() mayTransfer,
+  }) async {
     final results = <StorageTarget, SyncRunResult>{};
     Future<void> pass(Iterable<StorageTarget> clouds, int left) async {
       final behind = <StorageTarget>{};
       await Future.forEach(clouds, (cloud) async {
-        final result = await _runIn(copies[cloud]!, watch(cloud));
+        final result = await _runIn(copies[cloud]!, watch(cloud), mayTransfer);
         final hadNews = results[cloud]?.hasNews ?? false;
         results[cloud] = hadNews ? result.withNews() : result;
         behind.remove(cloud);
@@ -126,6 +127,8 @@ class OwnSyncRunner {
     }
   }
 
+  static Future<bool> _always() async => true;
+
   static SyncWatch _unwatched(StorageTarget _) => const SyncWatch();
 
   /// A backup of an iPhone, restored on an Android phone, brings a copy in a
@@ -144,12 +147,14 @@ class OwnSyncRunner {
         return MapEntry(cloud, (cloud: cloud, setId: copy.setId, account: copy.account));
       });
 
-  Future<SyncRunResult> _runIn(OwnSyncCopy copy, SyncWatch watch) => withStore(copy.cloud, (store) async {
+  Future<SyncRunResult> _runIn(OwnSyncCopy copy, SyncWatch watch, Future<bool> Function() mayTransfer) =>
+      withStore(copy.cloud, (store) async {
         final result = await engine.run(
           cloud: copy.cloud.id,
           store: store,
           keys: await ports.vault.read(copy.setId),
           watch: watch,
+          mayTransfer: mayTransfer,
         );
         // Sync may have ended here while the run was under way.
         if ((await copies())[copy.cloud]?.setId != copy.setId) return result;
@@ -166,6 +171,7 @@ class OwnSyncRunner {
     OwnSyncState.someNotStored,
     OwnSyncState.notSyncedYet,
     OwnSyncState.filesUploading,
+    OwnSyncState.filesNotHere,
     OwnSyncState.synced,
     OwnSyncState.off,
   };

@@ -8,6 +8,7 @@ import 'package:pregnancy/pregnancy.dart';
 import '../../app_state.dart';
 import '../../i18n/strings.i69n.dart';
 import '../../kit.dart';
+import '../../own_sync/ui/own_sync_file_note.dart';
 import '../../widgets/vault_file_viewer.dart';
 import '../family/family_kit.dart';
 
@@ -303,6 +304,7 @@ class PregnancyItemRow extends StatelessWidget {
                       ],
                     ),
                   ),
+                if (ref != null) OwnSyncFileNote(s: s, paths: [ref]),
               ],
             ),
           ),

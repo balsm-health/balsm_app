@@ -13,7 +13,7 @@ import 'package:self_report/self_report.dart';
 import '../app_state.dart';
 import '../i18n/strings.i69n.dart';
 import '../kit.dart';
-import '../own_sync/ui/own_sync_photo_note.dart';
+import '../own_sync/ui/own_sync_file_note.dart';
 import '../widgets/body_map.dart';
 import '../widgets/date_time_row.dart';
 import '../widgets/num_pad.dart';
@@ -373,7 +373,7 @@ class _NoteField extends StatelessWidget {
             ),
           ),
         ),
-        if (isPhotoElsewhere) OwnSyncPhotoNote(s: s, text: s.strings.own_sync.photo_replace),
+        if (isPhotoElsewhere) OwnSyncNote(s: s, text: s.strings.own_sync.photo_replace),
         NotePhotoAttach(photo: photo, onChanged: onPhoto),
       ],
     );

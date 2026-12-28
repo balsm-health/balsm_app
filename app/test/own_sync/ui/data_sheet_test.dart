@@ -330,7 +330,7 @@ void main() {
       await openAll(tester, syncing(careForAll));
       expect(
         find.textContaining(
-          'Applies to Vitals and readings, Check-ins and symptoms, Conditions, allergies and emergency card, Care team',
+          'Applies to Lab tests, Scans and X-rays, Reports and visit notes, Prescriptions, Vitals and readings, Check-ins and symptoms, Conditions, allergies and emergency card, Care team',
         ),
         findsOneWidget,
       );

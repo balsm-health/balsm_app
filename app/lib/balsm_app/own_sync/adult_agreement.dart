@@ -25,6 +25,7 @@ OwnSyncEngine ownSyncEngineFor(
   GeneratedDatabase db, {
   required String userId,
   required bool Function() allowed,
+  required SyncFilePlace files,
   DateTime Function() now = DateTime.now,
 }) {
   late final OwnSyncEngine engine;
@@ -36,6 +37,7 @@ OwnSyncEngine ownSyncEngineFor(
     allowed: allowed,
     now: now,
     kinds: kOwnSyncKinds,
+    place: files,
     mayAddProfile: maySync,
     mustAgree: (profile) async => !await maySync(profile),
   );

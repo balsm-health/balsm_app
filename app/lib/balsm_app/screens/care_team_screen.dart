@@ -15,6 +15,7 @@ import '../flags.dart';
 import '../i18n/strings.i69n.dart';
 import '../kit.dart';
 import '../own_sync/ui/own_sync_deletion.dart';
+import '../own_sync/ui/own_sync_file_note.dart';
 import '../own_sync/ui/own_sync_texts.dart';
 import '../routes.dart';
 import '../storage_target.dart';
@@ -617,6 +618,7 @@ class _ProviderCardState extends ConsumerState<_ProviderCard> {
                 ),
               ),
             ),
+            OwnSyncFileNote(s: s, paths: thumbs),
           ],
           // The design shows Call alone: attaching moved into the edit sheet, so
           // the card no longer carries a files button or its drawer.
@@ -903,7 +905,9 @@ class _AddCareProviderSheetState extends ConsumerState<AddCareProviderSheet> {
 
     setState(() => _attaching = true);
     try {
-      final path = await ref.read(userFileStoreProvider).save(picked.name ?? 'attachment', bytes);
+      final path = await ref
+          .read(userFileStoreProvider)
+          .save(uniqueVaultName(UuidV7.generate().toString(), picked.name ?? 'attachment'), bytes);
       await _record(CareProviderFile.file(path));
     } on Object catch (_) {
       if (mounted) _fail();

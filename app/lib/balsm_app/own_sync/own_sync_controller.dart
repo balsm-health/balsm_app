@@ -78,7 +78,8 @@ class OwnSyncController extends Notifier<OwnSync> {
       return const OwnSync();
     }
     final db = ref.watch(appDatabaseProvider);
-    final engine = ownSyncEngineFor(db, userId: userId, allowed: () => ownSyncOn(flags), now: ports.now);
+    final engine =
+        ownSyncEngineFor(db, userId: userId, allowed: () => ownSyncOn(flags), files: ports.filePlace, now: ports.now);
     final work = _work = _Work(OwnSyncRunner(db: db, engine: engine, ports: ports, userId: userId), db);
     ref.onDispose(() => work.isEnded = true);
     scheduleMicrotask(() => _quietly(refresh));
@@ -748,7 +749,7 @@ Future<void> endOwnSyncOf(
   required OwnSyncPorts ports,
   required bool deletesCopies,
 }) async {
-  final engine = ownSyncEngineFor(db, userId: userId, allowed: () => false, now: ports.now);
+  final engine = ownSyncEngineFor(db, userId: userId, allowed: () => false, files: ports.filePlace, now: ports.now);
   final runner = OwnSyncRunner(db: db, engine: engine, ports: ports, userId: userId);
   final copies = await runner.copies();
   if (copies.isEmpty) return;

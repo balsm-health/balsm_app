@@ -67,6 +67,7 @@ extension OwnSyncWords on PatientAppState {
       OwnSyncState.notSyncedYet => t.st_not_yet,
       OwnSyncState.syncing => progress == null ? t.st_syncing : t.st_syncing_n(progress.done, progress.total),
       OwnSyncState.filesUploading => t.st_files,
+      OwnSyncState.filesNotHere => t.st_files_away,
       OwnSyncState.synced => syncedAt == null ? t.st_synced_plain : t.st_synced(syncAgo(syncedAt)),
     };
   }

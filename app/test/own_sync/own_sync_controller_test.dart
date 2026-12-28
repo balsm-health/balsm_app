@@ -779,7 +779,7 @@ void main() {
     });
 
     test('a deletion noted while the copy was in use counts once sync has ended', () async {
-      final engine = ownSyncEngineFor(a.db, userId: 'user', allowed: () => true);
+      final engine = ownSyncEngineFor(a.db, userId: 'user', allowed: () => true, files: a.ports.filePlace);
       final runner = OwnSyncRunner(db: a.db, engine: engine, ports: a.ports, userId: 'user');
       await a.owed.owe((await runner.copies()).values);
       await engine.stopHere(drive.id);

@@ -11,6 +11,7 @@ import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
 import 'package:family/family.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -232,6 +233,8 @@ class SyncScreen {
     Size size = const Size(390, 1500),
     void Function(RecordingSync sync)? prepare,
     AppDatabase? db,
+    StorageUsage usage = const StorageUsage({}),
+    List<Override> overrides = const [],
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -258,10 +261,11 @@ class SyncScreen {
             ...others,
           ]),
         ),
-        storageUsageProvider.overrideWith((_) async => const StorageUsage({})),
+        storageUsageProvider.overrideWith((_) async => usage),
         if (db != null) appDatabaseProvider.overrideWithValue(db),
         userFileStoreProvider.overrideWithValue(MemoryUserFileStore()),
         currentUserIdProvider.overrideWithValue(const UserId.value('test-user')),
+        ...overrides,
       ],
     );
     addTearDown(container.dispose);

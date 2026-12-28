@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:collection/collection.dart';
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
@@ -5,11 +7,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:profile/profile.dart' show AllergySeverity, CareProviderType;
+import 'package:records/records.dart' show RecordType;
 
 import '../../app_state.dart';
 import '../../screens/care_team_screen.dart' show careTypeLabel;
+import '../../screens/records_screen.dart' show recordTypeLabelOne;
 import '../../storage_target.dart';
 import '../own_sync_controller.dart';
+import '../own_sync_files.dart';
 import 'own_sync_attention_card.dart';
 import 'own_sync_measure_words.dart';
 import 'own_sync_people.dart';
@@ -38,9 +43,17 @@ final _photosHereProvider =
   if (key.entity != _checkIn) return const {};
   final rows = await ref
       .watch(appDatabaseProvider)
-      .customSelect("SELECT id FROM health_record WHERE source = 'check-in' AND file_path IS NOT NULL")
+      .customSelect("SELECT id, file_path FROM health_record WHERE source = 'check-in' AND file_path IS NOT NULL")
       .get();
-  return rows.map((r) => r.read<String>('id')).toSet();
+  final standings = await Future.wait(
+    rows.map(
+      (r) async => (
+        id: r.read<String>('id'),
+        standing: await ref.watch(fileStandingProvider(r.read<String>('file_path')).future),
+      ),
+    ),
+  );
+  return standings.where((r) => r.standing?.isHere ?? true).map((r) => r.id).toSet();
 });
 
 /// Where the name or the date of an item is, among the kinds that sync.
@@ -54,6 +67,7 @@ const Map<String, ({String table, String column})> _titles = {
   _growth: (table: _growth, column: 'measured_on'),
   'pregnancy_item': (table: 'pregnancy_item', column: 'title'),
   'health_record': (table: 'health_record', column: 'title'),
+  'prescription': (table: 'prescription', column: "COALESCE(NULLIF(title, ''), clinician)"),
 };
 const _checkIn = 'check_in';
 const _reading = 'check_in_vitals';
@@ -203,15 +217,30 @@ class OwnSyncReviewCard extends ConsumerWidget {
     final lang = s.lang.value;
     return switch ((field.key, field.value)) {
       (_, null || '') => null,
+      // Of a file, only what the patient called it.
+      ('file', final file) => file is Map ? file['name'] as String? : null,
+      ('tags' || 'items', final String v) => _listed(v),
       ('severity', final String v) => AllergySeverity.fromWire(v)?.labelForLang(lang) ?? v,
+      ('type', final String v) when review.key.entity == 'health_record' =>
+        recordTypeLabelOne(s, RecordType.values.byName(v)),
       ('type', final String v) => careTypeLabel(s.strings.care, CareProviderType.fromId(v)),
       ('relation' || 'relationship', final String v) => Relationship.tryFromCode(v)?.label(kCatalog, locale: lang) ?? v,
       ('is_primary' || 'is_controlled_substance', final v) => v == 1 ? t.rv_yes : t.rv_no,
-      ('created_at' || 'date_of_birth' || 'recorded_on' || 'taken_at', final v) => _day(v) ?? '$v',
+      ('created_at' || 'date_of_birth' || 'recorded_on' || 'taken_at' || 'issued_at' || 'valid_until', final v) =>
+        _day(v) ?? '$v',
       // Which rows belong to it says nothing in words.
       (_, List()) => null,
       (_, final v) => '$v',
     };
+  }
+
+  /// Tags, or the medicines of a prescription, by name.
+  String? _listed(String json) {
+    final names = switch (jsonDecode(json)) {
+      final List<Object?> all => all.map((e) => e is Map ? e['name'] : e).whereType<String>(),
+      _ => const <String>[],
+    };
+    return names.isEmpty ? null : names.join(s.strings.own_sync.comma);
   }
 
   String? _day(Object? value) {

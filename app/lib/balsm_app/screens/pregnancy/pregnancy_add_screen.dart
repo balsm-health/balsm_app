@@ -93,7 +93,9 @@ class _PregnancyAddScreenState extends ConsumerState<PregnancyAddScreen> {
       final f = d.file;
       if (f != null && kind != ItemKind.measure) {
         // pickAttachment only hands over a file with its bytes (see _pickFile).
-        ref0 = await ref.read(userFileStoreProvider).save(f.name ?? 'pregnancy-record', f.bytes!);
+        ref0 = await ref
+            .read(userFileStoreProvider)
+            .save(uniqueVaultName(UuidV7.generate().toString(), f.name ?? 'pregnancy-record'), f.bytes!);
       }
     } on Object catch (_) {
       ref0 = null;

@@ -26,6 +26,8 @@ class OwnSyncProgressCard extends ConsumerWidget {
       SyncStep.reading => t.pr_reading,
       SyncStep.adding => t.pr_adding,
       SyncStep.sending => t.pr_sending,
+      SyncStep.sendingFiles => t.pr_files_up,
+      SyncStep.fetchingFiles => t.pr_files_down,
       null => t.st_syncing,
     };
     final total = progress?.total ?? 0;

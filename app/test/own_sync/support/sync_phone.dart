@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:app/balsm_app/flags.dart';
 import 'package:app/balsm_app/own_sync/own_sync.dart';
@@ -103,6 +104,7 @@ class SyncPhone {
     connect: (_, {otherAccount = false}) async => allowsAccess,
     vault: SyncKeyVault(local: tokens),
     files: files,
+    fileTemp: Directory('${folder.path}/temp'),
     tokens: tokens,
     prefs: OwnSyncPrefs(kv),
     lock: lock,
@@ -156,6 +158,22 @@ class SyncPhone {
         'INSERT INTO care_provider (id, health_profile_id, type, name, created_at) '
         "VALUES ('$id', '${profile ?? 'self-$name'}', 'doctor', 'Invented Clinic', 1577836800000)",
       );
+
+  /// A lab test with a file of [bytes] in this phone's vault.
+  Future<void> addLab(String id, List<int> bytes) async {
+    final path = await files.save('$id.pdf', Uint8List.fromList(bytes));
+    await sql(
+      'INSERT INTO health_record (id, user_id, health_profile_id, type, title, tags, source, file_type, file_path, '
+      "taken_at, created_at) VALUES ('$id', '${user!.value}', 'self-$name', 'lab', 'Invented Test', '[]', 'self', "
+      "'PDF', '$path', '2026-05-03', '2026-05-03')",
+    );
+  }
+
+  /// What the vault here holds for lab test [id].
+  Future<Uint8List?> fileOf(String id) async {
+    final row = await db.customSelect("SELECT file_path FROM health_record WHERE id = '$id'").getSingle();
+    return files.read(row.read<String>('file_path'));
+  }
 
   Future<void> addMember(String id, {required String born}) => sql(
         'INSERT INTO health_profile (id, user_id, is_self, kind, display_name, date_of_birth, updated_at) '

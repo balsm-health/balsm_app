@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
+import 'package:core/own_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -8,6 +11,10 @@ import 'package:records/records.dart';
 import '../app_state.dart';
 import '../kit.dart';
 import '../maintenance/maintenance_guard.dart';
+import '../own_sync/own_sync_files.dart';
+import '../own_sync/ui/own_sync_away_file.dart';
+import '../own_sync/ui/own_sync_deletion.dart';
+import '../own_sync/ui/own_sync_file_note.dart';
 import '../responsive.dart';
 import '../vault/vault_blob.dart';
 import '../widgets/attachment_thumb.dart';
@@ -42,6 +49,9 @@ class RecordDetailScreen extends ConsumerWidget {
     final s = AppScope.of(context);
     final r = s.strings.records;
     final style = recordTypeStyle(record.type);
+    final standing = ref.watch(_standingProvider(record));
+    final away = standing == null || standing.isHere ? null : standing;
+    final canView = away == null && _canViewRecord(record);
 
     final meta = <String>[
       formatRecordDate(record.takenAt, s),
@@ -120,34 +130,15 @@ class RecordDetailScreen extends ConsumerWidget {
                   ),
                   Padding(
                     padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 20, 0),
-                    // The preview is a picture of the document; to a screen reader it
-                    // is the "View document" action when there is one to open.
-                    child: Semantics(
-                      button: _canViewRecord(record),
-                      image: !_canViewRecord(record),
-                      label: _canViewRecord(record) ? r.rec_view : r.rec_preview,
-                      excludeSemantics: true,
-                      onTap: _canViewRecord(record)
-                          ? () => VaultFileViewer.open(
-                                context,
-                                path: record.filePath!,
-                                title: record.title,
-                                date: record.takenAt,
-                              )
-                          : null,
-                      child: GestureDetector(
-                        onTap: _canViewRecord(record)
-                            ? () => VaultFileViewer.open(
-                                  context,
-                                  path: record.filePath!,
-                                  title: record.title,
-                                  date: record.takenAt,
-                                )
-                            : null,
-                        child: _DocPreview(type: record.type, filePath: record.filePath, isPdf: _isPdfRecord(record)),
-                      ),
-                    ),
+                    child: away == null
+                        ? _ViewablePreview(record: record, canView: canView)
+                        : OwnSyncAwayFile(s: s, standing: away, of: r.rec_preview, height: 200),
                   ),
+                  if (record.filePath case final path? when away == null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: OwnSyncFileNote(s: s, paths: [path]),
+                    ),
                   if (record.resultNote case final resultNote? when record.resultNote!.isNotEmpty)
                     Padding(
                       padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 20, 0),
@@ -202,14 +193,7 @@ class RecordDetailScreen extends ConsumerWidget {
                           block: true,
                           accent: s.accent,
                           ar: s.rtl,
-                          onTap: _canViewRecord(record)
-                              ? () => VaultFileViewer.open(
-                                    context,
-                                    path: record.filePath!,
-                                    title: record.title,
-                                    date: record.takenAt,
-                                  )
-                              : null,
+                          onTap: canView ? () => _viewRecord(context, record) : null,
                         ),
                         const SizedBox(height: 10),
                         PButton(
@@ -233,12 +217,22 @@ class RecordDetailScreen extends ConsumerWidget {
   }
 }
 
+/// Where the record's document is, when there is something to say of it. One
+/// that came without its file is waiting for it.
+final ProviderFamily<FileStanding?, RecordDocument> _standingProvider =
+    Provider.autoDispose.family<FileStanding?, RecordDocument>(
+  (ref, record) => switch (record.filePath ?? '') {
+    '' => (record.fileType ?? '').isEmpty ? null : FileStanding.notHereYet,
+    final path => ref.watch(fileStandingProvider(path)).value,
+  },
+);
+
 bool _canViewRecord(RecordDocument record) {
   final path = record.filePath;
   if (path == null || path.isEmpty) return false;
   final type = (record.fileType ?? '').toLowerCase();
   if (type == 'image' || type.startsWith('image/') || type == 'pdf' || type == 'application/pdf') return true;
-  final lower = path.toLowerCase();
+  final lower = vaultFileName(path).toLowerCase();
   return lower.endsWith('.jpg') ||
       lower.endsWith('.jpeg') ||
       lower.endsWith('.png') ||
@@ -248,7 +242,35 @@ bool _canViewRecord(RecordDocument record) {
 
 bool _isPdfRecord(RecordDocument record) {
   final type = (record.fileType ?? '').toLowerCase();
-  return type == 'pdf' || type == 'application/pdf' || (record.filePath ?? '').toLowerCase().endsWith('.pdf');
+  return type == 'pdf' || type == 'application/pdf' || isVaultPdf(record.filePath ?? '');
+}
+
+Future<void> _viewRecord(BuildContext context, RecordDocument record) =>
+    VaultFileViewer.open(context, path: record.filePath!, title: record.title, date: record.takenAt);
+
+/// The preview is a picture of the document; to a screen reader it is the
+/// "View document" action when there is one to open.
+class _ViewablePreview extends StatelessWidget {
+  const _ViewablePreview({required this.record, required this.canView});
+  final RecordDocument record;
+  final bool canView;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = AppScope.of(context).strings.records;
+    final open = canView ? () => unawaited(_viewRecord(context, record)) : null;
+    return Semantics(
+      button: canView,
+      image: !canView,
+      label: canView ? r.rec_view : r.rec_preview,
+      excludeSemantics: true,
+      onTap: open,
+      child: GestureDetector(
+        onTap: open,
+        child: _DocPreview(type: record.type, filePath: record.filePath, isPdf: _isPdfRecord(record)),
+      ),
+    );
+  }
 }
 
 /// Document plate — vault images render in-place; other types show a type placeholder.
@@ -610,10 +632,14 @@ class _ManageStorageSheetState extends ConsumerState<_ManageStorageSheet> {
 
   Widget _confirm(PatientAppState s) {
     final st = s.strings.storage;
+    final also = ref.alsoDeletedBySync(s, widget.record.type.syncKind, ref.watch(currentProfileIdProvider));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(st.store_delete_rec_h, style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5)),
+        Text(
+          [st.store_delete_rec_h, also].nonNulls.join(' '),
+          style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5),
+        ),
         const SizedBox(height: 16),
         PButton(
           st.store_delete_rec,

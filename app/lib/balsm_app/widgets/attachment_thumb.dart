@@ -8,6 +8,9 @@ import 'package:records/records.dart';
 
 import '../app_state.dart';
 import '../kit.dart';
+import '../own_sync/own_sync_files.dart';
+import '../own_sync/ui/own_sync_away_file.dart';
+import '../own_sync/ui/own_sync_file_note.dart';
 import 'photo_attach.dart';
 import 'vault_file_viewer.dart';
 
@@ -25,6 +28,7 @@ class VaultAttachmentThumb extends ConsumerWidget {
     this.onOpen,
     this.semanticLabel,
     this.date,
+    this.showsNote = true,
   });
 
   final String path;
@@ -49,14 +53,22 @@ class VaultAttachmentThumb extends ConsumerWidget {
   /// strip passes one so the viewer opens on the whole set at that index.
   final VoidCallback? onOpen;
 
+  /// Says under the thumb where the file is, when that is worth saying
+  /// ([OwnSyncFileNote]). A set says it once for all its files.
+  final bool showsNote;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = AppScope.of(context);
-    final isPdf = path.toLowerCase().endsWith('.pdf');
+    final isPdf = isVaultPdf(path);
     final open = onOpen ?? () => VaultFileViewer.open(context, path: path, title: title, date: date);
     // One labelled button per thumb: the picture itself says nothing to a
     // screen reader, and "PDF" alone does not say it opens.
     final label = semanticLabel ?? attachmentSpokenLabel(s, path, title: title, date: date);
+    final standing = ref.watch(fileStandingProvider(path)).value;
+    if (standing != null && !standing.isHere && !compact) {
+      return OwnSyncAwayFile(s: s, standing: standing, of: label, height: height);
+    }
     Widget announce(Widget child) =>
         Semantics(button: true, image: !isPdf, label: label, onTap: open, excludeSemantics: true, child: child);
     if (compact) {
@@ -91,116 +103,127 @@ class VaultAttachmentThumb extends ConsumerWidget {
                       ],
                     ),
                   )
-                : VaultImage(path: path, height: height),
+                : standing?.isHere == false
+                    ? Icon(standing!.icon, size: 22, color: AppColors.white)
+                    : VaultImage(path: path, height: height),
           ),
         ),
       );
     }
     if (!isPdf) {
-      return announce(
-        GestureDetector(
-          onTap: open,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadii.lg),
-            child: Stack(
-              children: [
-                VaultImage(path: path, height: height),
-                Positioned.fill(
-                  child: Center(
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: const BoxDecoration(color: AppColors.overPhoto, shape: BoxShape.circle),
-                      child: const Icon(LucideIcons.maximize2, size: 18, color: AppColors.white),
+      return _WithNote(
+        s: s,
+        path: showsNote ? path : null,
+        child: announce(
+          GestureDetector(
+            onTap: open,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadii.lg),
+              child: Stack(
+                children: [
+                  VaultImage(path: path, height: height),
+                  Positioned.fill(
+                    child: Center(
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: const BoxDecoration(color: AppColors.overPhoto, shape: BoxShape.circle),
+                        child: const Icon(LucideIcons.maximize2, size: 18, color: AppColors.white),
+                      ),
                     ),
                   ),
-                ),
-                if (title case final titleValue? when title!.isNotEmpty)
-                  PositionedDirectional(
-                    start: 0,
-                    end: 0,
-                    bottom: 0,
-                    child: Container(
-                      padding: const EdgeInsetsDirectional.fromSTEB(12, 14, 12, 8),
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Colors.transparent, AppColors.overPhoto],
+                  if (title case final titleValue? when title!.isNotEmpty)
+                    PositionedDirectional(
+                      start: 0,
+                      end: 0,
+                      bottom: 0,
+                      child: Container(
+                        padding: const EdgeInsetsDirectional.fromSTEB(12, 14, 12, 8),
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Colors.transparent, AppColors.overPhoto],
+                          ),
                         ),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(LucideIcons.image, size: 13, color: AppColors.white),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              titleValue,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Typo.bodySm(ar: s.rtl).copyWith(
-                                color: AppColors.white,
-                                fontWeight: FontWeight.w600,
-                                fontSize: FontSizes.meta,
+                        child: Row(
+                          children: [
+                            const Icon(LucideIcons.image, size: 13, color: AppColors.white),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                titleValue,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Typo.bodySm(ar: s.rtl).copyWith(
+                                  color: AppColors.white,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: FontSizes.meta,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       );
     }
     // Non-visual kinds: row card.
-    return announce(
-      Material(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(AppRadii.lg),
-        child: InkWell(
+    return _WithNote(
+      s: s,
+      path: showsNote ? path : null,
+      child: announce(
+        Material(
+          color: AppColors.white,
           borderRadius: BorderRadius.circular(AppRadii.lg),
-          onTap: open,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadii.lg),
-              border: ContrastPalette.of(context).boxBorder,
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration:
-                      BoxDecoration(color: AppColors.hueViolet50, borderRadius: BorderRadius.circular(AppRadii.md)),
-                  child: const Icon(LucideIcons.fileText, size: 20, color: AppColors.hueViolet),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title ?? path.split('/').last,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textDirection: TextDirection.ltr,
-                        style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'PDF',
-                        style: Typo.bodySm(ar: s.rtl)
-                            .copyWith(color: ContrastPalette.of(context).textTertiary, fontSize: FontSizes.meta),
-                      ),
-                    ],
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadii.lg),
+            onTap: open,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppRadii.lg),
+                border: ContrastPalette.of(context).boxBorder,
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration:
+                        BoxDecoration(color: AppColors.hueViolet50, borderRadius: BorderRadius.circular(AppRadii.md)),
+                    child: const Icon(LucideIcons.fileText, size: 20, color: AppColors.hueViolet),
                   ),
-                ),
-                Icon(LucideIcons.eye, size: 18, color: ContrastPalette.of(context).textHint),
-              ],
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title ?? vaultDisplayName(path),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textDirection: TextDirection.ltr,
+                          style:
+                              Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'PDF',
+                          style: Typo.bodySm(ar: s.rtl)
+                              .copyWith(color: ContrastPalette.of(context).textTertiary, fontSize: FontSizes.meta),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(LucideIcons.eye, size: 18, color: ContrastPalette.of(context).textHint),
+                ],
+              ),
             ),
           ),
         ),
@@ -209,11 +232,32 @@ class VaultAttachmentThumb extends ConsumerWidget {
   }
 }
 
+/// A thumb, and under it where its file is.
+class _WithNote extends StatelessWidget {
+  const _WithNote({required this.s, required this.path, required this.child});
+  final PatientAppState s;
+  final String? path;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => switch (path) {
+        null => child,
+        final path => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              child,
+              OwnSyncFileNote(s: s, paths: [path]),
+            ],
+          ),
+      };
+}
+
 /// Resolves a records-vault document by id and renders its attachment thumb.
 /// Renders nothing while loading, when the record is gone, or when it carries
 /// no file — a missing back-reference must never break the host screen.
-/// [elsewhere] stands in for a file that is only on another phone, and with
-/// [mayBeElsewhere] for a record that is; [note] goes under a file that is here.
+/// [elsewhere] stands in for a file that this phone knows nothing more of than
+/// that it exists, and with [mayBeElsewhere] for a record that is not here.
 class RecordAttachmentThumb extends ConsumerWidget {
   const RecordAttachmentThumb({
     required this.recordId,
@@ -221,14 +265,12 @@ class RecordAttachmentThumb extends ConsumerWidget {
     this.height = 140,
     this.elsewhere,
     this.mayBeElsewhere = false,
-    this.note,
   });
 
   final String recordId;
   final double height;
   final Widget? elsewhere;
   final bool mayBeElsewhere;
-  final Widget? note;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -240,13 +282,7 @@ class RecordAttachmentThumb extends ConsumerWidget {
       final isAway = record != null || (records != null && mayBeElsewhere);
       return (isAway ? elsewhere : null) ?? const SizedBox.shrink();
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        VaultAttachmentThumb(path: path, title: record.title, date: record.takenAt, height: height),
-        if (note case final note?) note,
-      ],
-    );
+    return VaultAttachmentThumb(path: path, title: record.title, date: record.takenAt, height: height);
   }
 }
 
@@ -333,7 +369,7 @@ class VaultAttachmentGallery extends StatelessWidget {
           _Removable(
             label: '${r.att_a11y_remove}, ${tileLabel(0)}',
             onRemove: switch (onRemove) { final onRemove? => () => onRemove(0), _ => null },
-            child: tile(0, VaultAttachmentThumb(path: lead, title: title, height: height)),
+            child: tile(0, VaultAttachmentThumb(path: lead, title: title, height: height, showsNote: false)),
           ),
         if (rest.isNotEmpty || onAdd != null) ...[
           if (lead != null) const SizedBox(height: _gap),
@@ -415,6 +451,7 @@ class VaultAttachmentGallery extends StatelessWidget {
               ),
             ],
           ),
+          OwnSyncFileNote(s: s, paths: paths),
         ],
       ],
     );

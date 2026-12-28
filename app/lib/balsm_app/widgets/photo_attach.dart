@@ -14,6 +14,7 @@ import 'package:profile/profile.dart';
 
 import '../app_state.dart';
 import '../kit.dart';
+import '../own_sync/own_sync_files.dart';
 import 'permission_denied.dart';
 
 /// Picked local attachment — bytes stay in memory until the form saves.
@@ -812,7 +813,11 @@ class _FileChip extends StatelessWidget {
 /// showing it — which is what we want for PHI.
 final FutureProviderFamily<Uint8List?, String> vaultBlobProvider =
     FutureProvider.autoDispose.family<Uint8List?, String>(
-  (ref, path) => ref.watch(userFileStoreProvider).read(path),
+  (ref, path) {
+    // Read again when it arrives from another phone.
+    ref.watch(fileIsAwayProvider(path));
+    return ref.watch(userFileStoreProvider).read(path);
+  },
 );
 
 /// Renders an encrypted vault image. Bytes are never logged.

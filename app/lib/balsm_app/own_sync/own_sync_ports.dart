@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
@@ -19,6 +20,7 @@ class OwnSyncPorts {
     required this.connect,
     required this.vault,
     required this.files,
+    required this.fileTemp,
     required this.tokens,
     required this.prefs,
     required this.lock,
@@ -39,6 +41,12 @@ class OwnSyncPorts {
 
   /// The encrypted files of the records.
   final UserFileStore files;
+
+  /// Where files on their way to or from a cloud lie, encrypted for it. The
+  /// phone may empty it.
+  final Directory fileTemp;
+
+  SyncFilePlace get filePlace => SyncFilePlace(vault: files, temp: fileTemp);
   final SecureStorageWrapper tokens;
   final OwnSyncPrefs prefs;
 

@@ -243,8 +243,9 @@ Not decided here. Each is used as it stands in `app/lib/balsm_app/i18n/strings_a
 | "Apple" beside "آي كلاود" | Apple is in Latin letters while iCloud is in Arabic ones, also in the new text about its password |
 | "لا يستجيب آي كلاود", "النسخة المتزامنة ليست في آي كلاود هذا" | New: iCloud isn't answering; the copy isn't in this iCloud |
 | "ستتم مزامنة «X» مع Y لـ Z", "ولا يتغيّر شيء في Y" | New: what saving will do, for whom and where |
-| "لهذه المتابعة صورة، وهي على الهاتف الذي أُضيفت منه.", "أي صورة تُضاف هنا تحل محلها" | New: a check-in's photo that is on another phone |
-| "تبقى هذه الصورة على هذا الهاتف حاليًا. الصور لا تُزامَن بعد." | New: photos do not sync yet |
+| "لهذه المتابعة صورة لم تصل إلى هذا الهاتف بعد.", "أي صورة تُضاف هنا تحل محلها" | New: a check-in's photo that is not on this phone yet |
+| "ما زال الملف يُرفع…", "لم يصل هذا الملف إلى هذا الهاتف بعد…", "وصل هذا الملف تالفًا…", "الملف أكبر من حد المزامنة…" | New: where a record's file is |
+| "تمت المزامنة. ما زالت الملفات تُرفع", "إرسال الملفات", "استلام الملفات" | New: the state of a kind, and what a run is doing |
 | "وتُحذف أيضًا من هواتفك الأخرى ومن X", "«X»: الحذف يشمل هواتفك الأخرى وY" | New: deleting several things, and when only one kind of them syncs. Is "وGoogle Drive" joined well? |
 | "قراءة X", "متابعة X", "قياس X" (X is a date and time) | New: names for a reading, a check-in and a measurement in "Changed on two phones". Is "متابعة" alone clear? |
 | "لا يستطيع بلسم مزامنة «X» بعد. نضيف نوعًا واحدًا في كل مرة…", "مزامنة «X» غير جاهزة بعد", "نسختك الاحتياطية هنا · لا يمكن المزامنة بعد" | New: why a kind cannot sync yet |
@@ -330,11 +331,25 @@ Fixed at the start of phase 5, each with a test that fails without the fix.
 
 ## Phase 5: lab tests, scans, reports, prescriptions
 
-- [ ] File objects: upload before the item, download on arrival, resume, missing file, "still uploading" state
-- [ ] Large files without holding them whole in memory where the store allows; a clear message over the size limit
-- [ ] Wi-Fi rule, cloud full, sizes shown before turning on
-- [ ] Type change between kinds; check-in photos with Check-ins; pregnancy items by kind; care-team files
-- [ ] Deleting a record removes its file from the cloud; proof test
+- [x] File objects: upload before the item, download on arrival, resume, missing file, "still uploading" state
+      (`sync_files_test.dart`, `file_standing_test.dart`, `own_sync_files_test.dart`)
+- [x] Large files: Drive sends and receives them in parts from and to a file; a clear message over 100 MB
+      (`sync_store_contract.dart`, `drive_sync_store_test.dart`)
+- [x] Wi-Fi rule asked before every file, cloud full in the middle, sizes shown before turning a kind on
+      (`file_states_test.dart`)
+- [x] Type change between kinds; check-in photos with Check-ins; pregnancy items by kind; care-team files
+- [x] Deleting a record removes its file from the cloud; proof test (`sync_files_test.dart`)
+- [x] Screens: the state in words, for a screen reader too (`own_sync_files_a11y_test.dart`)
+- [ ] The Swift part (`has`, `getFile`, `putFile`) built on a Mac, and `icloud_sync_store_test.dart` run there
+- [ ] The test sheet's rows 59 to 70 on two real phones
+
+### What the work on files found
+
+| Found | Rule now | Proven by |
+|---|---|---|
+| A record whose file one phone could not read lost it there after an edit on the other phone | "No file" is said only of an item that was known to have one | `sync_two_phones_test.dart` |
+| A PDF was never shown as one: its stored name ends in `.enc` | The kind is read from the name without it (`isVaultPdf`) | `vault_references_test.dart` |
+| Two care-team or pregnancy files picked under the same name were one file | Each gets a name of its own (`uniqueVaultName`) | `vault_references_test.dart` |
 
 ## Phase 6: medicines and doses
 

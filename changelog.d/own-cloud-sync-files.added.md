@@ -1,0 +1,1 @@
+Lab tests, scans, reports and prescriptions can sync between your own phones, for a preview behind a switch that is off, and files sync too: scans, PDFs, photos in check-ins, and files of your care team and pregnancy. A file that is still uploading, or not on this phone yet, says so ([#230](https://github.com/balsm-health/balsm_app/pull/230))

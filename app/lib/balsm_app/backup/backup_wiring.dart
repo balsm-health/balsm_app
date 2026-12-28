@@ -186,6 +186,7 @@ class BackupLocations {
     required this.restoreWorkDir,
     required this.lockFile,
     required this.syncLockFile,
+    required this.syncTempDir,
     required this.vaultRoot,
   });
 
@@ -202,6 +203,10 @@ class BackupLocations {
   /// Held by own-cloud sync, in the app or the background task, while it runs.
   final File syncLockFile;
 
+  /// Files that own-cloud sync is sending or fetching, encrypted for the
+  /// cloud: kept from run to run, so that one that broke off goes on.
+  final Directory syncTempDir;
+
   /// The encrypted DB snapshot is written here before upload.
   final Directory tempDir;
 
@@ -212,12 +217,14 @@ class BackupLocations {
     final docs = await getApplicationDocumentsDirectory();
     final temp = await getTemporaryDirectory();
     final support = await getApplicationSupportDirectory();
+    final cache = await getApplicationCacheDirectory();
     return BackupLocations(
       dbFile: File('${docs.path}/$kDbFileName'),
       tempDir: Directory('${temp.path}/backup'),
       restoreWorkDir: Directory('${support.path}/restore_work'),
       lockFile: File('${support.path}/backup/run.lock'),
       syncLockFile: File('${support.path}/own_sync/run.lock'),
+      syncTempDir: Directory('${cache.path}/own_sync'),
       vaultRoot: Directory('${docs.path}/vault'),
     );
   }

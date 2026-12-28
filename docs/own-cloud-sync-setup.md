@@ -56,8 +56,10 @@ cloud.
 
 ## What can sync now
 
-Vitals and readings, with growth and pregnancy measurements; Check-ins and symptoms (without their photos); Conditions,
-allergies and emergency card, with vaccinations and the pregnancy itself; Care team (without its attached files). The other kinds say "Can't sync yet". The list is `kOwnSyncKinds` in
+Lab tests; Scans and X-rays; Reports and visit notes; Prescriptions; Vitals and readings, with growth and pregnancy
+measurements; Check-ins and symptoms, with their photos; Conditions, allergies and emergency card, with vaccinations and
+the pregnancy itself; Care team. Files sync with them, up to 100 MB each. Medicines and doses, and Appointments, say
+"Can't sync yet". The list is `kOwnSyncKinds` in
 `app/lib/balsm_app/own_sync/own_sync.dart`.
 
 On an iPhone to iCloud, Google Drive or both; on Android to Google Drive.

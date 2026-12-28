@@ -1,0 +1,1 @@
+An attached PDF is shown as a PDF, under the name you gave it, and two files with the same name added to your care team or pregnancy no longer replace each other ([#230](https://github.com/balsm-health/balsm_app/pull/230))
