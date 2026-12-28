@@ -7230,6 +7230,7 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get ed_who_all => "for every profile without its own choice";
   String get ed_differ =>
       "Their choices differ. Tick a cloud to make them the same there.";
+  String get ed_unchanged => "Nothing changes until you save.";
   String get ed_save => "Save & sync";
   String get ed_sync_now => "Sync now";
   String get ed_device_only => "Keep on this device only";
@@ -7828,6 +7829,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return ed_who_all;
       case 'ed_differ':
         return ed_differ;
+      case 'ed_unchanged':
+        return ed_unchanged;
       case 'ed_save':
         return ed_save;
       case 'ed_sync_now':

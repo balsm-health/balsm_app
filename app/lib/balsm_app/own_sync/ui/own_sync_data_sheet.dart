@@ -54,6 +54,7 @@ Future<void> showOwnSyncEditor(
     accent: s.accent,
     enableDrag: false,
     builder: (_) => StorageSheetChrome(
+      isSteady: true,
       s: s,
       title: s.strings.storage.store_where,
       children: [OwnSyncEditor(s: s, scope: scope, people: people)],
@@ -97,6 +98,7 @@ class _DataSheetState extends ConsumerState<_DataSheet> {
         final people = everyone.where((p) => view.picked.contains(p.cloudId)).toList();
         return StorageSheetChrome(
           key: ValueKey(open),
+          isSteady: true,
           closeResult: open == null ? null : OwnSyncEditor.closesSheet,
           s: s,
           icon: LucideIcons.users,

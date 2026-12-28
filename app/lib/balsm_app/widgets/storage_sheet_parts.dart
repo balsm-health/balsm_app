@@ -18,6 +18,7 @@ class StorageSheetChrome extends StatelessWidget {
     this.icon = LucideIcons.hardDrive,
     this.footer,
     this.closeResult,
+    this.isSteady = false,
   });
   final PatientAppState s;
   final String title;
@@ -29,6 +30,10 @@ class StorageSheetChrome extends StatelessWidget {
   /// left just now (`PopScope`) is told of it.
   final Object? closeResult;
 
+  /// As high as it may be, whatever is in it: what comes and goes further down
+  /// then never moves what is above it.
+  final bool isSteady;
+
   @override
   Widget build(BuildContext context) => Material(
         color: AppColors.white,
@@ -37,7 +42,7 @@ class StorageSheetChrome extends StatelessWidget {
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.9),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisSize: isSteady ? MainAxisSize.max : MainAxisSize.min,
             children: [
               const SizedBox(height: 10),
               const SheetGrab(),
@@ -68,6 +73,7 @@ class StorageSheetChrome extends StatelessWidget {
               ),
               const Divider(height: 1, color: AppColors.ink100),
               Flexible(
+                fit: isSteady ? FlexFit.tight : FlexFit.loose,
                 child: SingleChildScrollView(
                   padding: EdgeInsetsDirectional.fromSTEB(
                     20,

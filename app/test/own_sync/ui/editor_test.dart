@@ -2,6 +2,7 @@ import 'package:app/balsm_app/own_sync/own_sync.dart';
 import 'package:app/balsm_app/own_sync/own_sync_move.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_data_sheet.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_place_row.dart';
+import 'package:app/balsm_app/widgets/storage_sheet_parts.dart';
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -292,6 +293,46 @@ void main() {
       await open(tester, syncing(careForAll), people: ['test-child']);
       await tick(tester);
       expect(find.text('Care team will stop syncing to Google Drive for Testkid.'), findsOneWidget);
+    });
+
+    group('nothing jumps while clouds are ticked', () {
+      final oneCloud = syncing(emptyPolicy);
+      final twoClouds = syncing(emptyPolicy, inICloud: emptyPolicy);
+      double topOf(WidgetTester tester, String id) => tester.getTopLeft(byId(id)).dy;
+
+      testWidgets('there is a hint before anything is ticked', (tester) async {
+        await open(tester, oneCloud);
+        expect(find.text('Nothing changes until you save.'), findsOneWidget);
+      });
+
+      testWidgets('the button stays where it is', (tester) async {
+        await open(tester, oneCloud);
+        final before = topOf(tester, 'ownSync.save');
+        await tick(tester);
+        expect(topOf(tester, 'ownSync.save'), before);
+      });
+
+      testWidgets('nor with a second cloud', variant: onIPhone, (tester) async {
+        await open(tester, twoClouds);
+        final before = topOf(tester, 'ownSync.save');
+        await tick(tester);
+        await tapId(tester, 'storage.in.icloud');
+        expect(topOf(tester, 'ownSync.save'), before);
+      });
+
+      testWidgets('the clouds stay where they are when a copy is to be deleted', (tester) async {
+        await open(tester, syncing(careForAll));
+        final before = topOf(tester, 'storage.in.gdrive');
+        await tick(tester);
+        expect(topOf(tester, 'storage.in.gdrive'), before);
+      });
+
+      testWidgets('the sheet keeps its height between the list and a kind', (tester) async {
+        await open(tester, oneCloud);
+        final before = tester.getTopLeft(find.byType(StorageSheetChrome)).dy;
+        await tapId(tester, 'ownSync.back');
+        expect(tester.getTopLeft(find.byType(StorageSheetChrome)).dy, before);
+      });
     });
 
     testWidgets('nothing is said to change before something is ticked', (tester) async {

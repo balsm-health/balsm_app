@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app_state.dart';
 import '../../storage_target.dart';
 import '../../widgets/badges.dart';
+import 'own_sync_steady_text.dart';
 
 /// Whether a kind goes to a place, in the editor.
 enum OwnSyncTick { none, off, on, some }
@@ -17,6 +18,7 @@ class OwnSyncPlaceRow extends StatelessWidget {
     required this.place,
     required this.status,
     super.key,
+    this.others = const [],
     this.tick = OwnSyncTick.none,
     this.isAvailable = true,
     this.isHeldUp = false,
@@ -27,6 +29,9 @@ class OwnSyncPlaceRow extends StatelessWidget {
   final PatientAppState s;
   final StorageTarget place;
   final String status;
+
+  /// What [status] turns into when it is ticked, see [OwnSyncSteadyText].
+  final List<String> others;
   final OwnSyncTick tick;
 
   /// False: grey, and spoken as unavailable.
@@ -65,8 +70,7 @@ class OwnSyncPlaceRow extends StatelessWidget {
             ),
           );
     final row = Container(
-      constraints: const BoxConstraints(minHeight: 60),
-      padding: const EdgeInsetsDirectional.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: 14),
       color: switch (isAvailable) {
         false => AppColors.ink50,
         _ when isHeldUp => AppColors.dangerBackground,
@@ -84,33 +88,39 @@ class OwnSyncPlaceRow extends StatelessWidget {
               mixed: tick == OwnSyncTick.some ? true : null,
               onTap: onTick,
               excludeSemantics: true,
-              child: Row(
-                children: [
-                  _Tile(place, isAvailable: isAvailable && (isOn || place.isLocal)),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: Typo.bodySm(ar: s.rtl).copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: isAvailable ? AppColors.textPrimary : AppColors.textSecondary,
+              // Inside: as high for a screen reader as it is for a finger.
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 60),
+                padding: const EdgeInsetsDirectional.symmetric(vertical: 10),
+                child: Row(
+                  children: [
+                    _Tile(place, isAvailable: isAvailable && (isOn || place.isLocal)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            style: Typo.bodySm(ar: s.rtl).copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: isAvailable ? AppColors.textPrimary : AppColors.textSecondary,
+                            ),
                           ),
-                        ),
-                        Text(
-                          status,
-                          style: Typo.meta(ar: s.rtl).copyWith(
-                            color: isHeldUp ? AppColors.onDangerBackground : AppColors.textSecondary,
+                          OwnSyncSteadyText(
+                            status,
+                            others: others,
+                            style: Typo.meta(ar: s.rtl).copyWith(
+                              color: isHeldUp ? AppColors.onDangerBackground : AppColors.textSecondary,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  if (place.isLocal) const Icon(LucideIcons.lock, size: 16, color: AppColors.textSecondary),
-                  if (tick != OwnSyncTick.none) _TickBox(tick: tick, color: color),
-                ],
+                    if (place.isLocal) const Icon(LucideIcons.lock, size: 16, color: AppColors.textSecondary),
+                    if (tick != OwnSyncTick.none) _TickBox(tick: tick, color: color),
+                  ],
+                ),
               ),
             ),
           ),

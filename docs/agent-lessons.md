@@ -143,3 +143,8 @@ Format — one entry per lesson, newest first:
   the per-record block, so iCloud sync never made its zone and could not store anything, while every test on a pretend
   cloud passed. In every `CKModify…Operation` keep the per-item failure and answer with it first, and run the gated test
   against real iCloud (`app/integration_test/patrol/own_sync/`) before a change to the plugin counts as working.
+
+- **Rule (2026-12-28):** the hint under the cloud list came, went and grew with every tick, and the sheet is as high as
+  its content, so everything jumped under the user's finger. Text that changes while the patient chooses keeps its room
+  from the start (`OwnSyncSteadyText`), a sheet whose content changes while it is open keeps its height
+  (`StorageSheetChrome.isSteady`), and a test compares the position of what is tapped before and after.

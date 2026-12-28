@@ -25,6 +25,7 @@ import 'own_sync_place_row.dart';
 import 'own_sync_progress_card.dart';
 import 'own_sync_question.dart';
 import 'own_sync_setup_sheet.dart';
+import 'own_sync_steady_text.dart';
 import 'own_sync_text_button.dart';
 import 'own_sync_words.dart';
 
@@ -113,6 +114,18 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
           .map((c) => t.ed_stays(s.cloudName(c))),
     ].join(' ');
   }
+
+  /// Every way [clouds] can be ticked: left as it is, on or off.
+  static Iterable<Map<StorageTarget, bool>> _drafts(Iterable<StorageTarget> clouds) => clouds.fold(
+        const [{}],
+        (drafts, cloud) => drafts.expand(
+          (d) => [
+            d,
+            {...d, cloud: true},
+            {...d, cloud: false},
+          ],
+        ),
+      );
 
   Future<void> _connect(StorageTarget cloud) async {
     final result = await showOwnSyncSetUp(context, s, cloud);
@@ -219,6 +232,11 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
         final state = s.kindStateLine(choices, _kinds, everyone: ref.watch(ownSyncPeopleProvider));
         final kindNames = _kinds.map((k) => k.label(s.strings.storage)).join(t.comma);
         final label = scope?.label(s.strings.storage) ?? s.strings.storage.store_all_data;
+        String hint(Map<StorageTarget, bool> draft) => switch (null) {
+              _ when draft.isNotEmpty => _whatHappens(choices, draft, scope == null ? kindNames : label),
+              _ when isMixed && scope != null => t.ed_differ,
+              _ => t.ed_unchanged,
+            };
         return PopScope(
           canPop: widget.onBack == null && view.draft.isEmpty,
           onPopInvokedWithResult: (didPop, result) =>
@@ -279,6 +297,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
                               s: s,
                               place: p.cloud,
                               status: p.place.status,
+                              others: p.place.others,
                               tick: p.place.tick ?? OwnSyncTick.none,
                               isAvailable: p.place.tick != null,
                               isHeldUp: p.place.isHeldUp,
@@ -290,13 +309,12 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
                   ),
                 ),
               ),
-              if (canSync && (view.draft.isNotEmpty || (isMixed && scope != null)))
+              if (canSync && sync.clouds.isNotEmpty)
                 _Note(
                   s: s,
-                  icon: LucideIcons.users,
-                  text: view.draft.isEmpty
-                      ? t.ed_differ
-                      : _whatHappens(choices, view.draft, scope == null ? kindNames : label),
+                  icon: _people.isEmpty ? LucideIcons.info : LucideIcons.users,
+                  text: hint(view.draft),
+                  others: _drafts(sync.clouds.keys).map(hint),
                 ),
               ...leaving.map(
                 (c) => _Note(
@@ -366,7 +384,8 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
   _Place _placeOf(StorageTarget cloud, OwnSync sync, OwnSyncChoices choices, _View view) {
     final t = s.strings.own_sync;
     final hasBackup = s.backup.active && storageTargetFor(s.backup.target) == cloud;
-    _Place grey(String status) => (status: status, isHeldUp: false, tick: null, onTick: null, onConnect: null);
+    _Place grey(String status) =>
+        (status: status, others: const [], isHeldUp: false, tick: null, onTick: null, onConnect: null);
     if (cloud == StorageTarget.balsmCloud) return grey(t.ed_soon);
     if (!ownSyncClouds.contains(cloud)) return grey(t.ed_iphone);
     if (_kinds.isEmpty) return grey(t.kind_nothing);
@@ -374,24 +393,40 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
     if (!sync.clouds.containsKey(cloud)) {
       final connect = isBusy ? null : () => unawaited(_connect(cloud));
       return hasBackup
-          ? (status: t.ed_backup_here, isHeldUp: false, tick: OwnSyncTick.off, onTick: connect, onConnect: null)
-          : (status: t.ed_not_connected, isHeldUp: false, tick: OwnSyncTick.none, onTick: null, onConnect: connect);
+          ? (
+              status: t.ed_backup_here,
+              others: const [],
+              isHeldUp: false,
+              tick: OwnSyncTick.off,
+              onTick: connect,
+              onConnect: null
+            )
+          : (
+              status: t.ed_not_connected,
+              others: const [],
+              isHeldUp: false,
+              tick: OwnSyncTick.none,
+              onTick: null,
+              onConnect: connect
+            );
     }
     final saved = _saved(choices, cloud);
     final draft = view.draft[cloud];
     final next = _syncKinds.map((k) => choices.movingTo(cloud, k)).nonNulls.firstOrNull;
     final holdUp = sync.holdUpOf(cloud, _syncKinds, _profiles);
     final stop = holdUp == null ? null : s.syncStateLine(holdUp, cloud: cloud);
+    String statusFor(bool? draft) => switch ((draft, saved)) {
+          (true, _) => [t.ed_will, stop].nonNulls.join(' · '),
+          (false, _) => [t.ed_will_go, stop].nonNulls.join(' · '),
+          _ when stop != null => stop,
+          (null, _) when next != null => t.ed_moving(s.cloudName(next)),
+          (null, true) => t.ed_syncing,
+          (null, null) => _syncKinds.any(choices.isMixed) ? t.ed_some_people : t.ed_some_kinds,
+          (null, false) => hasBackup ? t.ed_backup_here : t.ed_connected,
+        };
     return (
-      status: switch ((draft, saved)) {
-        (true, _) => [t.ed_will, stop].nonNulls.join(' · '),
-        (false, _) => [t.ed_will_go, stop].nonNulls.join(' · '),
-        _ when stop != null => stop,
-        (null, _) when next != null => t.ed_moving(s.cloudName(next)),
-        (null, true) => t.ed_syncing,
-        (null, null) => _syncKinds.any(choices.isMixed) ? t.ed_some_people : t.ed_some_kinds,
-        (null, false) => hasBackup ? t.ed_backup_here : t.ed_connected,
-      },
+      status: statusFor(draft),
+      others: const [null, true, false].map(statusFor).toList(),
       isHeldUp: stop != null,
       tick: switch (draft ?? saved) {
         true => OwnSyncTick.on,
@@ -406,7 +441,14 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
 
 /// What a cloud's row says and does. Without a tick it is grey: nothing can
 /// go there.
-typedef _Place = ({String status, bool isHeldUp, OwnSyncTick? tick, VoidCallback? onTick, VoidCallback? onConnect});
+typedef _Place = ({
+  String status,
+  List<String> others,
+  bool isHeldUp,
+  OwnSyncTick? tick,
+  VoidCallback? onTick,
+  VoidCallback? onConnect
+});
 
 class _Header extends StatelessWidget {
   const _Header({required this.s, required this.icon, required this.title, required this.line});
@@ -455,9 +497,13 @@ class _Note extends StatelessWidget {
     this.icon = LucideIcons.info,
     this.isDanger = false,
     this.isSpoken = false,
+    this.others = const [],
   });
   final PatientAppState s;
   final String text;
+
+  /// What else may stand here in its place, see [OwnSyncSteadyText].
+  final Iterable<String> others;
   final IconData icon;
   final bool isDanger;
   final bool isSpoken;
@@ -465,7 +511,12 @@ class _Note extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = isDanger ? AppColors.onDangerBackground : AppColors.textPrimary;
-    final words = Text(text, style: Typo.meta(ar: s.rtl).copyWith(color: ink, height: 1.5));
+    final words = OwnSyncSteadyText(
+      text,
+      others: others,
+      alignment: AlignmentDirectional.centerStart,
+      style: Typo.meta(ar: s.rtl).copyWith(color: ink, height: 1.5),
+    );
     return Container(
       margin: const EdgeInsetsDirectional.only(top: 12),
       padding: const EdgeInsetsDirectional.symmetric(horizontal: 12, vertical: 10),
@@ -474,7 +525,7 @@ class _Note extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadii.md),
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: others.isEmpty ? CrossAxisAlignment.start : CrossAxisAlignment.center,
         children: [
           ExcludeSemantics(child: Icon(icon, size: 16, color: ink)),
           const SizedBox(width: 10),

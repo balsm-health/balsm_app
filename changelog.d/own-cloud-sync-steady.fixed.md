@@ -1,0 +1,1 @@
+Choosing where data syncs, still switched off for now: the sheet and its hint keep their size while you tick clouds, so nothing jumps under your finger. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

@@ -2330,6 +2330,7 @@
     "ed_who(String names)": "for $names",
     "ed_who_all": "for every profile without its own choice",
     "ed_differ": "Their choices differ. Tick a cloud to make them the same there.",
+    "ed_unchanged": "Nothing changes until you save.",
     "ed_save": "Save & sync",
     "ed_sync_now": "Sync now",
     "ed_device_only": "Keep on this device only",

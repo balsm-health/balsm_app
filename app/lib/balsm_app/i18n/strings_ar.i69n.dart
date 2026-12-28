@@ -7600,6 +7600,7 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String ed_who(String names) => "لـ $names";
   String get ed_who_all => "لكل ملف بلا اختيار خاص";
   String get ed_differ => "اختياراتهم مختلفة. تحديد سحابة يجعلها واحدة فيها.";
+  String get ed_unchanged => "لن يتغير شيء قبل الحفظ.";
   String get ed_save => "حفظ ومزامنة";
   String get ed_sync_now => "مزامنة الآن";
   String get ed_device_only => "الإبقاء على الجهاز فقط";
@@ -8206,6 +8207,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return ed_who_all;
       case 'ed_differ':
         return ed_differ;
+      case 'ed_unchanged':
+        return ed_unchanged;
       case 'ed_save':
         return ed_save;
       case 'ed_sync_now':
