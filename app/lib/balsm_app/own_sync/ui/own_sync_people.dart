@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app_state.dart';
 import '../own_sync.dart';
+import '../own_sync_choices.dart';
 import '../own_sync_controller.dart';
 
 /// Someone with a profile on this phone, as "For whom" shows them.
@@ -59,6 +60,13 @@ final ownSyncPeopleProvider = Provider<List<OwnSyncPerson>>((ref) {
 
 extension OwnSyncPeople on Iterable<OwnSyncPerson> {
   Set<String> get cloudIds => map((p) => p.cloudId).toSet();
+
+  /// What the choices say for them; nobody: "All profiles".
+  OwnSyncChoices choices(OwnSync sync) => OwnSyncChoices(
+        sync,
+        profiles: cloudIds,
+        waiting: where((p) => p.needsAgreement).cloudIds,
+      );
 
   /// What to call the profile [cloudId]; null for one this phone does not have.
   String? called(PatientAppState s, String cloudId) => where((p) => p.cloudId == cloudId).firstOrNull?.called(s);

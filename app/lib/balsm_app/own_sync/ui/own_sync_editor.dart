@@ -84,20 +84,30 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
     super.dispose();
   }
 
-  /// What there is to save: what was ticked, and for people who differ also
-  /// what they will have in common.
-  Map<StorageTarget, bool> _changes(OwnSyncChoices choices, Map<StorageTarget, bool> draft) => {
-        if (_scope != null && _syncKinds.any(choices.isMixed))
-          for (final cloud in choices.sync.clouds.keys)
-            if (_saved(choices, cloud) == null) cloud: true,
-        ...draft,
-      };
-
+  /// On and off. Where only some of it syncs: on, off, and as it was again.
   void _tick(OwnSyncChoices choices, StorageTarget cloud) {
     final saved = _saved(choices, cloud);
     final draft = _view.value.draft;
-    final next = !(draft[cloud] ?? saved ?? false);
-    _view.value = _View(draft: next == saved ? (Map.of(draft)..remove(cloud)) : {...draft, cloud: next});
+    final next = switch (draft[cloud]) {
+      null => !(saved ?? false),
+      true => saved == null ? false : null,
+      false => null,
+    };
+    _view.value = _View(draft: next == null ? (Map.of(draft)..remove(cloud)) : {...draft, cloud: next});
+  }
+
+  /// What saving [draft] does: which kinds, in which cloud and for whom.
+  String _whatHappens(OwnSyncChoices choices, Map<StorageTarget, bool> draft, String kinds) {
+    final t = s.strings.own_sync;
+    final who = _people.isEmpty ? t.ed_who_all : t.ed_who(_people.names(s));
+    return [
+      ...draft.entries.map(
+        (d) => d.value ? t.ed_on(kinds, s.cloudName(d.key), who) : t.ed_off(kinds, s.cloudName(d.key), who),
+      ),
+      ...choices.sync.clouds.keys
+          .where((c) => !draft.containsKey(c) && _saved(choices, c) == null)
+          .map((c) => t.ed_stays(s.cloudName(c))),
+    ].join(' ');
   }
 
   Future<void> _connect(StorageTarget cloud) async {
@@ -120,14 +130,14 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
     if (!mounted) return;
     // Saved, nothing is left to save.
     _view.value = _View(draft: error == null ? const {} : draft, isSaved: error == null, error: error);
-    final now = OwnSyncChoices(ref.read(ownSyncProvider), profiles: _profiles);
+    final now = _people.choices(ref.read(ownSyncProvider));
     final line =
         error ?? s.kindStateLine(now, _kinds, everyone: ref.read(ownSyncPeopleProvider)) ?? s.strings.own_sync.ed_saved;
     ScreenReader.announce(context, line);
   }
 
   Future<void> _save() async {
-    final changes = _changes(OwnSyncChoices(ref.read(ownSyncProvider), profiles: _profiles), _view.value.draft);
+    final changes = _view.value.draft;
     final agreed = changes.values.any((on) => on) ? await _askAdults() : _people;
     if (!mounted || (_people.isNotEmpty && agreed.isEmpty)) return;
     await _work(
@@ -185,21 +195,22 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
     return ValueListenableBuilder(
       valueListenable: _view,
       builder: (context, view, _) {
-        final choices = OwnSyncChoices(sync, profiles: _profiles);
+        final choices = _people.choices(sync);
         final names = _people.names(s);
         final scope = _scope;
         final chosen = sync.clouds.keys.where((c) => view.draft[c] ?? _saved(choices, c) ?? true).toSet();
         final leaving = view.draft.entries.where((d) => !d.value).map((d) => d.key);
-        final next = _changes(choices, view.draft).entries.where((d) => d.value).map((d) => d.key).firstOrNull;
+        final next = view.draft.entries.where((d) => d.value).map((d) => d.key).firstOrNull;
         final isMixed = _syncKinds.any(choices.isMixed);
         final isOwn = _syncKinds.any(choices.isOwn);
         final canSync = _kinds.isNotEmpty;
         final how = switch (null) {
-          _ when _people.any((p) => p.needsAgreement) => t.st_agreement,
+          // Of someone who is waited for, that is said.
+          _ when !isOwn && _people.every((p) => p.needsAgreement) => null,
           _ when isMixed => t.ed_mixed,
           _ => isOwn ? t.ed_own : t.ed_same,
         };
-        final places = {if (canSync) ...sync.clouds.keys.where((c) => _saved(choices, c) ?? false)};
+        final places = canSync ? choices.placesOf(_syncKinds) : const <StorageTarget>{};
         final state = s.kindStateLine(choices, _kinds, everyone: ref.watch(ownSyncPeopleProvider));
         final kindNames = _kinds.map((k) => k.label(s.strings.storage)).join(t.comma);
         final label = scope?.label(s.strings.storage) ?? s.strings.storage.store_all_data;
@@ -232,7 +243,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
                 line: [
                   if (scope == null) t.ed_applies(kindNames),
                   if (_people.isNotEmpty) names,
-                  if (_people.isNotEmpty && canSync) how,
+                  if (_people.isNotEmpty && canSync && how != null) how,
                   if (scope != null && !isMixed) s.placesLine(scope, backup, places),
                   if (state != null) state,
                 ].join(' · '),
@@ -261,6 +272,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
                               status: p.place.status,
                               tick: p.place.tick ?? OwnSyncTick.none,
                               isAvailable: p.place.tick != null,
+                              isHeldUp: p.place.isHeldUp,
                               onTick: p.place.onTick,
                               onConnect: p.place.onConnect,
                             ),
@@ -269,14 +281,13 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
                   ),
                 ),
               ),
-              if (_people.length > 1 && canSync)
+              if (canSync && (view.draft.isNotEmpty || (isMixed && scope != null)))
                 _Note(
                   s: s,
                   icon: LucideIcons.users,
-                  text: [
-                    t.ed_changes(label, names),
-                    if (isMixed && (scope != null || view.draft.isNotEmpty)) t.ed_differ,
-                  ].join(' '),
+                  text: view.draft.isEmpty
+                      ? t.ed_differ
+                      : _whatHappens(choices, view.draft, scope == null ? kindNames : label),
                 ),
               ...leaving.map(
                 (c) => _Note(
@@ -295,7 +306,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
                 _MainButton(
                   s: s,
                   isBusy: view.isBusy || sync.runningIn != null,
-                  isChanged: _changes(choices, view.draft).isNotEmpty,
+                  isChanged: view.draft.isNotEmpty,
                   isSaved: view.isSaved &&
                       _syncKinds.every((k) => sync.stateOf(k, _profiles).state.index >= OwnSyncState.synced.index),
                   hasChosen: chosen.isNotEmpty,
@@ -305,7 +316,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
                   onDone: _leave,
                 ),
               ],
-              if (isOwn && canSync) ...[
+              if (canSync && (isOwn || choices.waitingFor(_syncKinds).isNotEmpty)) ...[
                 const SizedBox(height: 8),
                 Semantics(
                   identifier: 'ownSync.same',
@@ -320,7 +331,14 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
                   ),
                 ),
               ],
-              if (s.backup.active) _Note(s: s, text: t.ed_backup_note(s.cloudName(storageTargetFor(s.backup.target)))),
+              if (s.backup.active)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(top: 12),
+                  child: Text(
+                    t.ed_backup_note(s.cloudName(storageTargetFor(s.backup.target))),
+                    style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.textSecondary, height: 1.5),
+                  ),
+                ),
               const SizedBox(height: 12),
               Text(
                 t.ed_encrypted,
@@ -337,7 +355,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
   _Place _placeOf(StorageTarget cloud, OwnSync sync, OwnSyncChoices choices, _View view) {
     final t = s.strings.own_sync;
     final hasBackup = s.backup.active && storageTargetFor(s.backup.target) == cloud;
-    _Place grey(String status) => (status: status, tick: null, onTick: null, onConnect: null);
+    _Place grey(String status) => (status: status, isHeldUp: false, tick: null, onTick: null, onConnect: null);
     if (cloud == StorageTarget.balsmCloud) return grey(t.ed_soon);
     if (!ownSyncClouds.contains(cloud)) return grey(t.ed_iphone);
     if (_kinds.isEmpty) return grey(t.kind_not_yet);
@@ -345,21 +363,25 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
     if (!sync.clouds.containsKey(cloud)) {
       final connect = isBusy ? null : () => unawaited(_connect(cloud));
       return hasBackup
-          ? (status: t.ed_backup_here, tick: OwnSyncTick.off, onTick: connect, onConnect: null)
-          : (status: t.ed_not_connected, tick: OwnSyncTick.none, onTick: null, onConnect: connect);
+          ? (status: t.ed_backup_here, isHeldUp: false, tick: OwnSyncTick.off, onTick: connect, onConnect: null)
+          : (status: t.ed_not_connected, isHeldUp: false, tick: OwnSyncTick.none, onTick: null, onConnect: connect);
     }
     final saved = _saved(choices, cloud);
     final draft = view.draft[cloud];
     final next = _syncKinds.map((k) => choices.movingTo(cloud, k)).nonNulls.firstOrNull;
+    final holdUp = sync.holdUpOf(cloud, _syncKinds, _profiles);
+    final stop = holdUp == null ? null : s.syncStateLine(holdUp, cloud: cloud);
     return (
       status: switch ((draft, saved)) {
-        (true, _) => t.ed_will,
-        (false, _) => t.ed_will_go,
+        (true, _) => [t.ed_will, stop].nonNulls.join(' · '),
+        (false, _) => [t.ed_will_go, stop].nonNulls.join(' · '),
+        _ when stop != null => stop,
         (null, _) when next != null => t.ed_moving(s.cloudName(next)),
         (null, true) => t.ed_syncing,
         (null, null) => _syncKinds.any(choices.isMixed) ? t.ed_some_people : t.ed_some_kinds,
         (null, false) => hasBackup ? t.ed_backup_here : t.ed_connected,
       },
+      isHeldUp: stop != null,
       tick: switch (draft ?? saved) {
         true => OwnSyncTick.on,
         false => OwnSyncTick.off,
@@ -373,7 +395,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
 
 /// What a cloud's row says and does. Without a tick it is grey: nothing can
 /// go there.
-typedef _Place = ({String status, OwnSyncTick? tick, VoidCallback? onTick, VoidCallback? onConnect});
+typedef _Place = ({String status, bool isHeldUp, OwnSyncTick? tick, VoidCallback? onTick, VoidCallback? onConnect});
 
 class _Header extends StatelessWidget {
   const _Header({required this.s, required this.icon, required this.title, required this.line});

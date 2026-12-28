@@ -30,6 +30,7 @@ class OwnSyncCloudSection extends ConsumerStatefulWidget {
     super.key,
     this.account,
     this.accountRows = const [],
+    this.hasConnect = false,
   });
   final PatientAppState s;
   final StorageTarget cloud;
@@ -38,6 +39,9 @@ class OwnSyncCloudSection extends ConsumerStatefulWidget {
   /// top of the card, and what else can be done with the account.
   final Widget? account;
   final List<BackupRowData> accountRows;
+
+  /// Whether [account] has the button that sets up sync.
+  final bool hasConnect;
 
   @override
   ConsumerState<OwnSyncCloudSection> createState() => _OwnSyncCloudSectionState();
@@ -88,14 +92,13 @@ class _OwnSyncCloudSectionState extends ConsumerState<OwnSyncCloudSection> {
     }
     final t = s.strings.own_sync;
     final name = s.cloudName(cloud);
-    final state = s.syncStateLine(
-      sync.cloudState(cloud),
-      cloud: cloud,
-      syncedAt: sync.clouds[cloud]?.syncedAt,
-      progress: sync.progress,
-    );
-    // In the sheet the cloud's own row says it.
-    final connected = account == null ? s.cloudSyncLine(sync, cloud, hasBackup: false) : null;
+    final state = sync.cloudState(cloud);
+    // In the sheet the cloud's own row says the rest.
+    final line = switch (account) {
+      null => s.cloudLine(sync, cloud),
+      _ when state.isHeldUp => null,
+      _ => s.syncStateLine(state, cloud: cloud, syncedAt: sync.clouds[cloud]?.syncedAt, progress: sync.progress),
+    };
     final note = Typo.meta(ar: s.rtl).copyWith(color: AppColors.textSecondary, height: 1.5);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -115,7 +118,7 @@ class _OwnSyncCloudSectionState extends ConsumerState<OwnSyncCloudSection> {
           BackupRowCard(
             header: account,
             rows: [
-              if (!isOn && sync.isAllowed)
+              if (!isOn && sync.isAllowed && !widget.hasConnect)
                 BackupRowData(
                   id: 'ownSync.connect',
                   icon: LucideIcons.refreshCw,
@@ -128,7 +131,7 @@ class _OwnSyncCloudSectionState extends ConsumerState<OwnSyncCloudSection> {
                   id: 'ownSync.now',
                   icon: LucideIcons.refreshCw,
                   label: t.ed_sync_now,
-                  sublabel: [connected, state].nonNulls.join(' · '),
+                  sublabel: line,
                   onTap: sync.runningIn == null ? () => unawaited(_work(context, (c) => c.syncNow())) : null,
                 ),
                 BackupRowData(

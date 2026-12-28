@@ -25,6 +25,7 @@ class OwnSyncAttentionCard extends StatefulWidget {
     this.icon = LucideIcons.circleAlert,
     this.notes = const {},
     this.picks = const [],
+    this.picksTitle,
   });
 
   final PatientAppState s;
@@ -40,8 +41,12 @@ class OwnSyncAttentionCard extends StatefulWidget {
   final Map<String, String> notes;
   final List<OwnSyncCardAnswer> answers;
 
-  /// Answers there can be many of, as a list that scrolls above the others.
+  /// Answers there can be many of, as a list above the others. All of it is
+  /// shown: a person who is overlooked is added a second time.
   final List<OwnSyncCardAnswer> picks;
+
+  /// Over [picks]: what they are, and how many.
+  final String? picksTitle;
 
   @override
   State<OwnSyncAttentionCard> createState() => _OwnSyncAttentionCardState();
@@ -105,6 +110,11 @@ class _OwnSyncAttentionCardState extends State<OwnSyncAttentionCard> {
                 padding: const EdgeInsetsDirectional.only(top: 6),
                 child: LiveMessage(message: error, child: Text(error, style: ink.copyWith(color: AppColors.danger))),
               ),
+            if (widget.picksTitle case final title?)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(top: 10),
+                child: Text(title, style: ink.copyWith(fontWeight: FontWeight.w600)),
+              ),
             if (widget.picks.isNotEmpty)
               _Picks(
                 s: s,
@@ -161,41 +171,38 @@ class _Picks extends StatelessWidget {
         explicitChildNodes: true,
         child: Container(
           margin: const EdgeInsetsDirectional.only(top: 10),
-          constraints: const BoxConstraints(maxHeight: 240),
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: AppColors.white,
             borderRadius: BorderRadius.circular(AppRadii.md),
           ),
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: picks
-                  .map(
-                    (p) => Semantics(
-                      identifier: '$id.${p.id}',
-                      container: true,
-                      button: true,
-                      enabled: onPick != null,
-                      child: Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          onTap: onPick == null ? null : () => onPick!(p),
-                          child: Container(
-                            constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
-                            padding: const EdgeInsetsDirectional.symmetric(horizontal: 14, vertical: 10),
-                            alignment: AlignmentDirectional.centerStart,
-                            child: Text(
-                              p.label,
-                              style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: s.accent.d),
-                            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: picks
+                .map(
+                  (p) => Semantics(
+                    identifier: '$id.${p.id}',
+                    container: true,
+                    button: true,
+                    enabled: onPick != null,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: onPick == null ? null : () => onPick!(p),
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
+                          padding: const EdgeInsetsDirectional.symmetric(horizontal: 14, vertical: 10),
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(
+                            p.label,
+                            style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: s.accent.d),
                           ),
                         ),
                       ),
                     ),
-                  )
-                  .toList(),
-            ),
+                  ),
+                )
+                .toList(),
           ),
         ),
       );

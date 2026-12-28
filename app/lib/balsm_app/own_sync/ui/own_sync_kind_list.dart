@@ -7,7 +7,6 @@ import '../../kit.dart';
 import '../../storage_target.dart';
 import '../../widgets/storage_locations.dart';
 import '../own_sync.dart';
-import '../own_sync_choices.dart';
 import '../own_sync_controller.dart';
 import 'own_sync_people.dart';
 import 'own_sync_words.dart';
@@ -23,10 +22,9 @@ class OwnSyncKindList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final backup = ref.watch(syncStatusProvider);
-    final choices = OwnSyncChoices(ref.watch(ownSyncProvider), profiles: people.cloudIds);
+    final choices = people.choices(ref.watch(ownSyncProvider));
     final names = people.names(s);
     final everyone = ref.watch(ownSyncPeopleProvider);
-    final isWaiting = people.any((p) => p.needsAgreement) && choices.sync.isOn;
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
@@ -43,14 +41,13 @@ class OwnSyncKindList extends ConsumerWidget {
                 line: s.kindLine(kind, backup, choices, names: names, everyone: everyone),
                 badge: switch (null) {
                   _ when !kind.canOwnSync => null,
-                  _ when isWaiting => _Badge.waiting,
                   _ when choices.isMixed(kind.syncKind) => _Badge.mixed,
                   _ when choices.isOwn(kind.syncKind) => _Badge.own,
                   _ => null,
                 },
                 places: {
                   ...syncTargetsFor(kind, s, backup),
-                  if (kind.canOwnSync) ...choices.cloudsOf(kind.syncKind),
+                  if (kind.canOwnSync) ...choices.placesOf([kind.syncKind]),
                 }.toList(),
                 onOpen: () => onOpen(kind),
               ),
@@ -61,7 +58,7 @@ class OwnSyncKindList extends ConsumerWidget {
   }
 }
 
-enum _Badge { own, mixed, waiting }
+enum _Badge { own, mixed }
 
 class _KindRow extends StatelessWidget {
   const _KindRow({
@@ -86,7 +83,6 @@ class _KindRow extends StatelessWidget {
     final badgeText = switch (badge) {
       _Badge.own => t.own_choice,
       _Badge.mixed => t.mixed,
-      _Badge.waiting => t.st_agreement,
       null => null,
     };
     return Semantics(
@@ -124,7 +120,7 @@ class _KindRow extends StatelessWidget {
                             style: Typo.bodySm(ar: s.rtl)
                                 .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                           ),
-                          if (badgeText != null) _BadgePill(s: s, text: badgeText, isMixed: badge != _Badge.own),
+                          if (badgeText != null) _BadgePill(s: s, text: badgeText, isMixed: badge == _Badge.mixed),
                         ],
                       ),
                       Text(line, style: Typo.metaOf(context, ar: s.rtl)),

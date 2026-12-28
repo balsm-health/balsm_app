@@ -9,6 +9,7 @@ import 'package:app/balsm_app/own_sync/ui/own_sync_unlock_sheet.dart';
 import 'package:app/balsm_app/screens/storage_sheet.dart';
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
+import 'package:family/family.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -124,7 +125,25 @@ void main() {
       'asking about an adult',
       syncing(careForAll),
       (s) => sheet((c) => showOwnSyncData(c, s)),
-      ['open', 'ownSync.agree.test-adult'],
+      ['open', 'ownSync.leftOut'],
+    ),
+    (
+      'the editor, in the wrong account',
+      syncing(careForAll, state: OwnSyncState.otherAccount),
+      (s) => sheet((c) => showOwnSyncData(c, s)),
+      ['open', 'storage.category.care'],
+    ),
+    (
+      'the editor, making two people the same',
+      syncing(own),
+      (s) => sheet((c) => showOwnSyncData(c, s)),
+      ['open', 'ownSync.for.test-self', 'ownSync.for.test-child', 'storage.category.care', 'storage.in.gdrive'],
+    ),
+    (
+      'Storage & cloud, in the wrong account',
+      syncing(careForAll, state: OwnSyncState.otherAccount),
+      (s) => sheet(showStorageSync),
+      ['open'],
     ),
     ('turning on', notSetUp, (s) => sheet((c) => showOwnSyncSetUp(c, s, drive)), ['open', 'ownSync.agree']),
     ('the password', syncing(careForAll), (s) => sheet((c) => showOwnSyncUnlock(c, s, drive)), ['open']),
@@ -205,6 +224,55 @@ void main() {
   }
 
   group('what is promised to a screen reader', () {
+    group('the list of adults who have to agree', () {
+      final elder = FamilyMember(
+        id: const HealthProfileId.value('second-adult'),
+        kind: ProfileKind.dependent,
+        displayName: 'Testaunt Sample',
+        dateOfBirth: DateTime(1950),
+      );
+      Future<SemanticsHandle> openList(WidgetTester tester, {LanguageCode lang = LanguageCode.en}) async {
+        final handle = tester.ensureSemantics();
+        await SyncScreen.pump(
+          tester,
+          syncing(careForAll),
+          lang: lang,
+          others: [elder],
+          home: (s) => sheet((c) => showOwnSyncData(c, s)),
+        );
+        await tapId(tester, 'open');
+        await tapId(tester, 'ownSync.leftOut');
+        return handle;
+      }
+
+      for (final (what, guideline) in [
+        ('contrast', textContrastGuideline),
+        ('Android tap targets', androidTapTargetGuideline),
+        ('iOS tap targets', iOSTapTargetGuideline),
+        ('labelled tap targets', labeledTapTargetGuideline),
+      ]) {
+        testWidgets('$what, English', (tester) async {
+          final handle = await openList(tester);
+          await expectLater(tester, meetsGuideline(guideline));
+          handle.dispose();
+        });
+        testWidgets('$what, Arabic', (tester) async {
+          final handle = await openList(tester, lang: LanguageCode.ar);
+          await expectLater(tester, meetsGuideline(guideline));
+          handle.dispose();
+        });
+      }
+
+      testWidgets('each is a button that says what it does', (tester) async {
+        final handle = await openList(tester);
+        expect(
+          tester.getSemantics(byId('ownSync.agree.second-adult')),
+          isSemantics(label: 'Say that Testaunt agrees', isButton: true, hasTapAction: true),
+        );
+        handle.dispose();
+      });
+    });
+
     testWidgets('the chips are a group called "For whom"', (tester) async {
       final handle = tester.ensureSemantics();
       await SyncScreen.pump(tester, syncing(careForAll), home: (s) => sheet((c) => showOwnSyncData(c, s)));

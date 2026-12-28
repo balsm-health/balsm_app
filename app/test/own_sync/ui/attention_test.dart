@@ -224,9 +224,18 @@ void main() {
             home: (s) => Scaffold(body: SingleChildScrollView(child: OwnSyncAttention(s: s))),
           );
 
-      testWidgets('they are a list that scrolls', (tester) async {
+      testWidgets('none is hidden in a list that scrolls on its own', (tester) async {
         await show(tester);
-        expect(tester.getSize(byId('ownSync.card.same.cloud-x.people')).height, lessThanOrEqualTo(260));
+        expect(
+          find.descendant(of: byId('ownSync.card.same.cloud-x.people'), matching: find.byType(Scrollable)),
+          findsNothing,
+        );
+      });
+
+      testWidgets('it says how many there are', (tester) async {
+        await show(tester);
+        // The twenty, a child and an adult.
+        expect(find.text('Family profiles on this phone: 22'), findsOneWidget);
       });
 
       testWidgets('a long name wraps', (tester) async {

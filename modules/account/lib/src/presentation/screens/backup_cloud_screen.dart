@@ -61,6 +61,7 @@ class BackupCloudScreen extends ConsumerWidget {
     final target = cloud.target;
     final holds = target != null && prefs.enabled && prefs.target == target;
     final synced = target == null ? null : slots.syncLine?.call(context, ref, target, hasBackup: false);
+    final offersSync = target != null && (slots.offersSync?.call(ref, target) ?? false);
     final signedOut = holds && ref.watch(syncStatusProvider.select(BackupService.signedOut));
 
     /// Connect, "Move your backup here" and "Back up to <cloud>": moves the
@@ -94,6 +95,7 @@ class BackupCloudScreen extends ConsumerWidget {
                     m: m,
                     cloud: cloud,
                     synced: synced,
+                    offersSync: offersSync,
                     link: switch (holds) {
                       true when signedOut => _CloudLink.signedOut,
                       true => _CloudLink.connected,
@@ -197,6 +199,7 @@ class _CloudHead extends StatelessWidget {
     required this.cloud,
     required this.link,
     required this.synced,
+    required this.offersSync,
     required this.onConnect,
     required this.onDisconnect,
   });
@@ -208,6 +211,10 @@ class _CloudHead extends StatelessWidget {
   /// What syncs there; null when nothing can. Such a cloud is connected, also
   /// without the backup, which the rows below offer to bring.
   final String? synced;
+
+  /// Whether sync can be set up there, so that every button names what it is
+  /// for.
+  final bool offersSync;
   final VoidCallback onConnect;
   final VoidCallback onDisconnect;
 
@@ -236,10 +243,11 @@ class _CloudHead extends StatelessWidget {
     );
     // Beside the name as designed; under it at large text and for a longer
     // label, where there is no room for both.
-    final large = BalsmWindow.isLargeText(context) || (linked && synced != null);
+    final namesIt = synced != null || offersSync;
+    final large = BalsmWindow.isLargeText(context) || (linked && namesIt);
     final action = cloud.target == null
         ? BackupBadge(text: m.comingSoon, muted: true)
-        : !linked && synced != null
+        : !linked && namesIt
             ? null
             : Semantics(
                 identifier: linked ? 'backup.cloudDisconnect' : 'backup.cloudConnect',
@@ -248,7 +256,7 @@ class _CloudHead extends StatelessWidget {
                   switch (link) {
                     _CloudLink.none => m.cloudConnect,
                     // Sync has its own way out, below.
-                    _CloudLink.connected => synced == null ? m.cloudDisconnect : m.stopConfirm,
+                    _CloudLink.connected => namesIt ? m.stopConfirm : m.cloudDisconnect,
                     _CloudLink.signedOut => m.cloudTurnOff,
                   },
                   size: BtnSize.md,

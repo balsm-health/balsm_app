@@ -7362,7 +7362,7 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
       "${_plural(n, one: 'ملف واحد بمكان مزامنة خاص', two: 'ملفان بمكان مزامنة خاص', few: '$n ملفات بمكان مزامنة خاص', many: '$n ملفًا بمكان مزامنة خاص', other: '$n ملف بمكان مزامنة خاص')}";
   String get row_meta =>
       "النسخة تضم كل الملفات دائمًا. اختيار مكان المزامنة لكل نوع يكون للجميع أو لملفات بعينها.";
-  String get row_change => "يُغيَّر من «التخزين والمزامنة»";
+  String get row_change => "يُغيَّر من «التخزين والسحابة»";
   String get intro =>
       "نسختك الاحتياطية تضم دائمًا كل الملفات وكل بياناتها. ويمكن أن يُزامَن كل نوع أيضًا، للجميع أو لملفات بعينها.";
   String get intro_no_backup =>
@@ -7420,6 +7420,9 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get st_paused => "متوقفة مؤقتًا. راجع العناصر المحذوفة";
   String get st_account => "متوقفة مؤقتًا. راجع اختياراتك";
   String get st_agreement => "في انتظار الموافقة";
+  String st_waits(String names) => "في انتظار موافقة $names";
+  String st_waits_n(int n) =>
+      "${_plural(n, one: 'في انتظار موافقة بالغ واحد', two: 'في انتظار موافقة بالغين اثنين', few: 'في انتظار موافقة $n بالغين', many: 'في انتظار موافقة $n بالغًا', other: 'في انتظار موافقة $n بالغ')}";
   String st_only(String names, String state) => "$names فقط: $state";
   String st_only_n(int n, String state) =>
       "${_plural(n, one: 'ملف واحد فقط', two: 'ملفان فقط', few: '$n ملفات فقط', many: '$n ملفًا فقط', other: '$n ملف فقط')}: $state";
@@ -7464,9 +7467,14 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
       "ستُحذف النسخة من $cloud. تبقى على هذا الجهاز، وعلى أي هاتف آخر زامنها.";
   String ed_remove_after(String from, String to) =>
       "يُرسل أولًا إلى $to. وبعد أن يصل كله، تُحذف النسخة من $from. وتبقى بياناتك على هذا الجهاز.";
-  String ed_changes(String kind, String names) =>
-      "هذا يغيّر «$kind» لـ $names.";
-  String get ed_differ => "اختياراتهم الحالية مختلفة، وستصبح واحدة.";
+  String ed_on(String kind, String cloud, String who) =>
+      "ستتم مزامنة «$kind» مع $cloud $who.";
+  String ed_off(String kind, String cloud, String who) =>
+      "ستتوقف مزامنة «$kind» مع $cloud $who.";
+  String ed_stays(String cloud) => "ولا يتغيّر شيء في $cloud.";
+  String ed_who(String names) => "لـ $names";
+  String get ed_who_all => "لكل ملف بلا اختيار خاص";
+  String get ed_differ => "اختياراتهم مختلفة. تحديد سحابة يجعلها واحدة فيها.";
   String get ed_save => "حفظ ومزامنة";
   String get ed_sync_now => "مزامنة الآن";
   String get ed_device_only => "الإبقاء على الجهاز فقط";
@@ -7543,9 +7551,9 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
       "المطلوب كلمة المرور التي اخترتها عند تشغيل المزامنة أو النسخ الاحتياطي على هاتفك الآخر.";
   String get jo_pw_wrong => "كلمة المرور غير صحيحة. يمكنك المحاولة مرة أخرى.";
   String get jo_pw_lost =>
-      "إن نسيتها: من الهاتف الذي ما زال يزامن، يمكن اختيار كلمة مرور جديدة من «التخزين والمزامنة» ثم السحابة.";
+      "إن نسيتها: من الهاتف الذي ما زال يزامن، يمكن اختيار كلمة مرور جديدة من «التخزين والسحابة» ثم السحابة.";
   String get jo_no_password =>
-      "هذه البيانات بلا كلمة مرور. تُفتح وحدها إذا كانت سلسلة مفاتيح آي كلاود تعمل على الجهازين، وقد يأخذ ذلك بضع دقائق. ويمكن أيضًا اختيار كلمة مرور على الآيفون الآخر: التخزين والمزامنة، ثم آي كلاود.";
+      "هذه البيانات بلا كلمة مرور. تُفتح وحدها إذا كانت سلسلة مفاتيح آي كلاود تعمل على الجهازين، وقد يأخذ ذلك بضع دقائق. ويمكن أيضًا اختيار كلمة مرور على الآيفون الآخر: التخزين والسحابة، ثم آي كلاود.";
   String get jo_open => "فتح";
   String get jo_what => "ما سيحدث";
   String jo_in(int n, String kind) =>
@@ -7580,9 +7588,13 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
       "ملف $name لشخص بالغ. المزامنة ترسل بياناته، مشفّرة، إلى سحابتك الخاصة وهواتفك الأخرى. يلزم سؤاله أولًا. يسألك بلسم هذا مرة واحدة.";
   String get ad_yes => "نعم، وافق";
   String get ad_no => "ليس الآن";
-  String ad_left_out(String name) =>
-      "ملف $name لشخص بالغ، فلا تتم مزامنته قبل تأكيدك أنه وافق.";
-  String get ad_ask => "تأكيد الموافقة…";
+  String ad_left_out(String name) => "لا يُزامَن ملف $name قبل موافقته";
+  String ad_left_out_n(int n) =>
+      "${_plural(n, one: 'ملف بالغ واحد لا يُزامَن قبل موافقته', two: 'ملفا بالغين لا يُزامَنان قبل موافقتهما', few: '$n ملفات لبالغين لا تُزامَن قبل موافقتهم', many: '$n ملفًا لبالغين لا تُزامَن قبل موافقتهم', other: '$n ملف لبالغين لا تُزامَن قبل موافقتهم')}";
+  String get ad_people => "في انتظار موافقتهم";
+  String get ad_people_body =>
+      "هذه ملفات بالغين. لا يُزامَن منها شيء قبل تأكيدك أنهم وافقوا.";
+  String get ad_people_none => "وافق الجميع.";
   String ad_ask_a11y(String name) => "تأكيد موافقة $name";
   String get cl_title => "المزامنة هنا";
   String get cl_accounts => "المزامنة: حسابات السحابة";
@@ -7596,8 +7608,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get cl_connected_none => "مربوط · لا شيء بعد";
   String cl_syncs_n(int n) =>
       "مزامنة ${_plural(n, one: 'فئة واحدة', two: 'فئتين', few: '$n فئات', many: '$n فئة', other: '$n فئة')}";
-  String cl_both(String backup, String sync) =>
-      "النسخ: $backup\nالمزامنة: $sync";
+  String cl_backup(String how) => "النسخ: $how";
+  String cl_sync(String how) => "المزامنة: $how";
   String cl_disconnect_a11y(String cloud) => "فصل المزامنة عن $cloud";
   String cl_dis_title(String cloud) => "إيقاف المزامنة مع $cloud؟";
   String get cl_dis_body =>
@@ -7655,6 +7667,7 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get at_same_title => "هل هو الشخص نفسه؟";
   String at_same_body(String name) =>
       "في سحابتك ملف باسم $name. هل هو لشخص موجود على هذا الهاتف؟";
+  String at_same_n(int n) => "ملفات العائلة على هذا الهاتف: $n";
   String get at_same_none => "لا، إضافته كملف جديد";
   String at_same_pick(String name) => "نعم، $name";
   String get at_same_in_use =>
@@ -7831,6 +7844,10 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return st_account;
       case 'st_agreement':
         return st_agreement;
+      case 'st_waits':
+        return st_waits;
+      case 'st_waits_n':
+        return st_waits_n;
       case 'st_only':
         return st_only;
       case 'st_only_n':
@@ -7901,8 +7918,16 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return ed_remove;
       case 'ed_remove_after':
         return ed_remove_after;
-      case 'ed_changes':
-        return ed_changes;
+      case 'ed_on':
+        return ed_on;
+      case 'ed_off':
+        return ed_off;
+      case 'ed_stays':
+        return ed_stays;
+      case 'ed_who':
+        return ed_who;
+      case 'ed_who_all':
+        return ed_who_all;
       case 'ed_differ':
         return ed_differ;
       case 'ed_save':
@@ -8069,8 +8094,14 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return ad_no;
       case 'ad_left_out':
         return ad_left_out;
-      case 'ad_ask':
-        return ad_ask;
+      case 'ad_left_out_n':
+        return ad_left_out_n;
+      case 'ad_people':
+        return ad_people;
+      case 'ad_people_body':
+        return ad_people_body;
+      case 'ad_people_none':
+        return ad_people_none;
       case 'ad_ask_a11y':
         return ad_ask_a11y;
       case 'cl_title':
@@ -8089,8 +8120,10 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return cl_connected_none;
       case 'cl_syncs_n':
         return cl_syncs_n;
-      case 'cl_both':
-        return cl_both;
+      case 'cl_backup':
+        return cl_backup;
+      case 'cl_sync':
+        return cl_sync;
       case 'cl_disconnect_a11y':
         return cl_disconnect_a11y;
       case 'cl_dis_title':
@@ -8175,6 +8208,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return at_same_title;
       case 'at_same_body':
         return at_same_body;
+      case 'at_same_n':
+        return at_same_n;
       case 'at_same_none':
         return at_same_none;
       case 'at_same_pick':

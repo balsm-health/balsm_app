@@ -19,6 +19,7 @@ class OwnSyncPlaceRow extends StatelessWidget {
     super.key,
     this.tick = OwnSyncTick.none,
     this.isAvailable = true,
+    this.isHeldUp = false,
     this.onTick,
     this.onConnect,
   });
@@ -30,6 +31,9 @@ class OwnSyncPlaceRow extends StatelessWidget {
 
   /// False: grey, and spoken as unavailable.
   final bool isAvailable;
+
+  /// Chosen or not, nothing syncs there now: [status] says why.
+  final bool isHeldUp;
   final VoidCallback? onTick;
   final VoidCallback? onConnect;
 
@@ -40,11 +44,32 @@ class OwnSyncPlaceRow extends StatelessWidget {
     final look = storageCfg(place);
     final title = place.isLocal ? st.store_this_device : place.label(st);
     final isOn = tick == OwnSyncTick.on;
+    final color = isHeldUp ? AppColors.textSecondary : look.color;
+    // At large text there is no room beside the name.
+    final isLarge = BalsmWindow.isLargeText(context);
+    final connect = onConnect == null
+        ? null
+        : Semantics(
+            identifier: 'storage.in.${place.id}.connect',
+            container: true,
+            button: true,
+            label: t.ed_connect_a11y(title),
+            onTap: onConnect,
+            excludeSemantics: true,
+            child: PButton(
+              t.ed_connect,
+              variant: BtnVariant.secondary,
+              accent: s.accent,
+              ar: s.rtl,
+              onTap: onConnect,
+            ),
+          );
     final row = Container(
       constraints: const BoxConstraints(minHeight: 60),
       padding: const EdgeInsetsDirectional.symmetric(horizontal: 14, vertical: 10),
       color: switch (isAvailable) {
         false => AppColors.ink50,
+        _ when isHeldUp => AppColors.dangerBackground,
         _ => isOn ? look.bg : null,
       },
       child: Row(
@@ -76,44 +101,42 @@ class OwnSyncPlaceRow extends StatelessWidget {
                         ),
                         Text(
                           status,
-                          style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+                          style: Typo.meta(ar: s.rtl).copyWith(
+                            color: isHeldUp ? AppColors.onDangerBackground : AppColors.textSecondary,
+                          ),
                         ),
                       ],
                     ),
                   ),
                   if (place.isLocal) const Icon(LucideIcons.lock, size: 16, color: AppColors.textSecondary),
-                  if (tick != OwnSyncTick.none) _TickBox(tick: tick, color: look.color),
+                  if (tick != OwnSyncTick.none) _TickBox(tick: tick, color: color),
                 ],
               ),
             ),
           ),
-          if (onConnect case final onConnect?) ...[
-            const SizedBox(width: 10),
-            Semantics(
-              identifier: 'storage.in.${place.id}.connect',
-              container: true,
-              button: true,
-              label: t.ed_connect_a11y(title),
-              onTap: onConnect,
-              excludeSemantics: true,
-              child: PButton(
-                t.ed_connect,
-                variant: BtnVariant.secondary,
-                accent: s.accent,
-                ar: s.rtl,
-                onTap: onConnect,
-              ),
-            ),
-          ],
+          if (connect != null && !isLarge) ...[const SizedBox(width: 10), connect],
         ],
       ),
     );
+    final places = connect == null || !isLarge
+        ? row
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              row,
+              Padding(
+                // Under the name.
+                padding: const EdgeInsetsDirectional.fromSTEB(62, 0, 14, 10),
+                child: IntrinsicWidth(child: connect),
+              ),
+            ],
+          );
     return DecoratedBox(
       position: DecorationPosition.foreground,
       decoration: BoxDecoration(
         border: place.isLocal ? null : const BorderDirectional(top: BorderSide(color: AppColors.ink100)),
       ),
-      child: onTick == null ? row : InkWell(onTap: onTick, excludeFromSemantics: true, child: row),
+      child: onTick == null ? places : InkWell(onTap: onTick, excludeFromSemantics: true, child: places),
     );
   }
 }

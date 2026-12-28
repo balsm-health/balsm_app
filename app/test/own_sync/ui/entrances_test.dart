@@ -56,7 +56,7 @@ void main() {
 
     testWidgets('the row says where it is changed', (tester) async {
       await open(tester, own);
-      expect(tester.getSemantics(byId('storage.profilesData')).label, endsWith('change it in Storage & sync'));
+      expect(tester.getSemantics(byId('storage.profilesData')).label, endsWith('change it in Storage & cloud'));
     });
 
     testWidgets('it goes back and opens the choices', (tester) async {
@@ -78,14 +78,59 @@ void main() {
       return screen;
     }
 
-    testWidgets('on an iPhone sync can be turned on in each cloud', variant: onIPhone, (tester) async {
+    testWidgets('on an iPhone each cloud can be connected', variant: onIPhone, (tester) async {
       await open(tester, notSetUp, backup: null);
-      expect(byId('ownSync.connect'), findsNWidgets(2));
+      expect(find.text('Connect'), findsNWidgets(2));
     });
 
-    testWidgets('on Android only in Google Drive', (tester) async {
+    testWidgets('on Android only Google Drive', (tester) async {
       await open(tester, notSetUp, backup: null);
-      expect(byId('ownSync.connect'), findsOneWidget);
+      expect(find.text('Connect'), findsOneWidget);
+    });
+
+    testWidgets('Connect is for sync, as the texts around it say', (tester) async {
+      await open(tester, notSetUp, backup: null);
+      await tapId(tester, 'ownSync.connect.gdrive');
+      expect(byId('ownSync.agree'), findsOneWidget);
+    });
+
+    testWidgets('a backup has a row that says so', (tester) async {
+      await open(tester, notSetUp, backup: null);
+      expect(find.text('Back up to Google Drive'), findsOneWidget);
+    });
+
+    testWidgets('with the backup there, sync has a row that says so', (tester) async {
+      await open(tester, notSetUp);
+      expect(find.text('Sync with Google Drive'), findsOneWidget);
+    });
+
+    testWidgets('and stopping the backup, too', (tester) async {
+      await open(tester, notSetUp);
+      expect(find.text('Turn off backup'), findsOneWidget);
+    });
+
+    testWidgets('a cloud that cannot sync is not called connected', (tester) async {
+      await open(tester, syncing(careForAll, state: OwnSyncState.otherAccount), backup: null);
+      expect(find.textContaining('Connected'), findsNothing);
+    });
+
+    testWidgets('and does not look connected', (tester) async {
+      await open(tester, syncing(careForAll, state: OwnSyncState.otherAccount), backup: null);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is Text && w.style?.color == AppColors.danger && (w.data ?? '').startsWith('Signed in to another'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('at large text Connect starts where the name does', (tester) async {
+      await SyncScreen.pump(tester, notSetUp, backup: null, textScale: 2, home: (_) => const Opener(showStorageSync));
+      await tapId(tester, 'open');
+      expect(
+        tester.getTopLeft(find.descendant(of: byId('ownSync.connect.gdrive'), matching: find.byType(Pressable))).dx,
+        tester.getTopLeft(find.text('Google Drive').last).dx,
+      );
     });
 
     testWidgets('has it with the accounts', (tester) async {

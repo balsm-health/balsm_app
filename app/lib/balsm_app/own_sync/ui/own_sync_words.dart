@@ -76,8 +76,17 @@ extension OwnSyncWords on PatientAppState {
     final t = strings.own_sync;
     final sync = choices.sync;
     final all = kinds
-        .map((k) => (kind: k, now: sync.stateOf(k.syncKind, choices.profiles)))
+        .map((k) => (kind: k, now: sync.stateOf(k.syncKind, choices.settled)))
         .where((k) => k.now.state != OwnSyncState.off);
+    final waiting = choices.waitingFor(kinds.map((k) => k.syncKind));
+    if (waiting.isNotEmpty) {
+      final names = everyone.where((p) => waiting.contains(p.cloudId));
+      final others = OwnSyncChoices(sync, profiles: choices.profiles.difference(waiting));
+      return [
+        if (others.profiles.isNotEmpty) kindStateLine(others, kinds, everyone: everyone),
+        if (names.length < 3) t.st_waits(names.names(this)) else t.st_waits_n(names.length),
+      ].nonNulls.join(' · ');
+    }
     if (all.isEmpty) return null;
     final worst = all.map((k) => k.now).reduce((a, b) => a.state.index <= b.state.index ? a : b);
     final line = syncStateLine(worst.state, cloud: worst.cloud, syncedAt: sync.clouds[worst.cloud]?.syncedAt)!;
@@ -123,7 +132,7 @@ extension OwnSyncWords on PatientAppState {
       if (choices.isMixed(kind.syncKind))
         t.not_same(names)
       else
-        placesLine(kind, backup, choices.cloudsOf(kind.syncKind)),
+        placesLine(kind, backup, choices.placesOf([kind.syncKind])),
       if (state != null) state,
     ].join(' · ');
   }
@@ -132,9 +141,27 @@ extension OwnSyncWords on PatientAppState {
   String? cloudSyncLine(OwnSync sync, StorageTarget cloud, {required bool hasBackup}) {
     if (!sync.isAllowed || !sync.clouds.containsKey(cloud)) return null;
     final t = strings.own_sync;
+    final state = sync.cloudState(cloud);
+    // Not called connected while nothing gets there.
+    if (state.isHeldUp) return syncStateLine(state, cloud: cloud, syncedAt: sync.clouds[cloud]?.syncedAt);
     final kinds = sync.kindsIn(cloud).length;
     if (kinds == 0) return hasBackup ? null : t.cl_connected_none;
     return hasBackup ? t.cl_syncs_n(kinds) : t.cl_connected_n(kinds);
+  }
+
+  /// What syncs with [cloud], and how it stands; null when sync is not on
+  /// there.
+  String? cloudLine(OwnSync sync, StorageTarget cloud) {
+    final line = cloudSyncLine(sync, cloud, hasBackup: false);
+    final state = sync.cloudState(cloud);
+    if (line == null || state.isHeldUp) return line;
+    final how = syncStateLine(
+      state,
+      cloud: cloud,
+      syncedAt: sync.clouds[cloud]?.syncedAt,
+      progress: sync.progress,
+    );
+    return [line, how].nonNulls.join(' · ');
   }
 
   /// How the kind of data [id] stands in [cloud], on the cloud's own page, with the backup

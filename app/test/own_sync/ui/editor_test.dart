@@ -1,6 +1,7 @@
 import 'package:app/balsm_app/own_sync/own_sync.dart';
 import 'package:app/balsm_app/own_sync/own_sync_move.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_data_sheet.dart';
+import 'package:app/balsm_app/own_sync/ui/own_sync_place_row.dart';
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,6 +42,39 @@ void main() {
     testWidgets('Google Drive says that it syncs', (tester) async {
       await open(tester, syncing(careForAll));
       expect(labelOf(tester, 'storage.in.gdrive'), 'Google Drive, Syncing here');
+    });
+
+    group('a cloud that cannot sync', () {
+      for (final (state, words) in [
+        (OwnSyncState.signedOut, 'Signed out of Google Drive. Not syncing'),
+        (OwnSyncState.otherAccount, 'Signed in to another Google Drive account. Not syncing'),
+        (OwnSyncState.cloudFull, 'Google Drive is full. Not syncing'),
+      ]) {
+        testWidgets('says so: ${state.name}', (tester) async {
+          await open(tester, syncing(careForAll, state: state));
+          expect(labelOf(tester, 'storage.in.gdrive'), 'Google Drive, $words');
+        });
+
+        testWidgets('does not look as if it did: ${state.name}', (tester) async {
+          await open(tester, syncing(careForAll, state: state));
+          expect(
+            tester
+                .widget<OwnSyncPlaceRow>(find.byWidgetPredicate((w) => w is OwnSyncPlaceRow && w.place == drive))
+                .isHeldUp,
+            isTrue,
+          );
+        });
+
+        testWidgets('says so when the kind is not chosen there: ${state.name}', (tester) async {
+          await open(tester, syncing(emptyPolicy, state: state), backup: null);
+          expect(labelOf(tester, 'storage.in.gdrive'), 'Google Drive, $words');
+        });
+      }
+
+      testWidgets('keeps the tick: it is still chosen', (tester) async {
+        await open(tester, syncing(careForAll, state: OwnSyncState.signedOut));
+        expect(tester.getSemantics(byId('storage.in.gdrive')), isSemantics(hasCheckedState: true, isChecked: true));
+      });
     });
 
     testWidgets('its tick is spoken', (tester) async {
@@ -191,30 +225,73 @@ void main() {
       final mixed = syncing(careForAll.ownFor('test-child', SyncKind.care, isOn: false));
       const both = ['test-self', 'test-child'];
 
-      testWidgets('it is something to save', (tester) async {
+      testWidgets('with nothing ticked there is nothing to save', (tester) async {
         await open(tester, mixed, people: both);
-        expect(find.text('Save & sync'), findsOneWidget);
+        expect(find.text('Save & sync'), findsNothing);
       });
 
-      testWidgets('saving makes them the same', (tester) async {
+      testWidgets('and it says how to make them the same', (tester) async {
+        await open(tester, mixed, people: both);
+        expect(find.text('Their choices differ. Tick a cloud to make them the same there.'), findsOneWidget);
+      });
+
+      testWidgets('ticking makes them the same', (tester) async {
         final screen = await open(tester, mixed, people: both);
+        await tick(tester);
         await save(tester);
         expect(screen.sync.asked, ['choose on care for self+test-child']);
       });
+
+      testWidgets('ticking three times leaves them as they were', (tester) async {
+        await open(tester, mixed, people: both);
+        await tick(tester);
+        await tick(tester);
+        await tick(tester);
+        expect(find.text('Save & sync'), findsNothing);
+      });
+
+      group('in two clouds', () {
+        final twoClouds = syncing(
+          careForAll.ownFor('test-child', SyncKind.care, isOn: false),
+          inICloud: emptyPolicy.ownFor('test-child', SyncKind.care, isOn: true),
+        );
+
+        testWidgets('only the cloud that was ticked is changed', variant: onIPhone, (tester) async {
+          final screen = await open(tester, twoClouds, people: both);
+          await tick(tester);
+          await save(tester);
+          expect(screen.sync.asked, ['choose on care for self+test-child']);
+        });
+
+        testWidgets('it is said first what happens, for whom and where', variant: onIPhone, (tester) async {
+          await open(tester, twoClouds, people: both);
+          await tick(tester);
+          expect(
+            find.text('Care team will sync to Google Drive for You and Testkid. iCloud stays as it is.'),
+            findsOneWidget,
+          );
+        });
+      });
     });
 
-    testWidgets('people who differ are said to become the same', (tester) async {
-      await open(
-        tester,
-        syncing(careForAll.ownFor('test-child', SyncKind.care, isOn: false)),
-        people: ['test-self', 'test-child'],
-      );
+    testWidgets('what will happen for everyone is said', (tester) async {
+      await open(tester, syncing(emptyPolicy));
+      await tick(tester);
       expect(
-        find.text(
-          'This changes Care team for You and Testkid. Their current choices differ, and will become the same.',
-        ),
+        find.text('Care team will sync to Google Drive for every profile without its own choice.'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('and what will stop', (tester) async {
+      await open(tester, syncing(careForAll), people: ['test-child']);
+      await tick(tester);
+      expect(find.text('Care team will stop syncing to Google Drive for Testkid.'), findsOneWidget);
+    });
+
+    testWidgets('nothing is said to change before something is ticked', (tester) async {
+      await open(tester, syncing(careForAll), people: ['test-self', 'test-child']);
+      expect(find.textContaining('will'), findsNothing);
     });
 
     testWidgets('an adult is asked about first', (tester) async {
@@ -269,6 +346,17 @@ void main() {
     testWidgets('and is no longer ticked', variant: onIPhone, (tester) async {
       await open(tester, syncing(careForAll, inICloud: careForAll, moves: [move]));
       expect(tester.getSemantics(byId('storage.in.gdrive')), isSemantics(hasCheckedState: true, isChecked: false));
+    });
+
+    testWidgets('until then the header names both clouds', variant: onIPhone, (tester) async {
+      await open(tester, syncing(careForAll, inICloud: careForAll, moves: [move]), backup: null);
+      expect(find.textContaining('Device + 2 clouds'), findsOneWidget);
+    });
+
+    testWidgets('and so does the list', variant: onIPhone, (tester) async {
+      await open(tester, syncing(careForAll, inICloud: careForAll, moves: [move]), backup: null);
+      await tapId(tester, 'ownSync.back');
+      expect(labelOf(tester, 'storage.category.care'), startsWith('Care team, Device + 2 clouds'));
     });
 
     testWidgets('ticking it again keeps it', variant: onIPhone, (tester) async {

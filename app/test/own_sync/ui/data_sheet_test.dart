@@ -2,6 +2,7 @@ import 'package:app/balsm_app/own_sync/own_sync.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_data_sheet.dart';
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
+import 'package:family/family.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/sync_screen.dart';
@@ -161,32 +162,113 @@ void main() {
     testWidgets('who was not asked is not said to have chosen', (tester) async {
       await open(tester, syncing(careForAll));
       await tapId(tester, 'ownSync.for.test-adult');
-      expect(labelOf(tester, 'storage.category.care'), startsWith('Care team, Waiting for their agreement, '));
+      expect(labelOf(tester, 'storage.category.care'),
+          'Care team, Device · backup in Google Drive · Waiting for Testelder to agree');
+    });
+
+    testWidgets('is not waited for where nothing syncs', (tester) async {
+      await open(tester, syncing(careForAll));
+      await tapId(tester, 'ownSync.for.test-adult');
+      expect(labelOf(tester, 'storage.category.medical'), isNot(contains('agree')));
+    });
+
+    group('picked together with someone', () {
+      Future<void> pick(WidgetTester tester, SyncPolicy policy, List<String> people) async {
+        await open(tester, syncing(policy));
+        await Future.forEach(people, (p) => tapId(tester, 'ownSync.for.$p'));
+      }
+
+      testWidgets('does not hide how the other stands', (tester) async {
+        await pick(tester, careForAll, ['test-self', 'test-adult']);
+        expect(
+          labelOf(tester, 'storage.category.care'),
+          'Care team, Device · backup and sync in Google Drive · Synced 5 min ago · Waiting for Testelder to agree',
+        );
+      });
+
+      testWidgets('does not replace "Own choice"', (tester) async {
+        await pick(
+          tester,
+          careForAll.ownFor('test-child', SyncKind.care, isOn: false),
+          ['test-child', 'test-adult'],
+        );
+        expect(labelOf(tester, 'storage.category.care'), startsWith('Care team, Own choice, '));
+      });
+
+      testWidgets('nor "Mixed"', (tester) async {
+        await pick(
+          tester,
+          careForAll.ownFor('test-child', SyncKind.care, isOn: false),
+          ['test-self', 'test-child', 'test-adult'],
+        );
+        expect(labelOf(tester, 'storage.category.care'), startsWith('Care team, Mixed, '));
+      });
+    });
+
+    group('one of many', () {
+      final elders = List.generate(
+        9,
+        (i) => FamilyMember(
+          id: HealthProfileId.value('elder-$i'),
+          kind: ProfileKind.dependent,
+          displayName: 'Testelder$i Sample',
+          dateOfBirth: DateTime(1950),
+        ),
+      );
+      Future<SyncScreen> openMany(WidgetTester tester) async {
+        final screen = await SyncScreen.pump(
+          tester,
+          syncing(careForAll),
+          others: elders,
+          home: (s) => Opener((context) => showOwnSyncData(context, s)),
+        );
+        await tapId(tester, 'open');
+        return screen;
+      }
+
+      testWidgets('takes one row together with the others', (tester) async {
+        await openMany(tester);
+        expect(tester.getSemantics(byId('ownSync.leftOut')).label, '10 adults are not synced until they agree');
+      });
+
+      testWidgets('is named in the list it opens', (tester) async {
+        await openMany(tester);
+        await tapId(tester, 'ownSync.leftOut');
+        expect(byId('ownSync.agree.elder-8'), findsOneWidget);
+      });
+
+      testWidgets('can agree there', (tester) async {
+        final screen = await openMany(tester);
+        await tapId(tester, 'ownSync.leftOut');
+        await tapId(tester, 'ownSync.agree.elder-8');
+        await tapId(tester, 'ownSync.answer.agree');
+        expect(screen.sync.asked, ['agree elder-8 true']);
+      });
     });
 
     testWidgets('can agree above the list of kinds', (tester) async {
       await open(tester, syncing(careForAll));
       expect(
-        tester.getTopLeft(byId('ownSync.agree.test-adult')).dy,
+        tester.getTopLeft(byId('ownSync.leftOut')).dy,
         lessThan(tester.getTopLeft(byId('storage.category.care')).dy),
       );
     });
 
     testWidgets('is said to be left out', (tester) async {
       await open(tester, syncing(careForAll));
-      expect(find.textContaining('Testelder is an adult'), findsOneWidget);
+      expect(find.text('Testelder is not synced until they agree'), findsOneWidget);
     });
 
     testWidgets('comes in once the patient says they agree', (tester) async {
       final screen = await open(tester, syncing(careForAll));
-      await tapId(tester, 'ownSync.agree.test-adult');
+      await tapId(tester, 'ownSync.leftOut');
       await tapId(tester, 'ownSync.answer.agree');
       expect(screen.sync.asked, ['agree test-adult true']);
     });
 
     testWidgets('stays out when the patient does not say so', (tester) async {
       final screen = await open(tester, syncing(careForAll));
-      await tapId(tester, 'ownSync.agree.test-adult');
+      await tapId(tester, 'ownSync.leftOut');
       await tapId(tester, 'ownSync.cancel');
       expect(screen.sync.asked, isEmpty);
     });

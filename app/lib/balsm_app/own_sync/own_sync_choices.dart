@@ -8,12 +8,30 @@ import 'own_sync_move.dart';
 /// What the choices say for the people picked in "Profiles and data".
 @immutable
 class OwnSyncChoices {
-  const OwnSyncChoices(this.sync, {this.profiles = const {}});
+  const OwnSyncChoices(this.sync, {this.profiles = const {}, this.waiting = const {}});
 
   final OwnSync sync;
 
   /// Their ids in the cloud. Empty: "All profiles".
   final Set<String> profiles;
+
+  /// Those of [profiles] who have to agree first. What the others have is not
+  /// "mixed", nor theirs an own choice, because of them.
+  final Set<String> waiting;
+
+  /// The [profiles] the choices speak for: without [waiting], unless nobody
+  /// else is picked.
+  Set<String> get settled => switch (profiles.difference(waiting)) {
+        final others when others.isEmpty => profiles,
+        final others => others,
+      };
+
+  /// Those who will sync any of [kinds] once they agree.
+  Set<String> waitingFor(Iterable<SyncKind> kinds) => profiles.intersection(waiting).where((p) {
+        return _policies.values.any(
+          (policy) => kinds.any((k) => policy.own[p]?[k.name]?.choice?.isOn ?? _isDefault(policy, k)),
+        );
+      }).toSet();
 
   Map<StorageTarget, SyncPolicy> get _policies => {
         for (final MapEntry(key: target, value: cloud) in sync.clouds.entries)
@@ -27,9 +45,9 @@ class OwnSyncChoices {
     final policy = _policies[cloud];
     if (policy == null) return SyncSelection.off;
     if (profiles.isNotEmpty) {
-      final staying = profiles.where((p) => _movesOf(cloud, kind, p).isEmpty).toSet();
+      final staying = settled.where((p) => _movesOf(cloud, kind, p).isEmpty).toSet();
       final left = staying.isEmpty ? SyncSelection.off : policy.selection(staying, kind);
-      return left == SyncSelection.on && staying.length < profiles.length ? SyncSelection.mixed : left;
+      return left == SyncSelection.on && staying.length < settled.length ? SyncSelection.mixed : left;
     }
     if (_movesOf(cloud, kind, null).isNotEmpty) return SyncSelection.off;
     return _isDefault(policy, kind) ? SyncSelection.on : SyncSelection.off;
@@ -64,6 +82,12 @@ class OwnSyncChoices {
         .toSet();
   }
 
+  /// The clouds that have all of [kinds] for every one of them, also while it
+  /// is on its way from there to another.
+  Set<StorageTarget> placesOf(Iterable<SyncKind> kinds) => _policies.keys
+      .where((c) => kinds.every((k) => inCloud(c, k) == SyncSelection.on || movingTo(c, k) != null))
+      .toSet();
+
   /// The clouds [kind] syncs to for every one of them.
   Set<StorageTarget> cloudsOf(SyncKind kind) =>
       _policies.keys.where((cloud) => inCloud(cloud, kind) == SyncSelection.on).toSet();
@@ -71,7 +95,11 @@ class OwnSyncChoices {
   bool isMixed(SyncKind kind) => _policies.keys.any((cloud) => inCloud(cloud, kind) == SyncSelection.mixed);
 
   /// Whether one of them does not follow "All profiles" for [kind].
-  bool isOwn(SyncKind kind) => profiles.any((p) => _policies.values.any((policy) => _isOwn(policy, p, kind)));
+  bool isOwn(SyncKind kind) => profiles.any(
+        (p) => _policies.values.any(
+          (policy) => waiting.contains(p) ? policy.hasOwnChoice(p, kind) : _isOwn(policy, p, kind),
+        ),
+      );
 
   static bool _isOwn(SyncPolicy policy, String profile, SyncKind kind) =>
       policy.hasOwnChoice(profile, kind) || (!policy.takesPart(profile) && _isDefault(policy, kind));

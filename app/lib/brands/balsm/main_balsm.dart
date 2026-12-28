@@ -319,6 +319,7 @@ Future<void> bootstrap({
             ref.watch(syncStatusProvider),
             alsoSynced: ref.watch(ownSyncProvider).kindsIn(storageTargetFor(target)),
           ),
+          offersSync: (ref, target) => ref.watch(ownSyncProvider).offers(storageTargetFor(target)),
           syncLine: (context, ref, target, {required hasBackup}) => AppScope.of(context).cloudSyncLine(
             ref.watch(ownSyncProvider),
             storageTargetFor(target),

@@ -37,6 +37,7 @@ class BackupCloudSlots {
     this.startBackup,
     this.balsmCloudSync,
     this.restoreVersion,
+    this.offersSync,
     this.syncLine,
     this.syncedKindLine,
   });
@@ -73,6 +74,10 @@ class BackupCloudSlots {
   /// team's mirror), for its row's "Backup coming soon · sync available".
   /// Without it the row says only that backup is coming soon.
   final bool Function(BuildContext context)? balsmCloudSync;
+
+  /// Whether `target` can be synced with too. Then a bare "Connect" would not
+  /// say which of the two it starts, so its page has only the rows that do.
+  final bool Function(WidgetRef ref, BackupTarget target)? offersSync;
 
   /// What syncs with `target` ("Connected · 2 categories"), for its row and
   /// its page; `hasBackup`: beside the backup's own line. Null when the phone

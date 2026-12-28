@@ -197,6 +197,7 @@ class _SamePersonState extends ConsumerState<_SamePerson> {
   @override
   Widget build(BuildContext context) {
     final t = widget.s.strings.own_sync;
+    final family = widget.people.where((p) => !p.isSelf);
     return ValueListenableBuilder(
       valueListenable: _isInUse,
       builder: (_, isInUse, __) => OwnSyncAttentionCard(
@@ -205,10 +206,10 @@ class _SamePersonState extends ConsumerState<_SamePerson> {
         icon: LucideIcons.userRound,
         title: t.at_same_title,
         body: isInUse ? t.at_same_in_use : t.at_same_body(widget.unknown.name),
+        picksTitle: isInUse || family.isEmpty ? null : t.at_same_n(family.length),
         picks: isInUse
             ? const []
-            : widget.people
-                .where((p) => !p.isSelf)
+            : family
                 .map((p) => (id: p.profile, label: t.at_same_pick(p.name), onTap: () => _answer(p.profile)))
                 .toList(),
         answers: [

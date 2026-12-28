@@ -17,6 +17,7 @@ import '../own_sync/ui/own_sync_attention.dart';
 import '../own_sync/ui/own_sync_cloud_section.dart';
 import '../own_sync/ui/own_sync_data_sheet.dart';
 import '../own_sync/ui/own_sync_progress_card.dart';
+import '../own_sync/ui/own_sync_setup_sheet.dart';
 import '../own_sync/ui/own_sync_text_button.dart';
 import '../own_sync/ui/own_sync_texts.dart';
 import '../own_sync/ui/own_sync_words.dart';
@@ -240,6 +241,7 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
                   cloud: t,
                   account: _account(t, connected, status, progress),
                   accountRows: _backupRows(t, connected),
+                  hasConnect: _connectsSync(t, connected),
                 ),
               ),
             ),
@@ -324,30 +326,37 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
     );
   }
 
-  /// A cloud's own row. One that syncs is connected, with a backup or not;
-  /// what else can be done with it is then in rows under it.
+  /// A cloud's own row. Where sync is possible, Connect sets up sync, which is
+  /// what the texts around it are about; the backup has rows of its own, which
+  /// say what they do.
   Widget _account(StorageTarget t, StorageTarget? connected, SyncStatus status, BackupProgress? progress) {
     final hasBackup = t == connected;
     final syncs = _syncsWith(t);
+    final canSync = _canSync(t);
     return _AccountRow(
       s: s,
       target: t,
       active: hasBackup || syncs,
       available: t.isAvailable(s.flags),
-      subtitle: _subtitle(t, hasBackup, status, progress),
-      warn: hasBackup && _needsAttention(status),
-      onConnect: syncs ? null : () => unawaited(_connect(t)),
-      onDisconnect: syncs ? null : () => unawaited(_disconnect()),
+      lines: _lines(t, hasBackup, status, progress),
+      onConnect: switch (canSync) {
+        true when syncs || hasBackup => null,
+        true => () => unawaited(showOwnSyncSetUp(context, s, t)),
+        false => () => unawaited(_connect(t)),
+      },
+      connectsSync: canSync,
+      onDisconnect: canSync ? null : () => unawaited(_disconnect()),
     );
   }
 
-  bool _syncsWith(StorageTarget t) {
-    final sync = ref.watch(ownSyncProvider);
-    return sync.isAllowed && sync.clouds.containsKey(t);
-  }
+  bool _canSync(StorageTarget t) => ref.watch(ownSyncProvider).offers(t);
+
+  bool _syncsWith(StorageTarget t) => _canSync(t) && ref.watch(ownSyncProvider).clouds.containsKey(t);
+
+  bool _connectsSync(StorageTarget t, StorageTarget? connected) => _canSync(t) && !_syncsWith(t) && t != connected;
 
   List<BackupRowData> _backupRows(StorageTarget t, StorageTarget? connected) => [
-        if (_syncsWith(t))
+        if (_canSync(t))
           if (t == connected)
             BackupRowData(
               id: 'storage.disconnect',
@@ -378,23 +387,23 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
         _ => status.stale,
       };
 
-  /// The line under a cloud's name. The connected cloud reports the backup's
+  /// What is said under a cloud's name, and what of it needs attention. The connected cloud reports the backup's
   /// real state (the account module's wording, in the app's language); the
   /// status message (an error class) is never shown.
-  String _subtitle(StorageTarget t, bool active, SyncStatus status, BackupProgress? progress) {
+  List<_AccountLine> _lines(StorageTarget t, bool active, SyncStatus status, BackupProgress? progress) {
     final st = s.strings.storage;
-    if (!t.isAvailable(s.flags)) return st.store_available_soon;
+    if (!t.isAvailable(s.flags)) return [(text: st.store_available_soon, warn: false)];
     final sync = ref.watch(ownSyncProvider);
-    final synced = sync.isAllowed && sync.clouds.containsKey(t)
-        ? [
-            s.cloudSyncLine(sync, t, hasBackup: false),
-            s.syncStateLine(sync.cloudState(t), cloud: t, syncedAt: sync.clouds[t]?.syncedAt),
-          ].nonNulls.join(' · ')
-        : null;
-    if (!active) return synced ?? st.store_not_connected;
+    final synced = s.cloudLine(sync, t);
+    final isHeldUp = sync.cloudState(t).isHeldUp;
+    if (!active) return [(text: synced ?? st.store_not_connected, warn: synced != null && isHeldUp)];
     final target = backupTargetName(_m, s.backup.target);
     final backup = backupStatusText(_m, status, targetName: target, progress: progress);
-    return synced == null ? backup : s.strings.own_sync.cl_both(backup, synced);
+    final warn = _needsAttention(status);
+    final o = s.strings.own_sync;
+    return synced == null
+        ? [(text: backup, warn: warn)]
+        : [(text: o.cl_backup(backup), warn: warn), (text: o.cl_sync(synced), warn: isHeldUp)];
   }
 }
 
@@ -426,6 +435,8 @@ class _AccountsCard extends StatelessWidget {
       );
 }
 
+typedef _AccountLine = ({String text, bool warn});
+
 /// One cloud account (`StorageSyncBody`'s `CLOUDS.map`): its mark, name and
 /// status, and Connect, Disconnect or "Coming soon".
 class _AccountRow extends StatelessWidget {
@@ -434,18 +445,20 @@ class _AccountRow extends StatelessWidget {
     required this.target,
     required this.active,
     required this.available,
-    required this.subtitle,
-    required this.warn,
+    required this.lines,
     required this.onConnect,
     required this.onDisconnect,
+    this.connectsSync = false,
   });
 
   final PatientAppState s;
   final StorageTarget target;
+
+  /// Whether Connect sets up sync, not the backup.
+  final bool connectsSync;
   final bool active;
   final bool available;
-  final String subtitle;
-  final bool warn;
+  final List<_AccountLine> lines;
 
   /// Null where rows under this one offer it instead.
   final VoidCallback? onConnect;
@@ -466,7 +479,7 @@ class _AccountRow extends StatelessWidget {
         ),
       (_, final onTap?) when !active && available => _RowButton(
           s: s,
-          id: 'storage.connect.${target.id}',
+          id: connectsSync ? 'ownSync.connect.${target.id}' : 'storage.connect.${target.id}',
           label: st.store_connect,
           variant: BtnVariant.secondary,
           onTap: onTap,
@@ -519,17 +532,19 @@ class _AccountRow extends StatelessWidget {
                             if (comingSoon) Pill(st.store_coming_soon, dot: false, small: true, ar: s.rtl),
                           ],
                         ),
-                        Padding(
-                          padding: const EdgeInsetsDirectional.only(top: 1),
-                          child: Text(
-                            subtitle,
-                            style: Typo.meta(ar: s.rtl).copyWith(
-                              color: warn
-                                  ? AppColors.danger
-                                  : active
-                                      ? cfg.color
-                                      : ContrastPalette.of(context).textTertiary,
-                              fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                        ...lines.map(
+                          (line) => Padding(
+                            padding: const EdgeInsetsDirectional.only(top: 1),
+                            child: Text(
+                              line.text,
+                              style: Typo.meta(ar: s.rtl).copyWith(
+                                color: line.warn
+                                    ? AppColors.danger
+                                    : active
+                                        ? cfg.color
+                                        : ContrastPalette.of(context).textTertiary,
+                                fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                              ),
                             ),
                           ),
                         ),
@@ -537,7 +552,10 @@ class _AccountRow extends StatelessWidget {
                     ),
                   ),
                   if (button != null && isLarge)
-                    Padding(padding: const EdgeInsetsDirectional.only(top: 8), child: button),
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(top: 8),
+                      child: IntrinsicWidth(child: button),
+                    ),
                 ],
               ),
             ),

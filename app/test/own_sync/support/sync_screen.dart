@@ -288,7 +288,9 @@ class SyncScreen {
 Finder byId(String id) => find.bySemanticsIdentifier(id);
 
 Future<void> tapId(WidgetTester tester, String id) async {
-  await tester.ensureVisible(byId(id));
+  // Its middle, where it is tapped: a row can be higher than the page is.
+  await Scrollable.ensureVisible(tester.element(byId(id)), alignment: 0.5);
+  await tester.pump();
   await tester.tap(byId(id));
   await SyncScreen.settle(tester);
 }

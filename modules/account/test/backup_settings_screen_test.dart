@@ -1132,6 +1132,31 @@ void main() {
       });
     });
 
+    group('where sync could be set up too', () {
+      final slots = BackupCloudSlots(offersSync: (_, __) => true);
+
+      testWidgets('no bare Connect starts a backup', (tester) async {
+        await pump(tester, _Prefs(enabled: false), slots: slots, cloud: BackupCloud.drive);
+        expect(find.text(m().cloudConnect), findsNothing);
+      });
+
+      testWidgets('the row that names the backup does', (tester) async {
+        await pump(tester, _Prefs(enabled: false), slots: slots, cloud: BackupCloud.drive);
+        expect(find.text(m().backUpTo(m().targetDrive)), findsOneWidget);
+      });
+
+      testWidgets('ending the backup says so', (tester) async {
+        await pump(tester, _Prefs(), slots: slots, cloud: BackupCloud.drive);
+        expect(
+          find.descendant(
+            of: find.bySemanticsIdentifier('backup.cloudDisconnect'),
+            matching: find.text(m().stopConfirm),
+          ),
+          findsOneWidget,
+        );
+      });
+    });
+
     testWidgets('the backup cloud in trouble shows the status title in danger', (tester) async {
       final container = await pump(tester, _Prefs());
       container.read(syncStatusProvider.notifier).set(SyncState.quotaFull);

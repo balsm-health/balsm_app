@@ -25,6 +25,24 @@ extension OwnSyncCategory on DataCategory {
   bool get canOwnSync => kOwnSyncKinds.contains(syncKind);
 }
 
+extension OwnSyncStanding on OwnSyncState {
+  /// Nothing syncs until something is done about it, or not for now.
+  bool get isHeldUp => stopsCloud || const {OwnSyncState.pausedDeletions, OwnSyncState.failed}.contains(this);
+
+  /// Whether it holds up all of a cloud, also what is not chosen there yet.
+  bool get stopsCloud => const {
+        OwnSyncState.needsPassword,
+        OwnSyncState.appTooOld,
+        OwnSyncState.copyGone,
+        OwnSyncState.pausedAccount,
+        OwnSyncState.signedOut,
+        OwnSyncState.otherAccount,
+        OwnSyncState.notFoundHere,
+        OwnSyncState.notAnswering,
+        OwnSyncState.cloudFull,
+      }.contains(this);
+}
+
 /// One of the patient's clouds that this phone syncs with.
 @immutable
 class OwnSyncCloud {
@@ -159,6 +177,9 @@ class OwnSync {
 
   bool get isOn => clouds.isNotEmpty;
 
+  /// Whether this phone can sync, or be set up to sync, with [cloud].
+  bool offers(StorageTarget cloud) => isAllowed && isReady && ownSyncClouds.contains(cloud);
+
   /// How [kind] stands for [profiles] (ids in the cloud; empty means
   /// everyone), and in which cloud.
   ({OwnSyncState state, StorageTarget? cloud}) stateOf(SyncKind kind, [Set<String> profiles = const {}]) =>
@@ -174,6 +195,18 @@ class OwnSync {
     return said != null && said != OwnSyncState.needsAgreement && said.index <= OwnSyncState.failed.index
         ? OwnSyncCloud.mostUrgent([chosen, said])
         : chosen;
+  }
+
+  /// What holds up [kinds] in [cloud] for [profiles] (empty: everyone), chosen
+  /// there or not; null when nothing does.
+  OwnSyncState? holdUpOf(StorageTarget cloud, Iterable<SyncKind> kinds, Set<String> profiles) {
+    bool isMine(String kind) => kinds.any((k) => k.name == kind);
+    final chosen =
+        profiles.isEmpty ? _worstOfAll(isMine, [cloud]) : _worst((k, p) => isMine(k) && profiles.contains(p), [cloud]);
+    final said = runningIn == cloud ? null : clouds[cloud]?.result?.state;
+    return [chosen.state, if (said != null && said.stopsCloud) said]
+        .where((s) => s.isHeldUp)
+        .fold<OwnSyncState?>(null, (worst, s) => worst == null ? s : OwnSyncCloud.mostUrgent([worst, s]));
   }
 
   /// How everyone's data stands. Who still has to agree is said of them
