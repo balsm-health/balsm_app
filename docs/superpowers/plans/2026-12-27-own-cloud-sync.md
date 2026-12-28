@@ -234,6 +234,13 @@ Not decided here. Each is used as it stands in `app/lib/balsm_app/i18n/strings_a
 | "هل وافق صاحب ملف X؟" | "The owner of X's profile" for "Did X agree?" |
 | "سلسلة مفاتيح آي كلاود تعمل على الجهازين" | For "iCloud Keychain is on, on both": is it clear that it is a setting? |
 | "X فقط: تمت المزامنة…", "بيانات X" | New: who syncs, and whose details differ |
+| "الهاتف على حساب جوجل درايف آخر" | For "Signed in to another Google Drive account": is "the phone is on an account" natural? |
+| "كل ملف بلا اختيار خاص يتبع هذا" | For "Every profile without its own choice follows this"; now also "لكل ملف بلا اختيار خاص" |
+| "بدء نسخة جديدة" | The English says "Start a new copy **instead**": is that lost? |
+| "Apple" beside "آي كلاود" | Apple is in Latin letters while iCloud is in Arabic ones, also in the new text about its password |
+| "لا يستجيب آي كلاود", "النسخة المتزامنة ليست في آي كلاود هذا" | New: iCloud isn't answering; the copy isn't in this iCloud |
+| "ستتم مزامنة «X» مع Y لـ Z", "ولا يتغيّر شيء في Y" | New: what saving will do, for whom and where |
+| "$n ملفات لبالغين لا تُزامَن قبل موافقتهم", "في انتظار موافقة X" | New: adults who have to agree, in all plural forms |
 
 **User needed:** two Android phones, then an iPhone and an Android phone, on one test Google account.
 
@@ -257,6 +264,19 @@ that made the change finishes the move, and only while Balsm is open.
 
 **User needed:** deploy `SyncObject` to Production; two iPhones on one test Apple Account; a Mac to run it, with the
 iCloud part of the test sheet.
+
+### What a review of phase 3 found
+
+Fixed at the start of phase 4, each with a test that fails without the fix.
+
+| Found | Rule now | Proven by |
+|---|---|---|
+| When iOS wants the Apple Account password again, iCloud calls do not answer at all, and a run holds the lock for ever | Every call has a limit without progress and one in all, in the plugin and again in Dart. `accountStatus` is asked first. "iCloud isn't answering", never "gone" | `cloudkit_sync_store_test.dart`, `sync_on_icloud_test.dart`. The Swift part needs a Mac |
+| A "Start again" that broke off left a note that could later delete the good copy, also after installing again | The note is dropped when the start fails, and for a copy in use at every start and run. A note of an earlier installation is asked about | `sync_start_again_test.dart`, `own_sync_controller_test.dart` |
+| With iCloud full nothing was received, turning off freed nothing, and a move finished without having read iCloud | Without the cloud's time the last known correction serves for reading and removing. Former data goes first, to make room. A move needs a run that really read everything | `sync_full_cloud_test.dart`, `moving_between_clouds_test.dart` |
+| A first object left by a failed start hid the real copy from other phones | It is removed, and a copy that has more than its first object is found before an empty one | `sync_start_again_test.dart` |
+| A copy from before the account was kept said "another account" for ever | "The synced copy isn't in this iCloud": choose the account, start again, or stop here | `sync_account_test.dart`, `attention_test.dart` |
+| "Same person?" hid people, a cloud that cannot sync looked connected, "Connect" started a backup between texts about sync, ten adults filled the screen, "Mixed" turned on clouds nobody ticked | All are shown and counted; one state in every place; every button names what it starts; one row for the adults; only what was ticked changes, and it is said first | `app/test/own_sync/ui/`, `app/test/a11y/own_sync_a11y_test.dart` |
 
 ## Phase 4: vitals and check-ins
 

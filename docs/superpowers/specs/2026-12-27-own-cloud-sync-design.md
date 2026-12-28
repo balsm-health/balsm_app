@@ -405,6 +405,11 @@ deleted in the cloud's own settings.
   a batch is too large; we stay at 700 KB per record and split batches on that error.
 - The account is the user record's id, which is of this container only. It is compared before every run and every
   deletion, and an answer that arrives after the account changed is thrown away.
+- When iOS wants the Apple Account password again, a call may never answer. So each has a limit without progress and
+  one in all (minutes for large files), after which it is cancelled; Dart has a second limit, for a plugin that says
+  nothing. An answer that comes later is thrown away; an upload that did arrive is recognised by its name.
+- iCloud tells its time only by storing a record. When it is full, the last known difference to the phone's clock is
+  used to read and to remove, and nothing is concluded from how long something was missing.
 - `SyncObject` **must be deployed to Production** in the CloudKit Console before any TestFlight or store build.
 - Later: silent push through a zone subscription. This needs the Push Notifications capability, new provisioning
   profiles and the `remote-notification` background mode; the app has none today.
@@ -502,7 +507,9 @@ waiting.
 | Signed out of the cloud | Signed out of iCloud. Not syncing |
 | Another cloud account is in use | Another iCloud account is in use. Not syncing |
 | Someone has to agree first | Waiting for their agreement |
-| Cloud full | iCloud is full. Not syncing |
+| Cloud full | iCloud is full. Not syncing. What is there is still read, and what is turned off is removed |
+| iCloud does not answer | iCloud isn't answering. Not syncing · last synced … |
+| The copy is not in this account, and nobody knows which it was in | The synced copy isn't in this iCloud |
 | Failed | Couldn't sync. Trying again · last synced … |
 | Needs the password | Enter your password to sync |
 | Other phone is newer | Update Balsm to keep syncing |
@@ -512,7 +519,8 @@ waiting.
 | Copy gone | The synced copy is gone |
 
 A row covering several profiles or clouds shows the state that most needs attention, and names it. The state is in
-words, never only an icon or a colour. Storage pills on other screens use the active profile's real state.
+words, never only an icon or a colour. A cloud that cannot sync says so wherever it is shown, and is never called
+connected there. Storage pills on other screens use the active profile's real state.
 
 ## 10. The design: where the app will differ, and why
 
@@ -527,6 +535,8 @@ words, never only an icon or a colour. Storage pills on other screens use the ac
 | iCloud shown on every phone | Greyed on Android: "Only on iPhone" | There is no iCloud there |
 | Balsm Cloud can be connected | Grey, "Coming soon" | Decided |
 | Appointments can sync | Row kept: "Nothing to sync yet" | No screen writes appointments |
+| "This changes X for A and B. Their choices … will become the same", always | Said once a cloud is ticked: which kind, which cloud, for whom, and what stays. Nothing that was not ticked changes | With two clouds, saving would have turned on both |
+| "Connect" on a cloud | Sets up sync, where the design's texts are about sync. The backup has its own row, "Back up to …" | One word cannot mean both |
 | Sample delays and "Done" | Real progress and real results | Rule: no fake control |
 
 Everything else in `StorageSyncBody`, `KindLocList`, `CategorySyncBody` and `BkProfilesSheet` is matched as drawn.

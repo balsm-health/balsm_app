@@ -5,13 +5,13 @@ Use a **test** Google account and invented data only. Do not add screenshots or 
 **You need:** phones A and B with the same build, `cloud_backup` and `own_cloud_sync` on (Dev Config → App feature
 flags), both on Wi-Fi, both signed in to the test Google account and the same Balsm test account.
 
-Sync looks by itself every two minutes while Balsm is open. To avoid waiting: Storage & sync → Google Drive → **Sync
+Sync looks by itself every two minutes while Balsm is open. To avoid waiting: Storage & cloud → Google Drive → **Sync
 now**, first on the phone that changed something, then on the other.
 
 | # | Do | Expect | OK |
 |---|---|---|---|
 | 1 | A: add two invented care providers and one allergy | They are there | |
-| 2 | A: Storage & sync → Profiles and data → Care team → Connect Google Drive. Agree and choose or enter the password | "Turn on sync" waits until you agree. Google asks for access once | |
+| 2 | A: Storage & cloud → Profiles and data → Care team → Connect Google Drive. Agree and choose or enter the password | "Turn on sync" waits until you agree. Google asks for access once | |
 | 3 | A: tick Google Drive, Save & sync | Progress, then "Synced just now" | |
 | 4 | A: do the same for Conditions, allergies and emergency card | The same | |
 | 5 | B: the same Connect | "You already sync here". It asks for the password | |
@@ -24,7 +24,7 @@ now**, first on the phone that changed something, then on the other.
 | 12 | A: add a child. Sync both | The child is on B | |
 | 13 | A: add an adult | Says the adult is not synced until you say they agree. Say so; they appear on B | |
 | 14 | A: pick the child's chip → Care team → untick → Save | "Own choice" on the child, B stops too, both keep their data | |
-| 15 | A: pick You and the child | "Mixed" on Care team. "Use the same as all profiles" ends it | |
+| 15 | A: pick You and the child | "Mixed" on Care team; nothing to save until a cloud is ticked, then it says what will change. "Use the same as all profiles" ends it | |
 | 16 | A: "Sync all", from Profiles and data and from Storage & cloud | Names the two kinds it applies to, and says the others can't sync yet | |
 | 17 | A: turn mobile data off for sync, leave Wi-Fi, change something | "Waiting for Wi-Fi". It syncs back on Wi-Fi | |
 | 18 | A: with many items, turn on again and tap Stop; close Balsm; open it; Carry on | It goes on. Nothing is missing or doubled | |
@@ -35,7 +35,7 @@ now**, first on the phone that changed something, then on the other.
 | 23 | A: restore an old backup, "Add what's missing" | Says how many deleted items were not brought back | |
 | 24 | A: Disconnect → Delete the copy for all my phones | B says the copy is gone. Both keep their data | |
 | 25 | Repeat 1 to 8 with an iPhone as B, with Google Drive | The same. On A, iCloud is grey: "Only on iPhone" | |
-| 26 | A: sign out of the Google account on the phone and use another one; Sync now | "Another Google Drive account is in use". Nothing appears in the other account. Choose the first one again: it syncs | |
+| 26 | A: sign out of the Google account on the phone and use another one; Sync now | "Signed in to another Google Drive account. Not syncing", in red, in the editor and in Storage & cloud. Nothing appears in the other account. Choose the first one again: it syncs | |
 | 27 | A: during set-up tap Stop, edit an allergy, go offline, kill Balsm, open it, go online | The edit reaches B, or both versions are asked about. It is never lost silently | |
 | 28 | A: tick a cloud, then use Back, and the X | "Save your change?" both times | |
 | 29 | TalkBack and VoiceOver on Profiles and data, in English and Arabic | Every chip, tick and switch says what it is and its state | |
@@ -52,7 +52,7 @@ needs a TestFlight build after `SyncObject` was deployed to Production.
 | 31 | D, iCloud Keychain on: the same Connect | "You already sync here", without a password when Keychain brought the key, otherwise with it. Both are right | |
 | 32 | D: Join. Change a provider on D, sync both | C shows it | |
 | 33 | iCloud Keychain off on both. C: delete the copy, turn on again **without** a password. D: Connect | D says that the data has no password and what brings the key. "Try again" works; it is never opened by itself | |
-| 34 | C: Storage & sync → iCloud → Choose a new password. D: Try again | D asks for the password, and it opens | |
+| 34 | C: Storage & cloud → iCloud → Choose a new password. D: Try again | D asks for the password, and it opens | |
 | 35 | C: sign out of iCloud in Settings, open Balsm, Sync now | "Signed out of iCloud. Not syncing", with where to look. Nothing is lost. Sign in again: it syncs | |
 | 36 | C: sign in to another Apple Account, Sync now | "Signed in to another iCloud account". Nothing appears there. Back to the first: it syncs | |
 | 37 | C: Settings → your name → iCloud → Manage storage → Balsm → delete | "The synced copy is gone" within some minutes, never made again by itself. This also deletes an iCloud backup | |
@@ -62,6 +62,8 @@ needs a TestFlight build after `SyncObject` was deployed to Production.
 | 41 | C: only Google Drive ticked for Care team. Tick iCloud, untick Drive, Save | "Will be removed once it is all in iCloud", then it is gone from Drive. C and D have everything; A says it was turned off on the other phone and keeps its data | |
 | 42 | As 41, but kill Balsm right after Save, or go offline. Open it again, online | The move is finished by itself. At no time is the data in neither cloud | |
 | 43 | 30 to 32 with the TestFlight build, with one item over 700 KB when phase 5 is there | The same | |
+| 45 | C: change the Apple Account's password on another device, so that iOS asks for it ("Apple Account Verification"). Leave the question open, open Balsm, Sync now | Within a minute "iCloud isn't answering. Not syncing", with what to do. A restore does not say that it is busy. Enter the password: it syncs | |
+| 46 | C: with iCloud full, change something on D while D still has room, or free some and fill it again. C: Sync now | "iCloud is full", and D's change still arrives on C. Turning a kind off frees its space | |
 | 44 | VoiceOver on the set-up sheet and on the row of iCloud, in English and Arabic | "Turn on without a password" says why it waits; the row says that it will be removed, and when | |
 
 Write down for each phone: model, version, and how long steps 3 and 7 took. Report anything that is not as expected with

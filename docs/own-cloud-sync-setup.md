@@ -52,7 +52,7 @@ advises a password.
 | Patients | Not before phase 6 of the plan, the approval of the privacy texts and the legal answer (decision 10) |
 
 Turning the flag off stops all sync at once and deletes nothing. What was synced can still be deleted from Storage &
-sync.
+cloud.
 
 ## What can sync now
 
