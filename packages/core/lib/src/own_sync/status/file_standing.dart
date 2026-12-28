@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../data_source/file_store.dart';
 import '../../domain/value_objects/user_id.dart';
+import '../engine/file_presence.dart';
 import '../track/file_refs.dart';
 
 /// Where a file of a record is, when that is worth saying.
@@ -44,3 +45,12 @@ Future<FileStanding?> fileStandingOf(
   if (isTooLarge) return FileStanding.tooLargeElsewhere;
   return ref.problem == FileProblem.damagedThere ? FileStanding.damaged : FileStanding.notHereYet;
 }
+
+/// The contents ([FileRef.hash]) that are on this phone, among the files that
+/// sync knows.
+Future<Set<String>> syncedFilesHere(
+  GeneratedDatabase db, {
+  required String userId,
+  required UserFileStore vault,
+}) async =>
+    (await FilePresence(db, userId, vault).here()).keys.toSet();

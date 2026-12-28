@@ -159,7 +159,7 @@ void main() {
       });
 
       test('"Start again" sends no data', () async {
-        await a.controller.startAgain(drive, password: 'invented-password');
+        await a.controller.startAgain(drive, password: 'invented-password', losesFiles: true);
         expect(cloud.objectsOf(a.sync.clouds[drive]!.setId), hasLength(1));
       });
 

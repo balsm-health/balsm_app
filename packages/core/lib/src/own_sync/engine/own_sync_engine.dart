@@ -530,7 +530,8 @@ class OwnSyncEngine {
   // "Changed on two phones"
 
   Future<List<SyncReview>> reviews() async {
-    final all = (await inTurn(await _states.toReview(), _reviewOf)).nonNulls.toList();
+    final phone = await _accounts.phoneId();
+    final all = (await inTurn(await _states.toReview(), (item) => _reviewOf(item, phone))).nonNulls.toList();
     // A row deleted whole is asked about once, whichever halves were edited.
     final asked = all.where((r) => r.deletedAt != null).groupListsBy(
           (r) => (table: syncEntityNamed(r.key.entity)!.table, id: r.key.itemId),
@@ -538,7 +539,7 @@ class OwnSyncEngine {
     return all.whereNot((r) => asked.values.any((same) => same.skip(1).contains(r))).toList();
   }
 
-  Future<SyncReview?> _reviewOf(StoredItem item) async {
+  Future<SyncReview?> _reviewOf(StoredItem item, String phone) async {
     final entity = syncEntityNamed(item.entity);
     if (entity == null) return null;
     final state = ItemStates.withRowValues(item.state, await _rowOf(item));
@@ -555,7 +556,12 @@ class OwnSyncEngine {
             g.key,
             g.value
                 .map(
-                  (v) => ReviewVersion(stamp: v.stamp, value: v.value ?? const {}, isInUse: v.stamp == used.stamp),
+                  (v) => ReviewVersion(
+                    stamp: v.stamp,
+                    value: v.value ?? const {},
+                    isInUse: v.stamp == used.stamp,
+                    isFromHere: v.stamp.isStarting ? null : v.stamp.phone == phone,
+                  ),
                 )
                 .toList(),
           );

@@ -1,4 +1,5 @@
 import 'package:app/balsm_app/own_sync/own_sync.dart';
+import 'package:app/balsm_app/own_sync/own_sync_controller.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_attention.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_cloud_section.dart';
 import 'package:core/core.dart';
@@ -357,6 +358,55 @@ void main() {
         expect(screen.sync.asked, [asked]);
       });
     }
+
+    for (final (answer, asked, said) in [
+      ('here', 'stop here', '3 files are only in Google Drive. If you go on, this phone can’t get them any more. '),
+      ('everywhere', 'delete copy', '3 files are only in Google Drive. If you go on, that copy is deleted. '),
+    ]) {
+      Future<SyncScreen> disconnect(WidgetTester tester) async {
+        final screen = await cloud(tester, syncing(careForAll));
+        screen.sync.onlyThere = const OwnSyncOnlyThereException(files: 3);
+        await tapId(tester, 'ownSync.disconnect');
+        await tapId(tester, 'ownSync.answer.$answer');
+        return screen;
+      }
+
+      group('files that only the cloud has: $answer', () {
+        testWidgets('are counted before anything is done', (tester) async {
+          await disconnect(tester);
+          expect(find.textContaining(said), findsOneWidget);
+        });
+
+        testWidgets('are lost only when that is accepted', (tester) async {
+          final screen = await disconnect(tester);
+          await tapId(tester, 'ownSync.answer.lose');
+          expect(screen.sync.asked, ['$asked and lose files']);
+        });
+
+        testWidgets('stay when it is cancelled', (tester) async {
+          final screen = await disconnect(tester);
+          await tapId(tester, 'ownSync.cancel');
+          expect(screen.sync.asked, isEmpty);
+        });
+
+        testWidgets('and then it is not said to be done', (tester) async {
+          await disconnect(tester);
+          await tapId(tester, 'ownSync.cancel');
+          expect(find.textContaining(RegExp('Sync is off|was deleted')), findsNothing);
+        });
+      });
+    }
+
+    testWidgets('what could not be read is said, too', (tester) async {
+      final screen = await cloud(tester, syncing(careForAll));
+      screen.sync.onlyThere = const OwnSyncOnlyThereException(isAllRead: false);
+      await tapId(tester, 'ownSync.disconnect');
+      await tapId(tester, 'ownSync.answer.everywhere');
+      expect(
+        find.textContaining('Balsm could not read everything in Google Drive, so there may be more.'),
+        findsOneWidget,
+      );
+    });
 
     testWidgets('Disconnect can be cancelled', (tester) async {
       final screen = await cloud(tester, syncing(careForAll));

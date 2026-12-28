@@ -11,10 +11,12 @@ import 'package:records/records.dart';
 import '../app_state.dart';
 import '../kit.dart';
 import '../maintenance/maintenance_guard.dart';
+import '../own_sync/own_sync_controller.dart';
 import '../own_sync/own_sync_files.dart';
 import '../own_sync/ui/own_sync_away_file.dart';
 import '../own_sync/ui/own_sync_deletion.dart';
 import '../own_sync/ui/own_sync_file_note.dart';
+import '../own_sync/ui/own_sync_words.dart';
 import '../responsive.dart';
 import '../vault/vault_blob.dart';
 import '../widgets/attachment_thumb.dart';
@@ -349,17 +351,15 @@ class _ResultCallout extends StatelessWidget {
   }
 }
 
-/// Where this record's backup lives. Backup target is an app-wide setting —
-/// records follow it as a set — so the row reports the real target and taps
-/// through to the storage sheet rather than pretending to be per-record.
-class _StorageRow extends StatelessWidget {
+/// Where this record is kept: chosen for all records of its type together.
+class _StorageRow extends ConsumerWidget {
   const _StorageRow({required this.s, required this.record});
   final PatientAppState s;
   final RecordDocument record;
 
   @override
-  Widget build(BuildContext context) {
-    final target = s.storageProvider;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final target = ref.placesOfRecord(record.type).firstOrNull ?? s.storageProvider;
     final c = storageCfg(target);
     return Semantics(
       button: true,
@@ -383,22 +383,8 @@ class _StorageRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: target.isLocal ? s.strings.storage.store_local_only : s.strings.storage.store_backed,
-                            style: Typo.bodySm(ar: s.rtl)
-                                .copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-                          ),
-                          TextSpan(
-                            text: '  · ${target.label(s.strings.storage)}',
-                            style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
-                          ),
-                        ],
-                      ),
-                      // Where the record is kept is read in full; it wraps.
-                    ),
+                    // Where the record is kept is read in full; it wraps.
+                    _WhereKept(s: s, type: record.type, weight: FontWeight.w700),
                     const SizedBox(height: 2),
                     Row(
                       children: [
@@ -420,6 +406,36 @@ class _StorageRow extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Where records of [type] are kept: the clouds they sync to, or the old
+/// setting, which knows nothing of them, when they do not.
+class _WhereKept extends ConsumerWidget {
+  const _WhereKept({required this.s, required this.type, required this.weight});
+  final PatientAppState s;
+  final RecordType type;
+  final FontWeight weight;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final st = s.strings.storage;
+    final target = s.storageProvider;
+    final clouds = ref.placesOfRecord(type);
+    final style = Typo.bodySm(ar: s.rtl);
+    final main = style.copyWith(fontWeight: weight, color: AppColors.textPrimary);
+    if (clouds.isNotEmpty) return Text(s.placesLine(type.category, ref.watch(syncStatusProvider), clouds), style: main);
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: target.isLocal ? st.store_local_only : st.store_backed, style: main),
+          TextSpan(
+            text: '  · ${target.label(st)}',
+            style: style.copyWith(color: ContrastPalette.of(context).textTertiary),
+          ),
+        ],
       ),
     );
   }
@@ -506,7 +522,7 @@ class _ManageStorageSheetState extends ConsumerState<_ManageStorageSheet> {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final st = s.strings.storage;
-    final target = s.storageProvider;
+    final target = ref.placesOfRecord(widget.record.type).firstOrNull ?? s.storageProvider;
     final cfg = storageCfg(target);
 
     return Container(
@@ -562,7 +578,7 @@ class _ManageStorageSheetState extends ConsumerState<_ManageStorageSheet> {
 
   Widget _actions(PatientAppState s) {
     final st = s.strings.storage;
-    final target = s.storageProvider;
+    final target = ref.placesOfRecord(widget.record.type).firstOrNull ?? s.storageProvider;
     final cfg = storageCfg(target);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -579,25 +595,7 @@ class _ManageStorageSheetState extends ConsumerState<_ManageStorageSheet> {
             children: [
               StorageIcon(target, size: 16, color: cfg.color),
               const SizedBox(width: 10),
-              Expanded(
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: target.isLocal ? st.store_local_only : st.store_backed,
-                        style:
-                            Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                      ),
-                      TextSpan(
-                        text: '  · ${target.label(st)}',
-                        style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
-                      ),
-                    ],
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
+              Expanded(child: _WhereKept(s: s, type: widget.record.type, weight: FontWeight.w600)),
               const SizedBox(width: 8),
               StorageBadge(storage: target),
             ],
@@ -613,7 +611,14 @@ class _ManageStorageSheetState extends ConsumerState<_ManageStorageSheet> {
             children: [
               Icon(LucideIcons.info, size: 16, color: ContrastPalette.of(context).textTertiary),
               const SizedBox(width: 10),
-              Expanded(child: Text(st.store_choose_help, style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.4))),
+              Expanded(
+                child: Text(
+                  ref.watch(ownSyncProvider.select((v) => v.isAllowed))
+                      ? s.strings.own_sync.kind_where_help(widget.record.type.category.label(st))
+                      : st.store_choose_help,
+                  style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.4),
+                ),
+              ),
             ],
           ),
         ),

@@ -38,6 +38,19 @@ extension OwnSyncFoundPassword on OwnSyncFound {
   bool get hasPassword => copy?.header?.password != null;
 }
 
+/// What is asked for would lose files that this phone does not have and only
+/// this cloud can still give, or perhaps something that could not be read
+/// there. Nothing was done.
+class OwnSyncOnlyThereException implements Exception {
+  const OwnSyncOnlyThereException({this.files = 0, this.isAllRead = true});
+
+  final int files;
+  final bool isAllRead;
+
+  @override
+  String toString() => 'OwnSyncOnlyThereException';
+}
+
 /// The signed-in account's sync, while it is signed in.
 class _Work {
   _Work(this.runner, this.db);
@@ -350,8 +363,11 @@ class OwnSyncController extends Notifier<OwnSync> {
 
   /// "Start again": a new copy with a new key and the choices as they were.
   /// The former one stays in use until the new one is in the cloud; then it is
-  /// deleted, now or as soon as the cloud can be reached.
-  Future<void> startAgain(StorageTarget cloud, {String? password}) async {
+  /// deleted, now or as soon as the cloud can be reached. What only it has is
+  /// brought here before; what cannot be is an [OwnSyncOnlyThereException],
+  /// unless the patient said that it may go ([losesFiles]).
+  Future<void> startAgain(StorageTarget cloud, {String? password, bool losesFiles = false}) async {
+    if (!losesFiles) await _bringHere(cloud);
     await _working(cloud, (work, watch) async {
       final chosen = await work.engine.policyOf(cloud.id);
       final former = (await work.runner.copies())[cloud];
@@ -677,8 +693,45 @@ class OwnSyncController extends Notifier<OwnSync> {
 
   // Ending. Works with the flag off.
 
-  /// "Stop on this phone": the copy stays for the other phones.
-  Future<void> stopHere(StorageTarget cloud) async {
+  /// Syncs, and throws when something is still only in the copy in [cloud].
+  /// Why the cloud cannot be used is thrown as itself. A copy that is gone, or
+  /// that is not deleted because nobody knows where it is, has nothing to lose.
+  Future<void> _bringHere(StorageTarget cloud) async {
+    await _syncChosen();
+    final result = state.isAllowed && !state.isStopped ? state.clouds[cloud]?.result : null;
+    switch (result?.state) {
+      case OwnSyncState.copyGone || OwnSyncState.notFoundHere:
+        return;
+      case OwnSyncState.offline:
+        throw const SyncOfflineException();
+      case OwnSyncState.signedOut:
+        throw const SyncSignedOutException();
+      case OwnSyncState.notAnswering:
+        throw const SyncNotAnsweringException();
+      case _:
+        await _checkFiles(cloud, isAllRead: result?.hasRead ?? false);
+    }
+  }
+
+  Future<void> _checkFiles(StorageTarget cloud, {bool isAllRead = true}) async {
+    final work = _mustWork;
+    final copies = (await work.runner.copies()).values;
+    final keys = await Future.wait(copies.map((c) async => (c.cloud.id, await work.ports.vault.read(c.setId))));
+    final files = await work.engine.filesOnlyIn(
+      cloud.id,
+      keys: {
+        for (final (id, key) in keys)
+          if (key != null) id: key,
+      },
+    );
+    if (files.isNotEmpty || !isAllRead) throw OwnSyncOnlyThereException(files: files.length, isAllRead: isAllRead);
+  }
+
+  /// "Stop on this phone": the copy stays for the other phones. This one can
+  /// get no more files from it, so those that are only there are said first
+  /// ([OwnSyncOnlyThereException]).
+  Future<void> stopHere(StorageTarget cloud, {bool losesFiles = false}) async {
+    if (!losesFiles && state.clouds[cloud]?.result?.state != OwnSyncState.copyGone) await _checkFiles(cloud);
     final work = _mustWork..isStopped = true;
     final setId = state.clouds[cloud]?.setId;
     await _alone(() => work.engine.stopHere(cloud.id));
@@ -686,11 +739,13 @@ class OwnSyncController extends Notifier<OwnSync> {
     await _ended(work);
   }
 
-  /// "Delete the copy for all my phones".
-  Future<void> deleteCopy(StorageTarget cloud) async {
+  /// "Delete the copy for all my phones". What only it has is brought here
+  /// before, as for [startAgain].
+  Future<void> deleteCopy(StorageTarget cloud, {bool losesFiles = false}) async {
     final work = _mustWork;
     final setId = state.clouds[cloud]?.setId;
     if (setId == null) return;
+    if (!losesFiles) await _bringHere(cloud);
     await _working(cloud, (work, _) async {
       await work.runner.withStore(cloud, (store) => work.engine.deleteCopy(cloud: cloud.id, store: store));
       await work.owed.forget(setId, everywhere: true);

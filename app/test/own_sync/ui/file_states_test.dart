@@ -1,10 +1,13 @@
 import 'package:app/balsm_app/kit.dart' show RoundBtn;
+import 'package:app/balsm_app/own_sync/own_sync.dart';
 import 'package:app/balsm_app/own_sync/own_sync_files.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_data_sheet.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_file_note.dart';
 import 'package:app/balsm_app/screens/prescriptions_screen.dart';
 import 'package:app/balsm_app/screens/records_detail.dart';
 import 'package:app/balsm_app/screens/records_screen.dart';
+import 'package:app/balsm_app/storage_target.dart';
+import 'package:app/balsm_app/widgets/badges.dart';
 import 'package:app/balsm_app/widgets/vault_file_viewer.dart';
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
@@ -47,10 +50,11 @@ void main() {
     Widget screen,
     FileStanding? standing, {
     List<RecordDocument> records = const [],
+    OwnSync? sync,
   }) async {
     final shown = await SyncScreen.pump(
       tester,
-      labs,
+      sync ?? labs,
       home: (_) => Material(child: screen),
       overrides: [
         fileStandingProvider.overrideWith((ref, path) => standing),
@@ -69,6 +73,55 @@ void main() {
 
   Finder deleteButton(SyncScreen screen) =>
       find.byWidgetPredicate((w) => w is RoundBtn && w.semanticLabel == screen.s.strings.common.a11y_delete);
+
+  group('where a record is kept', () {
+    const places = 'Device · backup and sync in Google Drive';
+    for (final (name, screen, taps) in <(String, Widget, List<String>)>[
+      ('its own page', RecordDetailScreen(record: record()), const []),
+      ('its storage sheet', Opener((c) => showManageRecordStorage(c, record: record())), const ['open']),
+    ]) {
+      Future<void> open(WidgetTester tester, OwnSync sync) async {
+        await show(tester, screen, null, sync: sync);
+        await Future.forEach(taps, (id) => tapId(tester, id));
+      }
+
+      testWidgets('names the cloud it syncs to: $name', (tester) async {
+        await open(tester, labs);
+        expect(find.text(places), findsOneWidget);
+      });
+
+      testWidgets('is not only this phone then: $name', (tester) async {
+        await open(tester, labs);
+        expect(find.textContaining('Local only', findRichText: true), findsNothing);
+      });
+
+      testWidgets('is said as before when its kind does not sync: $name', (tester) async {
+        await open(tester, syncing(careForAll));
+        expect(find.textContaining('Local only', findRichText: true), findsOneWidget);
+      });
+
+      testWidgets('is said as before while sync is switched off: $name', (tester) async {
+        await open(tester, syncing(emptyPolicy.all(SyncKind.labs), isAllowed: false));
+        expect(find.textContaining('Local only', findRichText: true), findsOneWidget);
+      });
+    }
+
+    testWidgets('its sheet does not say that clouds come later', (tester) async {
+      await show(tester, Opener((c) => showManageRecordStorage(c, record: record())), null);
+      await tapId(tester, 'open');
+      expect(find.textContaining('coming later'), findsNothing);
+    });
+
+    testWidgets('the list has the mark of the cloud', (tester) async {
+      await show(tester, const RecordsScreen(), null, records: [record()]);
+      expect(tester.widget<StorageBadge>(find.byType(StorageBadge)).storage, drive);
+    });
+
+    testWidgets('and of the phone when its kind does not sync', (tester) async {
+      await show(tester, const RecordsScreen(), null, records: [record()], sync: syncing(careForAll));
+      expect(tester.widget<StorageBadge>(find.byType(StorageBadge)).storage, StorageTarget.local);
+    });
+  });
 
   group('a record', () {
     for (final standing in FileStanding.values) {

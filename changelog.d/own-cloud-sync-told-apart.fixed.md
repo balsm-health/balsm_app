@@ -1,0 +1,1 @@
+Own-cloud sync (off by default): "Changed on two phones" shows the dose and note of each medicine of a prescription, says on which phone a file is and how large, and two answers never read the same ([#230](https://github.com/balsm-health/balsm_app/pull/230))

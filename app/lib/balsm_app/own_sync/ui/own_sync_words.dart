@@ -35,6 +35,12 @@ extension OwnSyncWords on PatientAppState {
   /// The day of [at] with its year: "May 3, 2026".
   String syncDay(DateTime at) => formatBackupDay(accountMessagesOf(lang.value), at, now: DateTime(0));
 
+  /// The patient's own clouds that a backup or sync is on in.
+  Set<StorageTarget> ownClouds(OwnSync sync) => {
+        if (backup.active) storageTargetFor(backup.target),
+        if (sync.isAllowed) ...sync.clouds.keys,
+      };
+
   /// How something stands, naming [cloud]; null when it is not synced.
   String? syncStateLine(
     OwnSyncState state, {

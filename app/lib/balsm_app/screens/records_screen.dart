@@ -473,7 +473,7 @@ class _FilterChips extends StatelessWidget {
   }
 }
 
-class _RecordCard extends StatelessWidget {
+class _RecordCard extends ConsumerWidget {
   const _RecordCard({required this.record, required this.onTap, this.selected, this.onLongPress});
   final RecordDocument record;
   final VoidCallback onTap;
@@ -483,9 +483,10 @@ class _RecordCard extends StatelessWidget {
   final VoidCallback? onLongPress;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final s = AppScope.of(context);
     final style = recordTypeStyle(record.type);
+    final place = ref.placesOfRecord(record.type).firstOrNull ?? s.storageProvider;
     // Someone else's entry is named by its chip, never "You uploaded".
     final attributed = record.history.isAttributed;
     final source = record.source.isSelf ? (attributed ? null : s.strings.records.rec_self) : record.source.value;
@@ -572,12 +573,12 @@ class _RecordCard extends StatelessWidget {
                   if (large)
                     Padding(
                       padding: const EdgeInsetsDirectional.only(top: 6),
-                      child: StorageBadge(storage: s.storageProvider),
+                      child: StorageBadge(storage: place),
                     ),
                 ],
               ),
             ),
-            if (!large) ...[const SizedBox(width: 8), StorageBadge(storage: s.storageProvider)],
+            if (!large) ...[const SizedBox(width: 8), StorageBadge(storage: place)],
             if (selected == null) ...[
               const SizedBox(width: 6),
               Chevron(rtl: s.rtl),

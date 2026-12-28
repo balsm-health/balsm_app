@@ -13,6 +13,8 @@ import '../app_state.dart';
 import '../dev/shake_to_dev_config.dart';
 import '../flags.dart';
 import '../kit.dart';
+import '../own_sync/own_sync_controller.dart';
+import '../own_sync/ui/own_sync_words.dart';
 import '../responsive.dart';
 import '../routes.dart';
 import '../shell.dart';
@@ -39,8 +41,9 @@ class ProfileScreen extends ConsumerWidget {
     final summary = account.value;
     final displayName = (summary?.displayName ?? '').trim();
     final curLang = s.lang;
-    // Reflects the active backup target (StorageTarget).
-    final stCfg = storageCfg(s.storageProvider);
+    // The clouds with a backup or sync, else this device.
+    final clouds = s.ownClouds(ref.watch(ownSyncProvider));
+    final stCfg = storageCfg(clouds.firstOrNull ?? s.storageProvider);
     // Design order (home.jsx ProfileScreen): personal → conditions → care →
     // emergency → notif → privacy → feedback → ecosystem → help. Governance
     // (sessions / status / deletion) stays in its own card below.
@@ -193,7 +196,13 @@ class ProfileScreen extends ConsumerWidget {
                 label: s.strings.storage.storage,
                 iconBg: stCfg.bg,
                 iconFg: stCfg.color,
-                trailingWidget: Pill(s.storageProvider.label(s.strings.storage), dot: false, ar: s.rtl),
+                trailingWidget: Pill(
+                  clouds.length > 1
+                      ? s.strings.own_sync.clouds(clouds.length)
+                      : (clouds.firstOrNull ?? s.storageProvider).label(s.strings.storage),
+                  dot: false,
+                  ar: s.rtl,
+                ),
                 first: true,
                 onTap: () => openStorageAndSync(context),
               ),

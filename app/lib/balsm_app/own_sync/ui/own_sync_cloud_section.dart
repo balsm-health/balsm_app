@@ -11,6 +11,7 @@ import '../../storage_target.dart';
 import '../own_sync.dart';
 import '../own_sync_controller.dart';
 import 'own_sync_attention.dart';
+import 'own_sync_only_there.dart';
 import 'own_sync_progress_card.dart';
 import 'own_sync_question.dart';
 import 'own_sync_setup_sheet.dart';
@@ -199,8 +200,17 @@ class _OwnSyncCloudSectionState extends ConsumerState<OwnSyncCloudSection> {
     await _work(
       context,
       (c) async {
-        await (ending == _Ending.here ? c.stopHere(cloud) : c.deleteCopy(cloud));
-        _say(ending == _Ending.here ? t.cl_stopped : t.cl_deleted);
+        final isHere = ending == _Ending.here;
+        final isDone = await askingAboutFiles(
+          context,
+          s,
+          cloud,
+          ({required losesFiles}) =>
+              isHere ? c.stopHere(cloud, losesFiles: losesFiles) : c.deleteCopy(cloud, losesFiles: losesFiles),
+          isCopyKept: isHere,
+          canGetFirst: ref.read(ownSyncProvider).isAllowed,
+        );
+        if (isDone) _say(isHere ? t.cl_stopped : t.cl_deleted);
       },
     );
   }

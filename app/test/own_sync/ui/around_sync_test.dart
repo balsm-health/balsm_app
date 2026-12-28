@@ -1,10 +1,12 @@
 import 'package:app/balsm_app/app_state.dart';
 import 'package:app/balsm_app/backup/app_backup_erasure_port.dart';
 import 'package:app/balsm_app/flags.dart';
+import 'package:app/balsm_app/kit.dart' show Pill;
 import 'package:app/balsm_app/own_sync/own_sync.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_cloud_section.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_deletion.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_texts.dart';
+import 'package:app/balsm_app/screens/profile_screen.dart';
 import 'package:app/balsm_app/screens/remove_device_account.dart';
 import 'package:app/balsm_app/screens/restore_flow.dart';
 import 'package:core/core.dart';
@@ -52,6 +54,39 @@ void main() {
     testWidgets('not for someone who does not sync', (tester) async {
       await pump(tester, syncing(careForAll), SyncKind.care, testAdult.id);
       expect(find.text('nothing'), findsOneWidget);
+    });
+  });
+
+  group('the row of Storage & cloud on Profile says', () {
+    setUpAll(
+      () => FlavorConfig.init(
+        brand: AppBrand.balsm,
+        flavor: Flavor.dev,
+        servers: const [ServerPreset(label: 'Local', apiBaseUrl: 'http://localhost:5050')],
+      ),
+    );
+
+    Future<void> pump(WidgetTester tester, OwnSync sync, {BackupTarget? backup}) => SyncScreen.pump(
+          tester,
+          sync,
+          backup: backup,
+          size: const Size(390, 3000),
+          home: (_) => const Scaffold(body: ProfileScreen()),
+        );
+
+    testWidgets('the cloud that syncs', (tester) async {
+      await pump(tester, syncing(careForAll));
+      expect(find.widgetWithText(Pill, 'Google Drive'), findsOneWidget);
+    });
+
+    testWidgets('how many clouds, with the backup in another', (tester) async {
+      await pump(tester, syncing(careForAll), backup: BackupTarget.icloud);
+      expect(find.widgetWithText(Pill, '2 clouds'), findsOneWidget);
+    });
+
+    testWidgets('this device when there is neither', (tester) async {
+      await pump(tester, notSetUp);
+      expect(find.widgetWithText(Pill, 'On this device'), findsOneWidget);
     });
   });
 

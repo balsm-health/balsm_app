@@ -36,11 +36,15 @@ class SyncReview {
 /// One version of a group of fields, and when it was made.
 @immutable
 class ReviewVersion {
-  const ReviewVersion({required this.stamp, required this.value, required this.isInUse});
+  const ReviewVersion({required this.stamp, required this.value, required this.isInUse, this.isFromHere});
 
   final SyncStamp stamp;
   final Values value;
   final bool isInUse;
+
+  /// Whether it was made on this phone; null for what was there before sync
+  /// was turned on, which says nothing of the phone.
+  final bool? isFromHere;
 
   /// Null for what was there before sync was turned on.
   DateTime? get changedAt => stamp.isStarting ? null : stamp.time;

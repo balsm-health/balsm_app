@@ -148,6 +148,14 @@ class RecordingSync extends OwnSyncController {
   @override
   OwnSync build() => _shown;
 
+  /// What ending sync, or starting again, would lose until that is accepted.
+  OwnSyncOnlyThereException? onlyThere;
+
+  Future<void> _askLosing(String what, {required bool losesFiles}) {
+    if (onlyThere case final onlyThere? when !losesFiles) throw onlyThere;
+    return _ask(losesFiles ? '$what and lose files' : what);
+  }
+
   Future<void> _ask(String what) async {
     asked.add(what);
     await holds?.future;
@@ -207,11 +215,14 @@ class RecordingSync extends OwnSyncController {
   @override
   Future<void> carryOn() => _ask('carry on');
   @override
-  Future<void> stopHere(StorageTarget cloud) => _ask('stop here');
+  Future<void> stopHere(StorageTarget cloud, {bool losesFiles = false}) async =>
+      _askLosing('stop here', losesFiles: losesFiles);
   @override
-  Future<void> startAgain(StorageTarget cloud, {String? password}) => _ask('start again');
+  Future<void> startAgain(StorageTarget cloud, {String? password, bool losesFiles = false}) async =>
+      _askLosing('start again', losesFiles: losesFiles);
   @override
-  Future<void> deleteCopy(StorageTarget cloud) => _ask('delete copy');
+  Future<void> deleteCopy(StorageTarget cloud, {bool losesFiles = false}) async =>
+      _askLosing('delete copy', losesFiles: losesFiles);
 }
 
 /// A screen of own-cloud sync, in English or Arabic.

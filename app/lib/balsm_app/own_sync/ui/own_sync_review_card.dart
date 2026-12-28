@@ -6,6 +6,7 @@ import 'package:core/own_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:prescriptions/prescriptions.dart' show PrescribedItem;
 import 'package:profile/profile.dart' show AllergySeverity, CareProviderType;
 import 'package:records/records.dart' show RecordType;
 
@@ -13,11 +14,14 @@ import '../../app_state.dart';
 import '../../screens/care_team_screen.dart' show careTypeLabel;
 import '../../screens/records_screen.dart' show recordTypeLabelOne;
 import '../../storage_target.dart';
+import '../../widgets/storage_overview.dart' show formatBytes;
 import '../own_sync_controller.dart';
 import '../own_sync_files.dart';
+import '../own_sync_ports.dart';
 import 'own_sync_attention_card.dart';
 import 'own_sync_measure_words.dart';
 import 'own_sync_people.dart';
+import 'own_sync_told_apart.dart';
 import 'own_sync_words.dart';
 
 /// What an item is called on this phone, or when it is of, for the questions
@@ -54,6 +58,15 @@ final _photosHereProvider =
     ),
   );
   return standings.where((r) => r.standing?.isHere ?? true).map((r) => r.id).toSet();
+});
+
+/// The contents of files that are on this phone; null where that is not known.
+final FutureProvider<Set<String>?> _filesHereProvider = FutureProvider.autoDispose((ref) async {
+  ref.watch(dataRevisionProvider);
+  final ports = ref.watch(ownSyncPortsProvider);
+  final userId = ref.watch(currentUserIdProvider)?.value;
+  if (ports == null || userId == null) return null;
+  return syncedFilesHere(ref.watch(appDatabaseProvider), userId: userId, vault: ports.files);
 });
 
 /// Where the name or the date of an item is, among the kinds that sync.
@@ -104,8 +117,16 @@ class OwnSyncReviewCard extends ConsumerWidget {
       );
     }
     final photosHere = ref.watch(_photosHereProvider(review.key)).value ?? const {};
+    final filesHere = ref.watch(_filesHereProvider).value;
     // One group at a time: the next question follows its answer.
     final MapEntry(key: group, value: versions) = review.versions.entries.first;
+    final labels = toldApart(
+      versions.map((v) => _describe(context, v, versions, photosHere, filesHere)).toList(),
+      [
+        (i) => switch (versions[i].isFromHere) { null => null, true => t.rv_from_here, false => t.rv_from_there },
+        (i) => _momentOf(context, versions[i].changedAt) ?? t.rv_before,
+      ],
+    );
     return OwnSyncAttentionCard(
       s: s,
       id: id,
@@ -117,7 +138,7 @@ class OwnSyncReviewCard extends ConsumerWidget {
           .map(
             (v) => (
               id: '${v.$1}',
-              label: _describe(context, v.$2, versions, photosHere),
+              label: labels[v.$1],
               onTap: () => controller.answerReview(review, {group: v.$2}),
             ),
           )
@@ -141,7 +162,7 @@ class OwnSyncReviewCard extends ConsumerWidget {
 
   /// "3 May, 9:00 AM", by this phone's clock.
   String? _momentOf(BuildContext context, Object? stored) {
-    final at = DateTime.tryParse('$stored')?.toLocal();
+    final at = _timeOf(stored)?.toLocal();
     if (at == null) return null;
     final time = MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(at));
     return '${s.syncDay(at)}${s.strings.own_sync.comma}$time';
@@ -179,10 +200,16 @@ class OwnSyncReviewCard extends ConsumerWidget {
   }
 
   /// What [version] says, with what the others do not say first.
-  String _describe(BuildContext context, ReviewVersion version, List<ReviewVersion> all, Set<String> photosHere) {
-    final said = all.map((v) => _partsOf(context, v, all, photosHere).toSet());
-    final parts =
-        _partsOf(context, version, all, photosHere).groupListsBy((part) => said.every((words) => words.contains(part)));
+  String _describe(
+    BuildContext context,
+    ReviewVersion version,
+    List<ReviewVersion> all,
+    Set<String> photosHere,
+    Set<String>? filesHere,
+  ) {
+    final said = all.map((v) => _partsOf(context, v, all, photosHere, filesHere).toSet());
+    final parts = _partsOf(context, version, all, photosHere, filesHere)
+        .groupListsBy((part) => said.every((words) => words.contains(part)));
     final words = [...?parts[false], ...?parts[true]];
     final t = s.strings.own_sync;
     return words.isEmpty ? t.rv_empty : words.join(t.comma);
@@ -193,6 +220,7 @@ class OwnSyncReviewCard extends ConsumerWidget {
     ReviewVersion version,
     List<ReviewVersion> all,
     Set<String> photosHere,
+    Set<String>? filesHere,
   ) {
     // The time only where it is what differs.
     bool differs(String column) => all.map((v) => v.value[column]).toSet().length > 1;
@@ -207,20 +235,36 @@ class OwnSyncReviewCard extends ConsumerWidget {
         ].nonNulls,
       _growth =>
         [if (differs('measured_on')) _day(version.value['measured_on']), ...s.growthWords(version.value)].nonNulls,
-      _ => version.value.entries.map(_words).nonNulls,
+      _ => version.value.entries
+          .where((f) => f.key != 'source' || differs('source') || version.value.length == 1)
+          .map((f) => _words(context, f, version, all, filesHere))
+          .nonNulls,
     };
   }
 
   /// A stored value the way the app shows it.
-  String? _words(MapEntry<String, Object?> field) {
+  String? _words(
+    BuildContext context,
+    MapEntry<String, Object?> field,
+    ReviewVersion version,
+    List<ReviewVersion> all,
+    Set<String>? filesHere,
+  ) {
     final t = s.strings.own_sync;
     final lang = s.lang.value;
     return switch ((field.key, field.value)) {
       (_, null || '') => null,
-      // Of a file, only what the patient called it.
-      ('file', final file) => file is Map ? file['name'] as String? : null,
+      // Its name may be one the app made up. Its date is above it.
+      ('file', final Map<Object?, Object?> file) => [
+          switch (filesHere?.contains(file['hash']) ?? version.isFromHere) {
+            null => t.rv_file,
+            true => t.rv_file_here,
+            false => t.rv_file_there,
+          },
+          if (file['size'] case final int size) formatBytes(s.strings.storage, size),
+        ].join(t.comma),
       ('tags' || 'items', final String v) => _listed(v),
-      ('source', _) => null,
+      ('source', 'self') => t.you,
       ('pages', final v) => '$v ${s.strings.common.pages}',
       ('file_type' || 'attachment_kind', final String v) => switch (v.toLowerCase()) {
           'image' => s.strings.records.rec_kind_image,
@@ -234,27 +278,46 @@ class OwnSyncReviewCard extends ConsumerWidget {
       ('relation' || 'relationship', final String v) => Relationship.tryFromCode(v)?.label(kCatalog, locale: lang) ?? v,
       ('is_primary' || 'is_controlled_substance', final v) => v == 1 ? t.rv_yes : t.rv_no,
       ('created_at' || 'date_of_birth' || 'recorded_on' || 'taken_at' || 'issued_at' || 'valid_until', final v) =>
-        _day(v) ?? '$v',
+        _dateOf(context, field.key, v, all),
       // Which rows belong to it says nothing in words.
       (_, List()) => null,
       (_, final v) => '$v',
     };
   }
 
-  /// Tags, or the medicines of a prescription, by name.
-  String? _listed(String json) {
-    final names = switch (jsonDecode(json)) {
-      final List<Object?> all => all.map((e) => e is Map ? e['name'] : e).whereType<String>(),
-      _ => const <String>[],
-    };
-    return names.isEmpty ? null : names.join(s.strings.own_sync.comma);
+  /// A day, and the time as well when the versions are of the same day.
+  String _dateOf(BuildContext context, String column, Object? value, List<ReviewVersion> all) {
+    final values = all.map((v) => v.value[column]).toSet();
+    final isDayEnough = values.map(_day).toSet().length == values.length;
+    return (isDayEnough ? _day(value) : _momentOf(context, value)) ?? '$value';
   }
 
-  String? _day(Object? value) {
-    final at = switch (value) {
-      final int ms => DateTime.fromMillisecondsSinceEpoch(ms),
-      _ => DateTime.tryParse('$value'),
+  /// Tags, or the medicines of a prescription, each with its dose and note.
+  String? _listed(String json) {
+    final all = switch (jsonDecode(json)) {
+      final List<Object?> all => all.map(
+          (e) => switch (e) {
+            {'name': String()} => _medicine(PrescribedItem.fromJson(e.cast())),
+            _ => '$e',
+          },
+        ),
+      _ => const <String>[],
     };
-    return at == null ? null : s.syncDay(at);
+    return all.isEmpty ? null : all.join(s.strings.own_sync.comma);
   }
+
+  /// "Inventol 5 mg (after food)".
+  static String _medicine(PrescribedItem item) => [
+        item.name,
+        if (item.dose case final dose? when dose.isNotEmpty) dose,
+        if (item.notes case final note? when note.isNotEmpty) '($note)',
+      ].join(' ');
+
+  String? _day(Object? value) => switch (_timeOf(value)) { null => null, final at => s.syncDay(at) };
+
+  static DateTime? _timeOf(Object? stored) => switch (stored) {
+        final DateTime at => at,
+        final int ms => DateTime.fromMillisecondsSinceEpoch(ms),
+        _ => DateTime.tryParse('$stored'),
+      };
 }

@@ -1,9 +1,11 @@
 import 'package:app/balsm_app/app_state.dart';
 import 'package:app/balsm_app/own_sync/own_sync.dart';
+import 'package:app/balsm_app/own_sync/own_sync_controller.dart';
 import 'package:app/balsm_app/own_sync/own_sync_move.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_attention.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_cloud_section.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_data_sheet.dart';
+import 'package:app/balsm_app/own_sync/ui/own_sync_only_there.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_setup_sheet.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_unlock_sheet.dart';
 import 'package:app/balsm_app/screens/storage_sheet.dart';
@@ -194,6 +196,20 @@ void main() {
       syncing(careForAll),
       (s) => page(OwnSyncCloudSection(s: s, cloud: drive)),
       ['ownSync.disconnect'],
+    ),
+    (
+      'files that would be lost',
+      syncing(careForAll),
+      (s) => sheet(
+            (c) => askingAboutFiles(
+              c,
+              s,
+              drive,
+              ({required losesFiles}) async => throw const OwnSyncOnlyThereException(files: 3, isAllRead: false),
+              canGetFirst: true,
+            ),
+          ),
+      ['open'],
     ),
   ];
 

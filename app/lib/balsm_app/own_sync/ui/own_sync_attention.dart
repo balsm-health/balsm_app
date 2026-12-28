@@ -9,6 +9,7 @@ import '../../app_state.dart';
 import '../../storage_target.dart';
 import '../own_sync_controller.dart';
 import 'own_sync_attention_card.dart';
+import 'own_sync_only_there.dart';
 import 'own_sync_people.dart';
 import 'own_sync_review_card.dart';
 import 'own_sync_setup_sheet.dart';
@@ -106,7 +107,7 @@ class OwnSyncAttention extends ConsumerWidget {
                 label: t.at_gone_btn,
                 onTap: () => startOwnSyncAgain(context, ref, s, cloud, isFound: false)
               ),
-              (id: 'stop', label: t.at_gone_stop, onTap: () => controller.stopHere(cloud)),
+              (id: 'stop', label: t.at_gone_stop, onTap: () => _stop(context, controller, cloud)),
             ],
           ),
         ),
@@ -119,7 +120,7 @@ class OwnSyncAttention extends ConsumerWidget {
             body: t.at_gone_body(s.cloudName(cloud)),
             answers: [
               (id: 'again', label: t.at_gone_btn, onTap: () => startOwnSyncAgain(context, ref, s, cloud)),
-              (id: 'stop', label: t.at_gone_stop, onTap: () => controller.stopHere(cloud)),
+              (id: 'stop', label: t.at_gone_stop, onTap: () => _stop(context, controller, cloud)),
             ],
           ),
         ),
@@ -164,6 +165,14 @@ class OwnSyncAttention extends ConsumerWidget {
       ],
     );
   }
+
+  Future<void> _stop(BuildContext context, OwnSyncController controller, StorageTarget cloud) => askingAboutFiles(
+        context,
+        s,
+        cloud,
+        ({required losesFiles}) => controller.stopHere(cloud, losesFiles: losesFiles),
+        isCopyKept: true,
+      );
 
   String _kindName(String kind) =>
       DataCategory.values.where((c) => c.name == kind).firstOrNull?.label(s.strings.storage) ??

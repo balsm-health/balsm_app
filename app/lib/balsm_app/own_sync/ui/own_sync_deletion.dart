@@ -10,6 +10,9 @@ import '../own_sync_controller.dart';
 import 'own_sync_words.dart';
 
 extension OwnSyncOfRecord on RecordType {
+  /// The kind of data it is among where data is listed by kind.
+  DataCategory get category => DataCategory.values.byName(syncKind.name);
+
   /// The kind of data a record of this type syncs with.
   SyncKind get syncKind => switch (this) {
         RecordType.lab => SyncKind.labs,
@@ -28,6 +31,9 @@ extension OwnSyncOfProfile on WidgetRef {
     final people = {cloudId ?? (profile == null ? SyncPolicy.selfProfile : profile.value)};
     return OwnSyncChoices(sync, profiles: people).cloudsOf(kind);
   }
+
+  /// The clouds that have the records of [type] of whoever is shown.
+  Set<StorageTarget> placesOfRecord(RecordType type) => syncedClouds(type.syncKind, watch(currentProfileIdProvider));
 
   /// "It also goes from your other phones and from Google Drive", for deleting
   /// something of a kind that syncs. Null when it does not.

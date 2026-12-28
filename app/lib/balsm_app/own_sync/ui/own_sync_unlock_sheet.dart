@@ -12,6 +12,7 @@ import '../../app_state.dart';
 import '../../storage_target.dart';
 import '../../widgets/storage_sheet_parts.dart';
 import '../own_sync_controller.dart';
+import 'own_sync_only_there.dart';
 import 'own_sync_question.dart';
 import 'own_sync_words.dart';
 
@@ -76,7 +77,15 @@ Future<bool> startOwnSyncAgain(
   if (goesOn != true || !context.mounted) return false;
   final password = await askNewOwnSyncPassword(context, s);
   if (password == null) return false;
-  await controller.startAgain(cloud, password: password);
+  if (!context.mounted) return false;
+  final isDone = await askingAboutFiles(
+    context,
+    s,
+    cloud,
+    ({required losesFiles}) => controller.startAgain(cloud, password: password, losesFiles: losesFiles),
+    canGetFirst: ref.read(ownSyncProvider).isAllowed,
+  );
+  if (!isDone) return false;
   if (context.mounted && s.backup.active) await keepOwnSyncPassword(ref, s, password);
   return true;
 }
