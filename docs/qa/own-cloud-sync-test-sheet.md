@@ -121,6 +121,11 @@ an iPhone as A, and with two iPhones on iCloud.
 | 96 | B: refuse the camera | It says how to allow it, and typing still works | |
 | 97 | A: show a code while a large file is being sent | "Making the code…", then the code. The sync goes on afterwards | |
 | 98 | TalkBack and VoiceOver on both phones, in English and Arabic | The lock, the code and the end of it are spoken; the typed code is read one character at a time | |
+| 99 | A: show a code, switch to airplane mode, take a screenshot (iPhone) | The code goes; it says that it could not be stopped and until when it works. Online again: "Make a new code" stops the old one | |
+| 100 | B: airplane mode, scan a good code; then online again, and scan it once more | "No internet connection", then it opens the copy | |
+| 101 | B: scan a code at the moment A changes the password | Afterwards only the new password opens the copy | |
+| 102 | A and B, both offline: the same medicine twice in the list. Keep one on A and the other on B, then sync both | One of them stays in the list on both phones, and both ask which is right | |
+| 103 | Log doses, some corrected on the other phone. Turn `own_cloud_sync` off (test build) | No taken dose is shown as not taken: today's list, the week, the sheet, Dose history, the check-in | |
 
 ## iCloud: two iPhones
 

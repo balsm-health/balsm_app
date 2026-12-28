@@ -148,3 +148,11 @@ Format — one entry per lesson, newest first:
   its content, so everything jumped under the user's finger. Text that changes while the patient chooses keeps its room
   from the start (`OwnSyncSteadyText`), a sheet whose content changes while it is open keeps its height
   (`StorageSheetChrome.isSteady`), and a test compares the position of what is tapped before and after.
+
+- **Rule (2026-12-28):** forms compared what they hold with the stored value to see what the patient touched, but showed
+  it rounded, or had opened empty, so an untouched field counted as typed and overwrote the other phone's. Compare with
+  what the form itself showed when it opened, and test with a stored value finer than the form shows.
+
+- **Rule (2026-12-28):** using a code read the copy's first object and wrote it back later, and so undid a password
+  changed in between. What is read and written again in a cloud is checked once more after the write, or the short-lived
+  part gets an object of its own; the test lets the other phone act before every call.

@@ -513,7 +513,7 @@ ordinary "Delete": both are stopped, and nothing tells that from a later deletio
 - [ ] Apple: `SyncObject` with its three fields deployed to Production, then the iCloud rows again with a TestFlight build
 - [ ] Google: the Drive quota of our project, and whether use above it is charged
 - [ ] A native Arabic reviewer: the table in phase 2, the texts `jc_*` and `js_*` of phase 7, and
-      `md_same_both`, `dose_undo_all`, `dose_undo_all_t` in `meds`
+      `md_same_both`, `dose_undo_all`, `dose_undo_all_t`
 - [ ] The camera text of iOS (`NSCameraUsageDescription`, `Info.plist` and `ar.lproj/InfoPlist.strings`) speaks only of
       prescriptions and records. Proposed, not changed: "Balsm uses the camera so you can photograph a prescription or
       health record, and scan a code from another phone." / «يستخدم بلسم الكاميرا لتصوير وصفة طبية أو سجل صحي، ولمسح رمز
