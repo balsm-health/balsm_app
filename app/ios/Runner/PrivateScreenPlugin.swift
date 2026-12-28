@@ -58,7 +58,7 @@ final class PrivateScreenPlugin {
     on(UIScene.didActivateNotification) { $0.uncover() }
     on(UIApplication.userDidTakeScreenshotNotification) { $0.tellOfPicture() }
     on(UIScreen.capturedDidChangeNotification) { $0.tellIfRecorded() }
-    // After Dart has shown the code: it may have been recorded all along.
+    // It may have been recorded all along. Dart then shows no code at all.
     DispatchQueue.main.async { [weak self] in self?.tellIfRecorded() }
   }
 

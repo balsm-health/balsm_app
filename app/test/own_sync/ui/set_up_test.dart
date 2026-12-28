@@ -148,7 +148,7 @@ void main() {
 
     testWidgets('never says that Keychain is on', variant: onIPhone, (tester) async {
       await openICloud(tester);
-      expect(find.textContaining('which Balsm can’t check for you.'), findsOneWidget);
+      expect(find.textContaining('which Balsm can’t check, or a code from this one.'), findsOneWidget);
     });
 
     testWidgets('can go without a password', variant: onIPhone, (tester) async {

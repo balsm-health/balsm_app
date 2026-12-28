@@ -170,6 +170,17 @@ void main() {
       expect(phone.isHidden, isFalse);
     });
 
+    testWidgets('before it is shown when the screen is being recorded', (tester) async {
+      final screen = await showing(tester, isShown: false);
+      final making = screen.sync.holds = Completer();
+      await tapId(tester, 'ownSync.code.show');
+      phone.takePicture();
+      await tester.pump();
+      making.complete();
+      await SyncScreen.settle(tester);
+      expect(find.byType(QrImageView), findsNothing);
+    });
+
     testWidgets('before it is shown when Balsm was left meanwhile', (tester) async {
       final screen = await showing(tester, isShown: false);
       final making = screen.sync.holds = Completer();

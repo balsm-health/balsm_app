@@ -71,6 +71,9 @@ class _ShowCodeSheetState extends ConsumerState<_ShowCodeSheet> {
   Timer? _end;
   bool _isAway = false;
 
+  /// A picture was taken, or the screen recorded, since it was asked to hide.
+  bool _isSeen = false;
+
   PatientAppState get s => widget.s;
 
   @override
@@ -83,7 +86,10 @@ class _ShowCodeSheetState extends ConsumerState<_ShowCodeSheet> {
       },
       onShow: () => _isAway = false,
     );
-    _pictures = _screen.pictures.listen((_) => _over(s.strings.own_sync.jc_seen));
+    _pictures = _screen.pictures.listen((_) {
+      _isSeen = true;
+      _over(s.strings.own_sync.jc_seen);
+    });
   }
 
   @override
@@ -118,12 +124,13 @@ class _ShowCodeSheetState extends ConsumerState<_ShowCodeSheet> {
     if (answer != LockAnswer.opened) return stay(answer == LockAnswer.none ? t.jc_no_lock : t.jc_refused);
     try {
       // First of all: a phone that cannot keep it out of pictures makes none.
+      _isSeen = false;
       await _screen.hide();
       final code = await _controller.offerJoin(widget.cloud);
-      if (!mounted || _isAway) {
+      if (!mounted || _isAway || _isSeen) {
         unawaited(_controller.withdrawJoin(widget.cloud));
         unawaited(_screen.show());
-        return mounted ? stay(t.jc_left) : null;
+        return mounted ? stay(_isSeen ? t.jc_seen : t.jc_left) : null;
       }
       _end = Timer(kJoinCodeLasts, () => _over(t.jc_over));
       _step.value = _Shown(code, until: DateTime.now().add(kJoinCodeLasts));
