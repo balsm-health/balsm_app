@@ -1,0 +1,1 @@
+Choosing where data syncs, still switched off for now: each kind of data has a shorter status, and a cloud whose copy will be deleted says so in red. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

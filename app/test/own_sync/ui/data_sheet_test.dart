@@ -36,6 +36,21 @@ void main() {
     );
   });
 
+  testWidgets('what is seen is short: the icons show the places', (tester) async {
+    await open(tester, syncing(careForAll));
+    expect(find.text('Backup · Synced 5 min ago'), findsOneWidget);
+  });
+
+  testWidgets('without a backup only the sync is told', (tester) async {
+    await open(tester, syncing(careForAll), backup: null);
+    expect(find.text('Synced 5 min ago'), findsOneWidget);
+  });
+
+  testWidgets('a kind that is nowhere else says so', (tester) async {
+    await open(tester, syncing(careForAll), backup: null);
+    expect(find.text('Not backed up or synced'), findsWidgets);
+  });
+
   testWidgets('with the backup in iCloud, both clouds are named', (tester) async {
     await open(tester, syncing(careForAll), backup: BackupTarget.icloud);
     expect(
@@ -187,7 +202,7 @@ void main() {
       await tapId(tester, 'ownSync.for.test-adult');
       await tapId(tester, 'storage.category.care');
       expect(
-        find.textContaining('Device · backup in Google Drive · will sync once Testelder agrees'),
+        find.textContaining('Backup · will sync once Testelder agrees'),
         findsOneWidget,
       );
     });
@@ -387,7 +402,7 @@ void main() {
     testWidgets('or gone back to', (tester) async {
       await changed(tester);
       await tapId(tester, 'ownSync.cancel');
-      expect(labelOf(tester, 'storage.in.gdrive'), 'Google Drive, Will be removed from here');
+      expect(labelOf(tester, 'storage.in.gdrive'), 'Google Drive, Sync copy will be deleted');
     });
 
     testWidgets("the phone's own Back asks too", (tester) async {

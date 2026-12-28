@@ -167,7 +167,7 @@ void main() {
     testWidgets('unticking warns that the copy is deleted', (tester) async {
       await open(tester, syncing(careForAll));
       await tick(tester);
-      expect(find.text('Will be removed from here'), findsOneWidget);
+      expect(find.text('Sync copy will be deleted'), findsOneWidget);
     });
 
     testWidgets('unticking the only cloud offers "Keep on this device only"', (tester) async {
@@ -295,7 +295,7 @@ void main() {
     testWidgets('and what will stop', (tester) async {
       await open(tester, syncing(careForAll), people: ['test-child']);
       await tick(tester);
-      expect(find.text('Will be removed from here for Testkid'), findsOneWidget);
+      expect(find.text('Sync copy will be deleted for Testkid'), findsOneWidget);
     });
 
     group('nothing jumps while clouds are ticked', () {
@@ -407,7 +407,7 @@ void main() {
     testWidgets('says that Drive keeps its copy until iCloud has it', variant: onIPhone, (tester) async {
       await open(tester, before);
       await change(tester);
-      expect(find.text('Will be removed once it is all in iCloud'), findsOneWidget);
+      expect(find.text('Will be deleted once it is all in iCloud'), findsOneWidget);
     });
 
     testWidgets('asks for both at once', variant: onIPhone, (tester) async {
@@ -419,7 +419,7 @@ void main() {
 
     testWidgets('Drive says what it waits for', variant: onIPhone, (tester) async {
       await open(tester, syncing(careForAll, inICloud: careForAll, moves: [move]));
-      expect(labelOf(tester, 'storage.in.gdrive'), 'Google Drive, Will be removed once it is all in iCloud');
+      expect(labelOf(tester, 'storage.in.gdrive'), 'Google Drive, Will be deleted once it is all in iCloud');
     });
 
     testWidgets('and is no longer ticked', variant: onIPhone, (tester) async {
@@ -427,9 +427,9 @@ void main() {
       expect(tester.getSemantics(byId('storage.in.gdrive')), isSemantics(hasCheckedState: true, isChecked: false));
     });
 
-    testWidgets('until then the header names both clouds', variant: onIPhone, (tester) async {
+    testWidgets('until then the header says that it syncs', variant: onIPhone, (tester) async {
       await open(tester, syncing(careForAll, inICloud: careForAll, moves: [move]), backup: null);
-      expect(find.textContaining('Device + 2 clouds'), findsOneWidget);
+      expect(find.textContaining('Synced'), findsWidgets);
     });
 
     testWidgets('and so does the list', variant: onIPhone, (tester) async {

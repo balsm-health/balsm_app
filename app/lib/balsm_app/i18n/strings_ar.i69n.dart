@@ -7585,7 +7585,11 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
       "نسختك الاحتياطية هنا · ويمكن المزامنة هنا أيضًا";
   String get ed_syncing => "تتم المزامنة";
   String get ed_will => "ستتم المزامنة";
-  String get ed_will_go => "ستُزال من هنا";
+  String get ed_will_go => "ستُحذف النسخة";
+  String get ed_will_go_sync => "ستُحذف نسخة المزامنة";
+  String get ks_backup => "نسخة احتياطية";
+  String get ks_no_backup => "دون نسخة احتياطية";
+  String get ks_none => "غير منسوخ أو مُزامَن";
   String ed_moving(String cloud) => "سيُحذف من هنا بعد أن يصل كله إلى $cloud";
   String get ed_connected => "مربوط";
   String get ed_some_people => "تتم المزامنة لبعض هذه الملفات";
@@ -8171,6 +8175,14 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return ed_will;
       case 'ed_will_go':
         return ed_will_go;
+      case 'ed_will_go_sync':
+        return ed_will_go_sync;
+      case 'ks_backup':
+        return ks_backup;
+      case 'ks_no_backup':
+        return ks_no_backup;
+      case 'ks_none':
+        return ks_none;
       case 'ed_moving':
         return ed_moving;
       case 'ed_connected':

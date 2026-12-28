@@ -262,8 +262,12 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
                       if (scope == null) t.ed_applies(kindNames),
                       if (_people.isNotEmpty) names,
                       if (_people.isNotEmpty && canSync && how != null) how,
-                      if (scope != null && !isMixed) s.placesLine(scope, backup, places),
-                      if (state != null) state,
+                      if (scope case final DataCategory kind when !isMixed)
+                        s.kindStatus(kind, backup, state, isSyncing: places.isNotEmpty)
+                      else ...[
+                        if (scope != null && !isMixed) s.placesLine(scope, backup, places),
+                        if (state != null) state,
+                      ],
                     ].join(' · '),
                   ),
                   if (!canSync) _Note(s: s, text: t.kind_nothing),
@@ -298,6 +302,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
                                   tick: p.place.tick ?? OwnSyncTick.none,
                                   isAvailable: p.place.tick != null,
                                   isHeldUp: p.place.isHeldUp,
+                                  isWarning: view.draft[p.cloud] == false,
                                   onTick: p.place.onTick,
                                   onConnect: p.place.onConnect,
                                 ),
@@ -403,7 +408,8 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
     final error = view.failedIn.contains(cloud) ? view.error : null;
     // With people picked, it says for whom.
     String will(String what) => _people.isEmpty ? what : '$what ${t.ed_who(_people.names(s))}';
-    final gone = hasFiles ? '${will(t.ed_will_go)}. ${t.ed_off_files}' : will(t.ed_will_go);
+    final goes = will(hasBackup ? t.ed_will_go_sync : t.ed_will_go);
+    final gone = hasFiles ? '$goes. ${t.ed_off_files}' : goes;
     final others = sync.clouds.keys.where((c) => c != cloud);
     final toward = others.where((c) => view.draft[c] ?? false).firstOrNull;
     String statusFor(bool? draft, {StorageTarget? target}) => switch ((draft, saved)) {

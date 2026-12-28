@@ -22,6 +22,7 @@ class OwnSyncPlaceRow extends StatelessWidget {
     this.tick = OwnSyncTick.none,
     this.isAvailable = true,
     this.isHeldUp = false,
+    this.isWarning = false,
     this.onTick,
     this.onConnect,
   });
@@ -39,6 +40,9 @@ class OwnSyncPlaceRow extends StatelessWidget {
 
   /// Chosen or not, nothing syncs there now: [status] says why.
   final bool isHeldUp;
+
+  /// Saving deletes the copy there: [status] stands out, with a sign.
+  final bool isWarning;
   final VoidCallback? onTick;
   final VoidCallback? onConnect;
 
@@ -110,8 +114,9 @@ class OwnSyncPlaceRow extends StatelessWidget {
                           OwnSyncSteadyText(
                             status,
                             others: others,
+                            isWarning: isWarning,
                             style: Typo.meta(ar: s.rtl).copyWith(
-                              color: isHeldUp ? AppColors.onDangerBackground : AppColors.textSecondary,
+                              color: isHeldUp || isWarning ? AppColors.onDangerBackground : AppColors.textSecondary,
                             ),
                           ),
                         ],

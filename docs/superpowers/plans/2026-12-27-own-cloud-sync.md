@@ -519,3 +519,4 @@ The recommendation was follow-up pull requests after #230 merges. **The user did
 **2026-12-28, the user's choice:** no progress card in "Profiles and data" (the list and a kind's editor), as in the
 design: the main button says "Syncing…". The card with Stop stays in set-up and in Storage & cloud.
 What will happen, and what went wrong, is said shortly in the row of the cloud it is about, not in boxes under the list.
+Design update of 2026-12-28 (`storage.jsx` so9): a kind says "Backup · Synced 5 min ago" without place names, which only a screen reader still hears; a cloud losing its copy says so in red in its row.

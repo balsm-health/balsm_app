@@ -38,7 +38,17 @@ class OwnSyncKindList extends ConsumerWidget {
               (kind) => _KindRow(
                 s: s,
                 kind: kind,
-                line: s.kindLine(kind, backup, choices, names: names, everyone: everyone),
+                line: switch (null) {
+                  _ when !kind.canOwnSync => s.kindStatus(kind, backup, null, isSyncing: false),
+                  _ when choices.isMixed(kind.syncKind) => s.strings.own_sync.not_same(names),
+                  _ => s.kindStatus(
+                      kind,
+                      backup,
+                      s.kindStateLine(choices, [kind], everyone: everyone),
+                      isSyncing: choices.syncingPlaces([kind.syncKind]).isNotEmpty,
+                    ),
+                },
+                spoken: s.kindLine(kind, backup, choices, names: names, everyone: everyone),
                 badge: switch (null) {
                   _ when !kind.canOwnSync => null,
                   _ when choices.isMixed(kind.syncKind) => _Badge.mixed,
@@ -65,6 +75,7 @@ class _KindRow extends StatelessWidget {
     required this.s,
     required this.kind,
     required this.line,
+    required this.spoken,
     required this.badge,
     required this.places,
     required this.onOpen,
@@ -72,6 +83,9 @@ class _KindRow extends StatelessWidget {
   final PatientAppState s;
   final DataCategory kind;
   final String line;
+
+  /// [line] for a screen reader, with the places that the icons show.
+  final String spoken;
   final _Badge? badge;
   final List<StorageTarget> places;
   final VoidCallback onOpen;
@@ -89,7 +103,7 @@ class _KindRow extends StatelessWidget {
       identifier: 'storage.category.${kind.id}',
       container: true,
       button: true,
-      label: [title, badgeText, line].nonNulls.join(', '),
+      label: [title, badgeText, spoken].nonNulls.join(', '),
       onTap: onOpen,
       excludeSemantics: true,
       child: Material(

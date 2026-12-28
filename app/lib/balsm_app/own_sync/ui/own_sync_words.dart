@@ -137,7 +137,21 @@ extension OwnSyncWords on PatientAppState {
     );
   }
 
-  /// The line under a kind in the list, for the people [choices] is about.
+  /// How [kind] is kept, in short: "Backup · Synced 5 min ago". Names no
+  /// place, the icons beside it show those; [kindLine] is what is spoken.
+  /// [state] is its [kindStateLine].
+  String kindStatus(DataCategory kind, SyncStatus backup, String? state, {required bool isSyncing}) {
+    final t = strings.own_sync;
+    final hasBackup = hasCurrentBackup(this, backup) && syncTargetsFor(kind, this, backup).isNotEmpty;
+    if (state == null && !hasBackup) return t.ks_none;
+    return [
+      if (hasBackup) t.ks_backup else if (!isSyncing) t.ks_no_backup,
+      if (state != null) state,
+    ].join(' · ');
+  }
+
+  /// What a screen reader says about a kind in the list, for the people
+  /// [choices] is about: the places too, which the icons only show.
   String kindLine(
     DataCategory kind,
     SyncStatus backup,
