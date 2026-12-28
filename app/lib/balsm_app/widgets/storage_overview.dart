@@ -2,6 +2,7 @@ import 'package:account/account.dart' show BackupNote, BackupSectionHeader;
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart' show SyncPolicy;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show NotifierProviderFamily;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -57,6 +58,18 @@ class BackupFootprint {
   const BackupFootprint({this.bytes, this.quota});
   final int? bytes;
   final CloudQuota? quota;
+}
+
+/// Whose part is shown on the phone and in the cloud; null: everyone's.
+final NotifierProviderFamily<_Whose, OwnSyncPerson?, String> _whoseProvider =
+    NotifierProvider.autoDispose.family<_Whose, OwnSyncPerson?, String>((_) => _Whose());
+
+class _Whose extends Notifier<OwnSyncPerson?> {
+  @override
+  OwnSyncPerson? build() => null;
+
+  // ignore: use_setters_to_change_properties, handed over as a callback
+  void pick(OwnSyncPerson? person) => state = person;
 }
 
 /// [backupFootprintProvider] of the second backup.
@@ -156,12 +169,10 @@ class StorageOverview extends ConsumerStatefulWidget {
 }
 
 class _StorageOverviewState extends ConsumerState<StorageOverview> {
-  /// Whose part is shown on the phone and in the cloud; null: everyone's.
-  OwnSyncPerson? _onPhone;
-  OwnSyncPerson? _inCloud;
-
   @override
   Widget build(BuildContext context) {
+    final onPhone = ref.watch(_whoseProvider('phone'));
+    final inCloud = ref.watch(_whoseProvider('cloud'));
     final StorageOverview(:s, :part, :inSheet) = widget;
     final st = s.strings.storage;
     final phone = part != StoragePart.cloud;
@@ -183,8 +194,8 @@ class _StorageOverviewState extends ConsumerState<StorageOverview> {
       children: [
         if (usage != null && usage.total > 0) ...[
           _Head(s: s, inSheet: inSheet, icon: LucideIcons.smartphone, title: st.ov_phone),
-          _WhoseChips(s: s, id: 'phone', picked: _onPhone, onChanged: (p) => setState(() => _onPhone = p)),
-          _usageCard(usage, _onPhone, st.ov_used_by_balsm),
+          _WhoseChips(s: s, id: 'phone', picked: onPhone, onChanged: ref.read(_whoseProvider('phone').notifier).pick),
+          _usageCard(usage, onPhone, st.ov_used_by_balsm),
         ],
         if (cloudPart) ...[
           _Head(
@@ -195,10 +206,15 @@ class _StorageOverviewState extends ConsumerState<StorageOverview> {
           ),
           if (backupBytes != null && backupBytes > 0) ...[
             if (stored != null)
-              _WhoseChips(s: s, id: 'cloud', picked: _inCloud, onChanged: (p) => setState(() => _inCloud = p)),
+              _WhoseChips(
+                s: s,
+                id: 'cloud',
+                picked: inCloud,
+                onChanged: ref.read(_whoseProvider('cloud').notifier).pick,
+              ),
             _usageCard(
               stored,
-              _inCloud,
+              inCloud,
               st.ov_backup_caption,
               total: backupBytes,
               note: lastAt == null ? st.ov_backup_note_nodate : st.ov_backup_note(backupWhen(s, lastAt)),
