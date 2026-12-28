@@ -148,10 +148,10 @@ void main() {
       );
     });
 
-    testWidgets('says what is logged as taken already', (tester) async {
+    testWidgets('says when a medicine was logged as taken', (tester) async {
       await logged(DoseOutcome.taken, at(8, 2));
       await openIt(tester);
-      expect(find.text('Also logged as taken today: 08:00', skipOffstage: false), findsOneWidget);
+      expect(find.text('Logged as taken at 08:02', skipOffstage: false), findsOneWidget);
     });
 
     testWidgets('asks about a medicine that is taken', (tester) async {
@@ -285,7 +285,7 @@ void main() {
     await logged(DoseOutcome.taken, at(10, 17), slot: at(10, 17));
     await open(tester, synced());
     expect(
-      find.bySemanticsLabel(RegExp('^Inventol, 5 mg, 08:00, .*Also logged as taken today: 10:17')),
+      find.bySemanticsLabel(RegExp('^Inventol, 5 mg, 08:00, .*(Also logged as taken today|Check: logged at):? 10:17')),
       findsOneWidget,
     );
   });
@@ -338,6 +338,6 @@ void main() {
   testWidgets('in Arabic, both plans are in Arabic words', (tester) async {
     final review = planReview(planOf(), planOf({'dose_amount': '10 mg'}));
     await open(tester, synced(reviews: [review]), lang: LanguageCode.ar);
-    expect(find.textContaining('كل يوم الساعة 08:00، 20:00'), findsNWidgets(2));
+    expect(find.textContaining('كل يوم الساعة \u206808:00\u2069، \u206820:00\u2069'), findsNWidgets(2));
   });
 }

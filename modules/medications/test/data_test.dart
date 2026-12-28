@@ -171,6 +171,7 @@ void main() {
           appDatabaseProvider.overrideWithValue(db),
           currentUserIdProvider.overrideWithValue(testUser),
           currentProfileIdProvider.overrideWithValue(as),
+          syncedDoseRulesProvider.overrideWithValue(true),
         ],
       );
       addTearDown(c.dispose);

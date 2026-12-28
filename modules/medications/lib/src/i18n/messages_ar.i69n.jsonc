@@ -26,7 +26,7 @@
   "scheduleDaily": "يوميًا",
   "scheduleWeekly": "أسبوعيًا",
   "scheduleCustom": "مخصص",
-  "reminderTimes": "أوقات التذكير",
+  "doseTimes": "مواعيد الجرعات",
   "addTime": "إضافة وقت",
   "startDate": "تاريخ البدء",
   "endDate": "تاريخ الانتهاء",

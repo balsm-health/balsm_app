@@ -26,7 +26,7 @@
   "scheduleDaily": "Daily",
   "scheduleWeekly": "Weekly",
   "scheduleCustom": "Custom",
-  "reminderTimes": "Reminder times",
+  "doseTimes": "Dose times",
   "addTime": "Add time",
   "startDate": "Start date",
   "endDate": "End date",

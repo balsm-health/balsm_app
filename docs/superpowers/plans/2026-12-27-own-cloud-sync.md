@@ -13,7 +13,7 @@ in-memory fake). Each cloud holds one encrypted choice list that every phone rea
 
 **Spec:** [`../specs/2026-12-27-own-cloud-sync-design.md`](../specs/2026-12-27-own-cloud-sync-design.md)
 
-Status: go-ahead 2026-12-27; phases 1 to 4 built and reviewed; all wait for the test on real phones.
+Status: go-ahead 2026-12-27; phases 1 to 6 built and reviewed; all wait for the test on real phones.
 "Continue implementing all phases without my permission" (the user, 2026-12-27), so phase 3 did not wait. The user's
 words: "Everything in the design: profile chips, Sync all, Own choice, Mixed, Use the same as all profiles and the
 new-profiles switch. (Balsm cloud still will be gray)". Nothing in the design may be dropped, and nothing is ever sent
@@ -52,6 +52,15 @@ default, and kept easy to change.
 14. **A check-in deleted on one phone and changed later on the other** comes back whole, with both halves and its photo,
     and the patient is asked. Deleted later than the change, it is gone without a question. The other ways: the later
     action always wins silently, or every such check-in is asked about.
+15. **The check-in asks per medicine, not per planned dose**, so "Taken" there closes no planned dose. Asking per planned
+    dose is for the product and a clinician to decide; described in `docs/qa/own-cloud-sync-clinical-review.md`.
+16. **"Snooze 15 min" sounds like an alarm.** It only notes that the dose was put off. Left as it is; the sheet now says
+    that Balsm does not ring. The other ways: another word, or real reminders.
+17. **A plan changed on one phone and the note on the other** come together without a question, although the note may be
+    about the former plan. The other way: ask whenever one has not seen the other.
+18. **The store listings promise "Gentle reminders for every dose"** (`docs/store/listing-copy.md`, `fastlane/metadata`
+    for the App Store and Google Play). The app sends none. The texts in the app are corrected; the listings are the
+    owner's to change.
 
 ## Global constraints
 
@@ -266,6 +275,14 @@ Not decided here. Each is used as it stands in `app/lib/balsm_app/i18n/strings_a
 | "تراجع، الجرعة غير مسجلة", "لم تعد مسجلة", "لم يعد محسوبًا" | New: undoing a dose, and an entry that no longer counts |
 | "كل 8 ساعات بدءًا من 06:00", "متوقف. آخر يوم: …", "بلا كمية", "المختلف: …" | New: a medicine's plan in words |
 | "ربما تنقص جرعات سُجلت على هاتفك الآخر." | New: the warning before logging a dose |
+| "مسجل كمأخوذ" beside "مسجلة كمأخوذة" | The medicine is meant in one and the dose in the other, sometimes on one screen: should both be the same? |
+| "كل يوم الساعة 08:00، 20:00" | Is the singular "الساعة" right before two times? |
+| "يلزم التحقق: مسجل الساعة 10:17" | New: in place of "Missed" where a dose may be taken already |
+| "كانت جرعة واحدة", "التراجع عن الاثنتين", "التراجع عن التسجيلين؟" | New: a dose logged on both phones |
+| "لا يصدر بلسم تنبيهًا، ولن يذكّرك بهذه الجرعة." | New: beside "تأجيل 15 دقيقة" |
+| "الدواء نفسه مرتان؟", "عند الاحتفاظ بواحد يتوقف الباقي…" | New: one medicine typed in on two phones |
+| "حُذف من هاتف. يلزم اختيار الاحتفاظ به أو حذفه أعلاه." | New: a medicine deleted on one phone only |
+| "الملف 2 من 3: لا تتوفر على هذا الهاتف بعد", "ليصلها الباقي، تلزم مزامنة بلسم على كل منها قبل الحفظ" | New: which file is missing, and before files stop syncing |
 
 **User needed:** two Android phones, then an iPhone and an Android phone, on one test Google account.
 
@@ -412,6 +429,37 @@ item in place on a phone. It errs on the side of keeping.
 | The check-in asked about medicines that were stopped | Only those still taken | `ui/medicines_test.dart` |
 | A slot that a clock change makes twice was listed twice | Once | `dose_schedule_test.dart` |
 | A mark could not be taken back, and the dose history could not be opened | Undo and Dose history in the sheet of a dose | `ui/medicines_test.dart` |
+
+### What a review of phase 6 found
+
+All fixed before phase 7, each with a test that failed first.
+
+| Found | Rule now | Proven by |
+|---|---|---|
+| An edit form that was open while the other phone changed the item wrote its old values back; a stopped medicine started again | Save writes only what the patient touched, for every form of a kind that syncs. A plan that changed under the form is asked about, and so is one that was stopped or deleted | `ui/edit_meanwhile_test.dart`, `edit_medication_use_case_test.dart`, `care_provider_edit_test.dart`, `edit_check_in_reading_use_case_test.dart`, `pregnancy_edges_test.dart`, `vaccinations_data_source_test.dart` |
+| "Missed" was shown for a dose that was logged in the check-in | "Check: logged at 10:17" | `ui/dose_rules_test.dart` |
+| The check-in made extra doses | A medicine logged today is done, with its time; "Another dose?" comes first; the check-in's own date | `ui/dose_rules_test.dart`, `check_in_draft_test.dart` |
+| Snoozed here and skipped there could not be marked taken | Taken and Skip wherever the entries disagree | `ui/dose_rules_test.dart` |
+| In Arabic, "5 mg · 08:00" was shown as "mg · 08:00 5" | Amounts, times and readings are isolated (`isolated.dart` in core) | `isolated_test.dart`, `ui/dose_rules_test.dart` |
+| A medicine typed in on both phones was there twice, and nothing said so | Doses of the same name are named on an open dose; a card offers to keep one | `ui/dose_rules_test.dart`, `today_doses_test.dart` |
+| A dose was shown under the medicine's later name | The name and amount it was logged with | `dose_history_test.dart`, `ui/dose_rules_test.dart` |
+| A plan could end up beside the other phone's note | Notes are asked about too. Each plan is shown with the note of its phone, and the answer takes both | `item_merge_test.dart`, `ui/dose_rules_test.dart` |
+| "Undo" removed both entries of one dose; an answer replaced the real time | "It was one dose"; undoing both asks; a matching entry stays | `today_doses_test.dart`, `ui/dose_rules_test.dart` |
+| Two versions were not said where a dose is logged; a deleted medicine had the wrong note | Both said in the sheet and the check-in; the plan that would be kept is in the card | `ui/dose_rules_test.dart` |
+| Files over 25 MB that an earlier build sent never arrived, and "Sync now" was advised where it cannot help | Fetched; advised only where the copy can be opened and reached | `sync_files_test.dart`, `ui/attention_test.dart` |
+| Turning a kind off left other phones without its files | Said before it is saved | `ui/file_states_test.dart` |
+| A medicine stopped on both phones was asked about; a dose this phone could not store was not said | No question; "Doses … may be missing" | `item_merge_test.dart`, `ui/dose_rules_test.dart` |
+| Texts promised reminders the app does not send | Corrected in the app; see decision 18 | |
+
+**With `own_cloud_sync` off** the medicines screens are as they were before phase 6: `syncedDoseRulesProvider` picks the
+rules, tested for both. What everyone gets, whatever the flag says:
+
+- To be seen, each with its own changelog note: the check-in does not ask about stopped medicines; a form that was open
+  during a change does not undo it; amounts in Arabic; the texts about reminders and "Balsm doesn't ring"; a logged
+  dose keeps its amount, and the list shows the plan as it is now.
+- Not to be seen: the list is read again when the app comes back and after a sync; the time a dose was logged is stored
+  in UTC; a time that a clock change makes twice is listed once; the name and amount of a dose, and the entry that a
+  correction belongs to, are stored; a correction is called "Undone" in the history, which only the new rules can make.
 
 ## Phase 7: comfort (optional)
 

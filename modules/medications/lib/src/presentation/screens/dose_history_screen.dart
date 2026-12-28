@@ -46,6 +46,7 @@ class DoseHistoryScreen extends ConsumerWidget {
               ),
             );
           }
+          final isSynced = ref.watch(syncedDoseRulesProvider);
           final answered = events.map((e) => e.parentEventId).nonNulls.toSet();
           return ListView.builder(
             padding: const EdgeInsets.all(16),
@@ -54,7 +55,8 @@ class DoseHistoryScreen extends ConsumerWidget {
               event: events[i],
               isFirst: i == 0,
               isLast: i == events.length - 1,
-              isAnswered: answered.contains(events[i].id),
+              isAnswered: isSynced && answered.contains(events[i].id),
+              isDetailed: isSynced,
             ),
           );
         },
@@ -69,6 +71,7 @@ class _TimelineTile extends ConsumerWidget {
     required this.isFirst,
     required this.isLast,
     required this.isAnswered,
+    required this.isDetailed,
   });
 
   final DoseEvent event;
@@ -77,6 +80,9 @@ class _TimelineTile extends ConsumerWidget {
 
   /// Whether a later entry, or an undo, counts instead of it.
   final bool isAnswered;
+
+  /// Whether it says when, and with what name and amount, it was logged.
+  final bool isDetailed;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -147,14 +153,16 @@ class _TimelineTile extends ConsumerWidget {
                       style: TextStyle(fontSize: FontSizes.bodySm, color: ContrastPalette.of(context).textTertiary),
                     ),
                     // One dose can have two entries: when each was made, and the
-                    // amount in the plan of that day.
-                    Text(
-                      [
-                        m.loggedAt(DateFormat('HH:mm').format(event.recordedAt)),
-                        if (event.loggedDose case final dose? when dose.isNotEmpty) dose,
-                      ].join(' · '),
-                      style: TextStyle(fontSize: FontSizes.meta, color: ContrastPalette.of(context).textTertiary),
-                    ),
+                    // name and the amount in the plan of that day.
+                    if (isDetailed)
+                      Text(
+                        [
+                          m.loggedAt(DateFormat('HH:mm').format(event.recordedAt)),
+                          if (event.loggedName case final name?) name,
+                          if (event.loggedDose case final dose? when dose.isNotEmpty) dose,
+                        ].map((part) => isolated(part, Directionality.of(context))).join(' · '),
+                        style: TextStyle(fontSize: FontSizes.meta, color: ContrastPalette.of(context).textTertiary),
+                      ),
                     if (event.outcome == DoseOutcome.snoozed && event.snoozeUntil != null)
                       Text(
                         m.snoozedUntil(DateFormat('HH:mm').format(event.snoozeUntil!)),

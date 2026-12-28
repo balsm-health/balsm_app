@@ -74,6 +74,11 @@ void main() {
     test('says so where it is not', () async {
       expect(await standing(pair.b), FileStanding.tooLargeElsewhere);
     });
+
+    test('is on its way where the cloud has it from an earlier Balsm', () async {
+      await pair.b.write('UPDATE own_sync_file SET problem = 0');
+      expect(await standing(pair.b), FileStanding.notHereYet);
+    });
   });
 
   test('nothing waits for a cloud that is not used any more', () async {

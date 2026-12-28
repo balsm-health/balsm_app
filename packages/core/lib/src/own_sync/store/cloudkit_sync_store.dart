@@ -9,7 +9,6 @@ import '../../extensions/awake_timeout.dart';
 import '../clock/sync_stamp.dart';
 import '../crypto/sync_file_seal.dart';
 import '../crypto/sync_set_header.dart';
-import '../track/file_refs.dart';
 import 'sync_store.dart';
 
 /// [SyncStore] in the patient's private iCloud database, through the iOS
@@ -180,8 +179,9 @@ class CloudKitSyncStore implements ReplacingSyncStore {
     }
   }
 
-  /// What a sealed file may measure at most, for the time one may take.
-  static final int _largest = SyncFileSeal.sealedLength(kSyncFileLimit);
+  /// What a sealed file may measure at most, for the time one may take:
+  /// earlier versions of Balsm sent files of up to 100 MB.
+  static final int _largest = SyncFileSeal.sealedLength(100 * 1024 * 1024);
 
   @override
   Future<SyncObjectInfo> putNew(

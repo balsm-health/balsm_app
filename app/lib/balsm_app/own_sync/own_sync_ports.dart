@@ -109,6 +109,11 @@ class OwnSyncPrefs extends ModulePreferences {
   Future<bool> isJoined(String setId) async => await read<bool>('joined.$setId') ?? false;
   Future<void> setJoined(String setId) => write('joined.$setId', true);
 
+  /// Medicines of the same name that the patient wants to keep, by their ids
+  /// and never by the name.
+  Future<Set<String>> sameKept() async => (await read<String>('sameKept') ?? '').split(' ').toSet()..remove('');
+  Future<void> keepSame(String ids) async => write('sameKept', {...await sameKept(), ids}.join(' '));
+
   /// When files no record uses were last looked for.
   Future<DateTime?> tidiedAt() async => DateTime.tryParse(await read<String>('tidied') ?? '');
   Future<void> setTidied(DateTime at) => write('tidied', at.toUtc().toIso8601String());

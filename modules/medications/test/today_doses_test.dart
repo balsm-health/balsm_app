@@ -25,6 +25,7 @@ void main() {
         appDatabaseProvider.overrideWithValue(db),
         currentUserIdProvider.overrideWithValue(testUser),
         currentProfileIdProvider.overrideWithValue(testProfile),
+        syncedDoseRulesProvider.overrideWithValue(true),
       ],
     );
     dao = container.read(medicationsDataSourceProvider);
@@ -62,7 +63,7 @@ void main() {
     });
 
     test('and the open dose knows of it', () async {
-      expect((await today()).last.logged, [at(8)]);
+      expect((await today()).last.logged.map((d) => d.entry.scheduledAt), [at(8)]);
     });
 
     test('and nothing of it changes in the history', () async {
@@ -208,5 +209,119 @@ void main() {
         expect(dosesOn(med(times: ['08:00', '14:00', '22:00']), day).map((d) => d.hour), [8, 14, 22]);
       });
     }
+  });
+
+  group('a medicine typed in twice', () {
+    final twin = testMed('twin', name: ' testamol', dose: '10 mg');
+    setUp(() async {
+      await save(med());
+      await save(twin);
+      await record(medication: twin, scheduledAt: at(8), outcome: DoseOutcome.taken);
+    });
+    Future<TodayDose> open() async => (await today()).firstWhere((d) => d.medication.id == med().id);
+
+    test('has its open dose know of the one that was taken', () async {
+      expect((await open()).alike.map((d) => (d.name, d.doseAmount)), [(' testamol', '10 mg')]);
+    });
+
+    test('also when the other one was stopped since', () async {
+      await dao.delete(twin.id);
+      expect((await open()).alike, hasLength(1));
+    });
+
+    test('also when the other one was renamed since', () async {
+      await save(testMed('twin', name: 'Placebex'));
+      expect((await open()).alike, hasLength(1));
+    });
+
+    test('is one pair to ask about', () async {
+      expect(sameNamed(await dao.findAll(scope: testProfile)).single, hasLength(2));
+    });
+  });
+
+  test('a medicine with another name is not asked about', () {
+    expect(sameNamed([med(), testMed('p', name: 'Placebex')]), isEmpty);
+  });
+
+  test('a dose keeps the name it was logged with', () async {
+    await save(med());
+    await record(medication: med(), scheduledAt: at(8), outcome: DoseOutcome.taken);
+    await save(testMed('m', name: 'Placebex'));
+    expect((await today()).single.name, 'Testamol');
+  });
+
+  group('taken on one phone and skipped on the other, answered "Taken"', () {
+    setUp(() async {
+      await save(med());
+      await dao.insertDoseEvent(testEvent('t', med(), at(8), DoseOutcome.taken, recordedAt: at(8, 2)));
+      await dao.insertDoseEvent(testEvent('s', med(), at(8), DoseOutcome.skipped, recordedAt: at(8, 5)));
+      await record(
+        medication: med(),
+        scheduledAt: at(8),
+        outcome: DoseOutcome.taken,
+        seen: (await today()).single.log.standing,
+      );
+    });
+
+    test('keeps the time it was taken', () async {
+      expect((await today()).single.log.standing.map((e) => e.recordedAt), [at(8, 2)]);
+    });
+  });
+
+  test('"It was one dose" keeps the first of the two entries', () async {
+    await save(med());
+    await dao.insertDoseEvent(testEvent('b', med(), at(8), DoseOutcome.taken, recordedAt: at(8, 20)));
+    await dao.insertDoseEvent(testEvent('a', med(), at(8), DoseOutcome.taken, recordedAt: at(8, 2)));
+    await record.wasOneDose(med(), (await today()).single.log.standing);
+    expect((await today()).single.log.standing.map((e) => e.recordedAt), [at(8, 2)]);
+  });
+
+  test('taken on a day is read for that day', () async {
+    await save(med());
+    final yesterday = DateTime(now.year, now.month, now.day - 1, 10, 17);
+    await record(medication: med(), scheduledAt: yesterday, outcome: DoseOutcome.taken);
+    final taken = await container.read(takenDosesProvider(DateTime(now.year, now.month, now.day - 1)).future);
+    expect(taken.map((d) => d.at), [yesterday]);
+  });
+
+  group('without own-cloud sync', () {
+    setUp(() {
+      container.dispose();
+      container = ProviderContainer(
+        retry: noProviderRetry,
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          currentUserIdProvider.overrideWithValue(testUser),
+          currentProfileIdProvider.overrideWithValue(testProfile),
+        ],
+      );
+      dao = container.read(medicationsDataSourceProvider);
+      record = container.read(recordDoseOutcomeUseCaseProvider);
+      return save(med());
+    });
+
+    test('a dose logged in a check-in is not in the list', () async {
+      await record(medication: med(), scheduledAt: at(10, 17), outcome: DoseOutcome.taken);
+      expect((await today()).map((d) => (d.scheduledAt, d.isMaybeTaken)), [(at(8), false)]);
+    });
+
+    test('the entry made last is the one that counts', () async {
+      await dao.insertDoseEvent(testEvent('t', med(), at(8), DoseOutcome.taken, recordedAt: at(8, 2)));
+      await dao.insertDoseEvent(testEvent('s', med(), at(8), DoseOutcome.skipped, recordedAt: at(8, 5)));
+      expect((await today()).single.log.standing.map((e) => e.outcome), [DoseOutcome.skipped]);
+    });
+
+    test('and it is the one that adherence counts', () async {
+      await dao.insertDoseEvent(testEvent('t', med(), at(8), DoseOutcome.taken, recordedAt: at(8, 2)));
+      await dao.insertDoseEvent(testEvent('s', med(), at(8), DoseOutcome.skipped, recordedAt: at(8, 5)));
+      expect((await container.read(weekAdherenceProvider.future)).taken, 0);
+    });
+
+    test('a dose has the name and amount of the plan', () async {
+      await record(medication: med(), scheduledAt: at(8), outcome: DoseOutcome.taken);
+      await save(testMed('m', name: 'Placebex', dose: '10 mg'));
+      final dose = (await today()).single;
+      expect((dose.name, dose.doseAmount), ('Placebex', '10 mg'));
+    });
   });
 }

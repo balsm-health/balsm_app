@@ -31,7 +31,7 @@ class Messages implements i69n.I69nMessageBundle {
   String get scheduleDaily => "Daily";
   String get scheduleWeekly => "Weekly";
   String get scheduleCustom => "Custom";
-  String get reminderTimes => "Reminder times";
+  String get doseTimes => "Dose times";
   String get addTime => "Add time";
   String get startDate => "Start date";
   String get endDate => "End date";
@@ -109,8 +109,8 @@ class Messages implements i69n.I69nMessageBundle {
         return scheduleWeekly;
       case 'scheduleCustom':
         return scheduleCustom;
-      case 'reminderTimes':
-        return reminderTimes;
+      case 'doseTimes':
+        return doseTimes;
       case 'addTime':
         return addTime;
       case 'startDate':

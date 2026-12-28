@@ -22,10 +22,12 @@ class CheckInDraft {
     Map<String, bool> valid = const {},
     Set<String> skipped = const {},
     Map<String, DoseOutcome> medMarks = const {},
+    Set<String> again = const {},
   })  : captures = Map.unmodifiable(captures),
         valid = Map.unmodifiable(valid),
         skipped = Set.unmodifiable(skipped),
-        medMarks = Map.unmodifiable(medMarks);
+        medMarks = Map.unmodifiable(medMarks),
+        again = Set.unmodifiable(again);
 
   /// Each metric step's capture, by step id, in the order first reported.
   final Map<String, MetricLogCapture> captures;
@@ -39,17 +41,23 @@ class CheckInDraft {
   /// Medication marks by medication id; an unmarked medication is absent.
   final Map<String, DoseOutcome> medMarks;
 
+  /// Medicines logged as taken already of which the patient wants to log
+  /// another dose, by id.
+  final Set<String> again;
+
   CheckInDraft _copy({
     Map<String, MetricLogCapture>? captures,
     Map<String, bool>? valid,
     Set<String>? skipped,
     Map<String, DoseOutcome>? medMarks,
+    Set<String>? again,
   }) =>
       CheckInDraft(
         captures: captures ?? this.captures,
         valid: valid ?? this.valid,
         skipped: skipped ?? this.skipped,
         medMarks: medMarks ?? this.medMarks,
+        again: again ?? this.again,
       );
 
   /// Step [id] reported [c]. A skipped step keeps nothing.
@@ -73,6 +81,9 @@ class CheckInDraft {
       : _copy(medMarks: {...medMarks, medId: DoseOutcome.taken});
 
   CheckInDraft markSkipped(String medId) => _copy(medMarks: {...medMarks, medId: DoseOutcome.skipped});
+
+  /// "Another dose?" of a medicine that was taken already.
+  CheckInDraft askAgain(String medId) => _copy(again: {...again, medId});
 
   /// Whether Next is open on step [stepId]: the meds step and a skipped step
   /// never block it.
@@ -102,6 +113,9 @@ class CheckInDraft {
   /// The first photo any step attached.
   List<int>? get photo => captures.values.map((c) => c.photoBytes).whereType<List<int>>().firstOrNull;
 
+  /// When the check-in is for: what the first step says, else [now].
+  DateTime recordedAt(DateTime now) => captures.values.map((c) => c.when).whereType<DateTime>().firstOrNull ?? now;
+
   /// The steps merged into one check-in: the first mood, the worst pain, every
   /// site, symptom and detail, the notes one per line, the first step's time.
   CheckIn toCheckIn({
@@ -125,7 +139,7 @@ class CheckInDraft {
     return CheckIn(
       id: id,
       healthProfileId: profile,
-      recordedAt: captures.values.map((c) => c.when).whereType<DateTime>().firstOrNull ?? now,
+      recordedAt: recordedAt(now),
       mood: mood,
       painLevel: painLevel,
       painSites: painSites,
@@ -143,7 +157,8 @@ class CheckInDraft {
       const MapEquality<String, MetricLogCapture>().equals(other.captures, captures) &&
       const MapEquality<String, bool>().equals(other.valid, valid) &&
       const SetEquality<String>().equals(other.skipped, skipped) &&
-      const MapEquality<String, DoseOutcome>().equals(other.medMarks, medMarks);
+      const MapEquality<String, DoseOutcome>().equals(other.medMarks, medMarks) &&
+      const SetEquality<String>().equals(other.again, again);
 
   @override
   int get hashCode => Object.hash(
@@ -151,6 +166,7 @@ class CheckInDraft {
         Object.hashAllUnordered(valid.entries.map((e) => Object.hash(e.key, e.value))),
         Object.hashAllUnordered(skipped),
         Object.hashAllUnordered(medMarks.entries.map((e) => Object.hash(e.key, e.value))),
+        Object.hashAllUnordered(again),
       );
 }
 
@@ -166,6 +182,7 @@ class CheckInDraftNotifier extends Notifier<CheckInDraft> {
   void capture(String id, MetricLogCapture c, {required bool valid}) => state = state.capture(id, c, valid: valid);
   void toggleSkip(String id) => state = state.toggleSkip(id);
   void toggleTaken(String medId) => state = state.toggleTaken(medId);
+  void askAgain(String medId) => state = state.askAgain(medId);
   void markSkipped(String medId) => state = state.markSkipped(medId);
 }
 

@@ -32,7 +32,7 @@ class Messages_ar extends Messages {
   String get scheduleDaily => "يوميًا";
   String get scheduleWeekly => "أسبوعيًا";
   String get scheduleCustom => "مخصص";
-  String get reminderTimes => "أوقات التذكير";
+  String get doseTimes => "مواعيد الجرعات";
   String get addTime => "إضافة وقت";
   String get startDate => "تاريخ البدء";
   String get endDate => "تاريخ الانتهاء";
@@ -109,8 +109,8 @@ class Messages_ar extends Messages {
         return scheduleWeekly;
       case 'scheduleCustom':
         return scheduleCustom;
-      case 'reminderTimes':
-        return reminderTimes;
+      case 'doseTimes':
+        return doseTimes;
       case 'addTime':
         return addTime;
       case 'startDate':

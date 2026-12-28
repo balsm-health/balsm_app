@@ -545,7 +545,7 @@ class MaintenanceLists extends StatelessWidget {
             items: [
               (LucideIcons.eye, m.ok_view),
               (LucideIcons.idCard, m.ok_card),
-              (LucideIcons.bellRing, m.ok_reminders),
+              (LucideIcons.pill, m.ok_doses),
             ],
           ),
           if (!compact)

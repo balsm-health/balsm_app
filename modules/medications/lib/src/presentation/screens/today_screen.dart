@@ -224,7 +224,10 @@ class _DoseTile extends ConsumerWidget {
               excludeSemantics: true,
               child: BalsmMedRow(
                 name: med.name,
-                dose: dose.medication.doseAmount == null ? time : '${med.doseAmount} · $time',
+                dose: [
+                  if (med.doseAmount case final amount? when amount.isNotEmpty) amount,
+                  time,
+                ].map((part) => isolated(part, Directionality.of(context))).join(' · '),
                 tone: med.isControlled ? BalsmMedTone.controlled : BalsmMedTone.info,
                 showDivider: false,
                 trailing: dose.isPending

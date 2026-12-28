@@ -1,1 +1,1 @@
-A taken dose is no longer hidden by a later "skipped" that did not know of it, doses logged in the check-in show in today's list and are not counted against another dose, a logged dose keeps the amount it was logged for, a stopped medicine is no longer asked about in the check-in, and the medicines list always shows the plan as it is now ([#230](https://github.com/balsm-health/balsm_app/pull/230))
+A logged dose keeps the amount it was logged for, and the medicines list always shows the plan as it is now ([#230](https://github.com/balsm-health/balsm_app/pull/230))

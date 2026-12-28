@@ -118,6 +118,7 @@ void main() {
           retry: noProviderRetry,
           overrides: [
             currentUserIdProvider.overrideWithValue(signedIn ? user : null),
+            syncedDoseRulesProvider.overrideWithValue(true),
             todayDosesProvider.overrideWith((ref) async => today),
             medicationListProvider.overrideWith((ref) => Stream.value(meds)),
             prescriptionListProvider.overrideWith((ref) => Stream.value(const <Prescription>[])),
@@ -616,6 +617,9 @@ class _DoseRecorder implements RecordDoseOutcomeUseCase {
 
   @override
   Future<void> undo(Medication medication, Iterable<DoseEvent> entries) async => undone.addAll(entries);
+
+  @override
+  Future<void> wasOneDose(Medication medication, Iterable<DoseEvent> entries) async {}
 
   @override
   MedicationsDataSource get dao => throw UnimplementedError();

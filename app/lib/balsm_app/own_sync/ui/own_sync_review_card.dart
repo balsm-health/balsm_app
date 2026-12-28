@@ -40,6 +40,20 @@ final _itemNameProvider =
   return rows.firstOrNull?.readNullable<String>('title');
 });
 
+/// The medicine as it is on this phone, for the questions about it.
+// ignore: specify_nonobvious_property_types, the family's type is not exported
+final _planHereProvider =
+    FutureProvider.autoDispose.family<Map<String, Object?>?, ({String entity, String itemId})>((ref, key) async {
+  ref.watch(dataRevisionProvider);
+  if (key.entity != _medicine) return null;
+  final rows = await ref.watch(appDatabaseProvider).customSelect(
+    'SELECT name, dose_amount, schedule_type, schedule_config, start_date, end_date, is_controlled, notes '
+    'FROM medications WHERE id = ?',
+    variables: [Variable.withString(key.itemId)],
+  ).get();
+  return rows.firstOrNull?.data;
+});
+
 /// The photo records whose file is on this phone, when it is about a check-in.
 // ignore: specify_nonobvious_property_types, the family's type is not exported
 final _photosHereProvider =
@@ -106,13 +120,21 @@ class OwnSyncReviewCard extends ConsumerWidget {
     final title = _titleOf(context, ref.watch(_itemNameProvider(review.key)).value);
     final name = _nameOf(title, ref.watch(ownSyncPeopleProvider));
     final id = 'review.${review.key.itemId}';
+    final planHere = ref.watch(_planHereProvider(review.key)).value;
+    if (planHere != null && review.deletedAt == null) {
+      return _MedicineReview(s: s, id: id, name: name, review: review, here: planHere, whenOf: _whenOf);
+    }
     if (review.deletedAt != null) {
       return OwnSyncAttentionCard(
         s: s,
         id: id,
         icon: LucideIcons.gitCompare,
         title: t.rv_title,
-        body: t.rv_deleted(name),
+        // What "keep" keeps.
+        body: [
+          t.rv_deleted(name),
+          if (planHere != null) s.planWords(planHere, weekdays: _weekdaysOf(context)).join('\n'),
+        ].join('\n\n'),
         answers: [
           (id: 'keep', label: t.rv_keep, onTap: () => controller.answerDeletion(review, keep: true)),
           (id: 'delete', label: t.rv_delete, onTap: () => controller.answerDeletion(review, keep: false)),
@@ -138,7 +160,6 @@ class OwnSyncReviewCard extends ConsumerWidget {
       wrapsAnswers: true,
       body: [
         t.rv_differs(name),
-        if (_isPlan(group)) t.rv_what(s.planDifferences(versions.map((v) => v.value))),
         if (_fieldOf(group) case final field?) '$field:',
       ].join('\n'),
       answers: versions.indexed
@@ -172,7 +193,7 @@ class OwnSyncReviewCard extends ConsumerWidget {
     final at = _timeOf(stored)?.toLocal();
     if (at == null) return null;
     final time = MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(at));
-    return '${s.syncDay(at)}${s.strings.own_sync.comma}$time';
+    return '${s.syncDay(at)}${s.strings.own_sync.comma}${s.isolate(time)}';
   }
 
   /// "Penicillin (Testkid)", "Testkid’s details".
@@ -186,9 +207,6 @@ class OwnSyncReviewCard extends ConsumerWidget {
     final item = name ?? t.rv_item_in(kind.label(s.strings.storage));
     return person == null ? item : t.rv_whose(item, person.isSelf ? t.you : person.called(s));
   }
-
-  /// A medicine's plan: one block, shown in full for every version.
-  bool _isPlan(String group) => review.key.entity == _medicine && group == 'plan';
 
   /// Null for a group that is several fields: its answers name them.
   String? _fieldOf(String group) {
@@ -217,10 +235,6 @@ class OwnSyncReviewCard extends ConsumerWidget {
     Set<String> photosHere,
     Set<String>? filesHere,
   ) {
-    if (_isPlan(review.versions.keys.first)) {
-      final weekdays = coreMessagesOf(context).calendar_weekdays_full.split('|');
-      return s.planWords(version.value, weekdays: weekdays).join('\n');
-    }
     final said = all.map((v) => _partsOf(context, v, all, photosHere, filesHere).toSet());
     final parts = _partsOf(context, version, all, photosHere, filesHere)
         .groupListsBy((part) => said.every((words) => words.contains(part)));
@@ -321,9 +335,9 @@ class OwnSyncReviewCard extends ConsumerWidget {
   }
 
   /// "Inventol 5 mg (after food)".
-  static String _prescribed(PrescribedItem item) => [
+  String _prescribed(PrescribedItem item) => [
         item.name,
-        if (item.dose case final dose? when dose.isNotEmpty) dose,
+        if (item.dose case final dose? when dose.isNotEmpty) isolatedParts(dose, s.dir),
         if (item.notes case final note? when note.isNotEmpty) '($note)',
       ].join(' ');
 
@@ -334,4 +348,84 @@ class OwnSyncReviewCard extends ConsumerWidget {
         final int ms => DateTime.fromMillisecondsSinceEpoch(ms),
         _ => DateTime.tryParse('$stored'),
       };
+}
+
+List<String> _weekdaysOf(BuildContext context) => coreMessagesOf(context).calendar_weekdays_full.split('|');
+
+/// Two versions of a medicine: each plan in full, with the note that was
+/// written for it. The answer takes both.
+class _MedicineReview extends ConsumerWidget {
+  const _MedicineReview({
+    required this.s,
+    required this.id,
+    required this.name,
+    required this.review,
+    required this.here,
+    required this.whenOf,
+  });
+
+  final PatientAppState s;
+  final String id;
+  final String name;
+  final SyncReview review;
+
+  /// The medicine as it is on this phone.
+  final Map<String, Object?> here;
+  final String Function(ReviewVersion version) whenOf;
+
+  /// One answer for each version of the plan, or of the note where only that
+  /// differs. A note goes with the plan of the phone that wrote it.
+  Iterable<Map<String, ReviewVersion>> get _answers {
+    final notes = review.versions['notes'] ?? const [];
+    final plans = review.versions['plan'];
+    if (plans == null) return notes.map((n) => {'notes': n});
+    return plans.map((plan) {
+      final note = notes.where((n) => n.stamp.phone == plan.stamp.phone).firstOrNull ??
+          notes.where((n) => n.isInUse).firstOrNull;
+      return {'plan': plan, if (note != null) 'notes': note};
+    });
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = s.strings.own_sync;
+    final weekdays = _weekdaysOf(context);
+    final answers = _answers.toList();
+    final plans = answers
+        .map(
+          (use) => {
+            ...here,
+            ...use.values.fold(const <String, Object?>{}, (all, v) => {...all, ...v.value}),
+          },
+        )
+        .toList();
+    final labels = toldApart(
+      plans.map((plan) => s.planWords(plan, weekdays: weekdays).join('\n')).toList(),
+      [
+        (i) => switch (answers[i].values.first.isFromHere) {
+              null => null,
+              true => t.rv_from_here,
+              false => t.rv_from_there,
+            },
+      ],
+    );
+    return OwnSyncAttentionCard(
+      s: s,
+      id: id,
+      icon: LucideIcons.gitCompare,
+      title: t.rv_title,
+      wrapsAnswers: true,
+      body: [t.rv_differs(name), t.rv_what(s.planDifferences(plans))].join('\n'),
+      answers: answers.indexed
+          .map(
+            (a) => (
+              id: '${a.$1}',
+              label: labels[a.$1],
+              onTap: () => ref.read(ownSyncProvider.notifier).answerReview(review, a.$2),
+            ),
+          )
+          .toList(),
+      notes: {for (final (i, use) in answers.indexed) '$i': whenOf(use.values.first)},
+    );
+  }
 }

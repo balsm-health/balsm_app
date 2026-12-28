@@ -30,7 +30,10 @@ extension OwnSyncPlanWords on PatientAppState {
     final name = [
       if (value['name'] case final String name) name,
       if (has('dose_amount'))
-        switch (value['dose_amount']) { final String dose when dose.trim().isNotEmpty => dose, _ => t.md_no_dose },
+        switch (value['dose_amount']) {
+          final String dose when dose.trim().isNotEmpty => isolate(dose),
+          _ => t.md_no_dose
+        },
     ].join(' · ');
     final config = _configOf(value['schedule_config']);
     return [
@@ -68,7 +71,7 @@ extension OwnSyncPlanWords on PatientAppState {
       final raw = [value['schedule_type'], value['schedule_config']].nonNulls.join(' · ');
       return raw.isEmpty ? null : raw;
     }
-    final times = config.times.sorted((a, b) => a.compareTo(b)).join(t.comma);
+    final times = config.times.sorted((a, b) => a.compareTo(b)).map(isolate).join(t.comma);
     return switch (type) {
       ScheduleType.daily => t.md_daily(times),
       ScheduleType.weekly || ScheduleType.custom => t.md_days(

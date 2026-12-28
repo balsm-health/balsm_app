@@ -2524,9 +2524,9 @@ class MedsStrings implements i69n.I69nMessageBundle {
   String med_count(int n) =>
       "${_plural(n, one: '1 medication', other: '$n medications')}";
   String get med_del_body_one =>
-      "It’ll be removed from your daily schedule and its reminders will stop. This can’t be undone.";
+      "It’ll be removed from your daily schedule. This can’t be undone.";
   String get med_del_body_n =>
-      "They’ll be removed from your daily schedule and their reminders will stop. This can’t be undone.";
+      "They’ll be removed from your daily schedule. This can’t be undone.";
   String rx_count(int n) =>
       "${_plural(n, one: '1 prescription', other: '$n prescriptions')}";
   String get rx_del_body_one =>
@@ -2563,12 +2563,14 @@ class MedsStrings implements i69n.I69nMessageBundle {
   String regimen_of(String name) => "$name's daily medicines";
   String member_meds_empty(String name) => "No medicines for $name yet";
   String member_meds_empty_h(Gender gender, String name) =>
-      "Add their medicines and times. Balsm reminds you, even without internet.";
+      "Add their medicines and times to see each day’s doses here, even without internet.";
   String get med_edit_title => "Edit medication";
   String get med_save_changes => "Save changes";
   String get med_changes_saved => "Changes saved";
   String med_edit_hint(Gender gender) => "Tap a medicine to edit it.";
   String get controlled => "Controlled medicine";
+  String med_dose_hint(Gender gender) =>
+      "Tap a dose to log it or to edit the medicine.";
   String dose_count(int n) => "${_plural(n, one: '1 dose', other: '$n doses')}";
   String adherence_a11y(int taken, String doses) =>
       "Taken $taken of $doses in the last 7 days";
@@ -2590,6 +2592,19 @@ class MedsStrings implements i69n.I69nMessageBundle {
   String get dose_off_plan => "Logged outside its dose times";
   String dose_also(String times) => "Also logged as taken today: $times";
   String dose_logged_at(String what, String time) => "$what, logged at $time";
+  String dose_check(String times) => "Check: logged at $times";
+  String dose_same(String what, String times) =>
+      "$what was logged as taken today: $times";
+  String dose_done(String times) => "Logged as taken at $times";
+  String get dose_another => "Another dose?";
+  String dose_now_called(String name) => "Now called $name";
+  String get dose_one => "It was one dose";
+  String get dose_undo_both => "Undo both";
+  String get dose_undo_both_t => "Undo both entries?";
+  String get dose_undo_both_b =>
+      "This dose will read as not taken, and will be due again.";
+  String get dose_no_ring =>
+      "Balsm doesn’t ring. It won’t remind you of this dose.";
   String get dose_undo => "Undo, it’s not logged";
   String get dose_undone => "No longer logged";
   String get dose_history => "Dose history";
@@ -2796,6 +2811,8 @@ class MedsStrings implements i69n.I69nMessageBundle {
         return med_edit_hint;
       case 'controlled':
         return controlled;
+      case 'med_dose_hint':
+        return med_dose_hint;
       case 'dose_count':
         return dose_count;
       case 'adherence_a11y':
@@ -2830,6 +2847,26 @@ class MedsStrings implements i69n.I69nMessageBundle {
         return dose_also;
       case 'dose_logged_at':
         return dose_logged_at;
+      case 'dose_check':
+        return dose_check;
+      case 'dose_same':
+        return dose_same;
+      case 'dose_done':
+        return dose_done;
+      case 'dose_another':
+        return dose_another;
+      case 'dose_now_called':
+        return dose_now_called;
+      case 'dose_one':
+        return dose_one;
+      case 'dose_undo_both':
+        return dose_undo_both;
+      case 'dose_undo_both_t':
+        return dose_undo_both_t;
+      case 'dose_undo_both_b':
+        return dose_undo_both_b;
+      case 'dose_no_ring':
+        return dose_no_ring;
       case 'dose_undo':
         return dose_undo;
       case 'dose_undone':
@@ -2914,7 +2951,7 @@ class OnboardingStrings implements i69n.I69nMessageBundle {
   const OnboardingStrings(this._parent);
   String get w_title => "Your health, kept close.";
   String get w_sub =>
-      "Daily check-ins, medication reminders, and trends — saved on your phone, synced when you're ready.";
+      "Daily check-ins, medicine schedules, and trends — saved on your phone, synced when you're ready.";
   String get w_create => "Create an account";
   String get w_device => "Use on this device only";
   String get w_signin => "Sign in";
@@ -6935,7 +6972,7 @@ class MaintenanceStrings implements i69n.I69nMessageBundle {
   String get paused_for_now => "Paused for now";
   String get ok_view => "View your records, medicines and results";
   String get ok_card => "Your emergency card and QR code";
-  String get ok_reminders => "Medicine reminders on your phone";
+  String get ok_doses => "Your medicine times and doses on your phone";
   String get paused_log => "Adding readings, records and medicines";
   String get paused_sync => "Syncing and sharing with doctors";
   String get paused_signin => "Signing in and creating accounts";
@@ -6996,8 +7033,8 @@ class MaintenanceStrings implements i69n.I69nMessageBundle {
         return ok_view;
       case 'ok_card':
         return ok_card;
-      case 'ok_reminders':
-        return ok_reminders;
+      case 'ok_doses':
+        return ok_doses;
       case 'paused_log':
         return paused_log;
       case 'paused_sync':
@@ -7154,8 +7191,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get file_not_here => "This file is not on this phone.";
   String get file_nowhere =>
       "This file is not on this phone, and not in your cloud. It may still be on the phone it was added on.";
-  String file_away_n(int n, int total) =>
-      "$n of $total files ${_plural(n, one: 'is', other: 'are')} not on this phone yet. Balsm gets them when it syncs.";
+  String file_away_n(int n, String which, int total) =>
+      "${_plural(n, one: 'File', other: 'Files')} $which of $total ${_plural(n, one: 'is', other: 'are')} not on this phone yet. Balsm gets ${_plural(n, one: 'it', other: 'them')} when it syncs.";
   String file_which(int n, String which, int total, String words) =>
       "${_plural(n, one: 'File', other: 'Files')} $which of $total: $words";
   String get photo_replace =>
@@ -7186,6 +7223,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
       "$kind will sync to $cloud $who.";
   String ed_off(String kind, String cloud, String who) =>
       "$kind will stop syncing to $cloud $who.";
+  String get ed_off_files =>
+      "Your other phones keep the files they already have. To get the rest, open Balsm on each of them and sync before you save.";
   String ed_stays(String cloud) => "$cloud stays as it is.";
   String ed_who(String names) => "for $names";
   String get ed_who_all => "for every profile without its own choice";
@@ -7470,6 +7509,16 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get md_open => "No end date";
   String md_note(String note) => "Note: $note";
   String get md_asked => "Two versions. Choose the right one above.";
+  String get md_asked_there =>
+      "Two versions of this medicine. Choose the right one on the Medicines screen.";
+  String get md_deleted => "Deleted on one phone. Keep it or delete it above.";
+  String get md_deleted_there =>
+      "Deleted on one phone. Keep it or delete it on the Medicines screen.";
+  String get md_same_t => "The same medicine twice?";
+  String md_same_b(String name) =>
+      "$name is in your list more than once, perhaps typed in on two phones. If you keep one, the others are stopped. Their doses stay in the history.";
+  String get md_same_keep => "Keep only this one";
+  String get md_same_all => "Keep them all";
   String md_stale(String when) => "Last synced $when";
   String get md_never => "Not synced on this phone yet";
   String get md_stale_body =>
@@ -7732,6 +7781,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return ed_on;
       case 'ed_off':
         return ed_off;
+      case 'ed_off_files':
+        return ed_off_files;
       case 'ed_stays':
         return ed_stays;
       case 'ed_who':
@@ -8160,6 +8211,20 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return md_note;
       case 'md_asked':
         return md_asked;
+      case 'md_asked_there':
+        return md_asked_there;
+      case 'md_deleted':
+        return md_deleted;
+      case 'md_deleted_there':
+        return md_deleted_there;
+      case 'md_same_t':
+        return md_same_t;
+      case 'md_same_b':
+        return md_same_b;
+      case 'md_same_keep':
+        return md_same_keep;
+      case 'md_same_all':
+        return md_same_all;
       case 'md_stale':
         return md_stale;
       case 'md_never':

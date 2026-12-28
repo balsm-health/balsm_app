@@ -220,6 +220,9 @@ class PatientAppState extends ChangeNotifier {
   bool get rtl => lang.isRtl;
   TextDirection get dir => rtl ? TextDirection.rtl : TextDirection.ltr;
 
+  /// An amount, a time or a reading, kept in one piece in an Arabic line.
+  String isolate(String text) => isolated(text, dir);
+
   /// Stringly-typed lookup — keep only for keys computed at runtime
   /// (e.g. `t(rows[i].key)`). For static keys prefer [strings].
   String t(String key) => tr(key, lang.value);

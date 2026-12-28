@@ -203,7 +203,7 @@ class _TimesSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Label(m.reminderTimes),
+        _Label(m.doseTimes),
         const SizedBox(height: 8),
         ...times.indexed.map(
           (e) => _TimeRow(
@@ -362,7 +362,7 @@ class _TimeRow extends ConsumerWidget {
             child: OutlinedButton.icon(
               onPressed: onEdit,
               icon: const Icon(Icons.schedule, size: 18),
-              label: Text(time.format(context), semanticsLabel: '${m.reminderTimes}, ${time.format(context)}'),
+              label: Text(time.format(context), semanticsLabel: '${m.doseTimes}, ${time.format(context)}'),
               style: OutlinedButton.styleFrom(
                 alignment: AlignmentDirectional.centerStart,
                 foregroundColor: AppColors.textPrimary,

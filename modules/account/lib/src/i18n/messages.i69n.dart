@@ -314,7 +314,7 @@ class Messages implements i69n.I69nMessageBundle {
   String get whatsInNo => "Not backed up";
   String get whatsInProfiles =>
       "Every profile on this device: yours and your family's";
-  String get whatsInMeds => "Medicines, reminders and dose history";
+  String get whatsInMeds => "Medicines, their times and dose history";
   String get whatsInRecords =>
       "Records, lab tests, scans, reports and prescriptions";
   String get whatsInFiles => "Every file and photo you've attached";

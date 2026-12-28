@@ -23,6 +23,22 @@ class DoseLog {
     );
   }
 
+  /// Only the entry that was made last, as Balsm reads a dose where sync with
+  /// another phone is not offered.
+  factory DoseLog.latest(Iterable<DoseEvent> entries) => DoseLog._(
+        entries
+            .sorted(
+              (a, b) => switch (b.recordedAt.compareTo(a.recordedAt)) {
+                // Made in the same moment: the one that answers the other.
+                0 => (a.parentEventId == null ? 1 : 0) - (b.parentEventId == null ? 1 : 0),
+                final order => order,
+              },
+            )
+            .take(1)
+            .where((e) => e.outcome != DoseOutcome.correction)
+            .toList(),
+      );
+
   const DoseLog._(this.standing);
 
   /// The entries that no other one answers, the one that counts first.

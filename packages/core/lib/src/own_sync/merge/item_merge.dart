@@ -27,7 +27,7 @@ class MergedItem {
                 (entity?.deletion == DeletionRule.keepEdited ||
                     (entity?.sharesRow ?? false) ||
                     state.groupStamps.any((s) => s.isUnsure)) ||
-            state.groups.values.any((v) => v.map((g) => canonicalJson(g.value)).toSet().length > 1),
+            state.groups.entries.any((g) => ItemMerge(entity).isAsked(g.key, g.value)),
         null => false,
       };
 }
@@ -96,6 +96,13 @@ class ItemMerge {
     );
     return MergedItem(states: {...elsewhere, kind: here}, kind: kind, values: values, isDeleted: false);
   }
+
+  /// Whether only the patient can say which of [versions] is right: they say
+  /// different things, and one of them is worth choosing. A medicine that was
+  /// stopped on both phones is not.
+  bool isAsked(String group, List<GroupVersion> versions) =>
+      versions.map((v) => canonicalJson(v.value)).toSet().length > 1 &&
+      versions.any((v) => entity?.useFirst?.call(group, v.value ?? const {}, v.stamp.time) ?? true);
 
   /// The version of a group that is used while [versions] wait for an answer.
   GroupVersion inUse(String group, List<GroupVersion> versions) {

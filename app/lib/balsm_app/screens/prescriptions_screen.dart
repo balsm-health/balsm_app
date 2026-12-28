@@ -775,7 +775,7 @@ class _ItemRow extends StatelessWidget {
                     style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                   ),
                   if (item.dose case final dose? when item.dose!.isNotEmpty)
-                    Text(dose, style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary)),
+                    Text(isolatedParts(dose, s.dir), style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary)),
                   if (item.notes case final notes? when item.notes!.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 3),

@@ -48,6 +48,7 @@ void main() {
           medicationsDataSourceProvider.overrideWithValue(dao),
           currentUserIdProvider.overrideWithValue(user),
           currentProfileIdProvider.overrideWithValue(testProfile),
+          syncedDoseRulesProvider.overrideWithValue(true),
           ...overrides,
         ],
         child: MaterialApp.router(routerConfig: router),

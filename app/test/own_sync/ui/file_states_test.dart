@@ -233,14 +233,14 @@ void main() {
           overrides: [fileStandingProvider.overrideWith((ref, path) => standings[path])],
         );
 
-    testWidgets('that is not here is counted', (tester) async {
+    testWidgets('that is not here is named by its number', (tester) async {
       await strip(tester, {paths[1]: FileStanding.notHereYet});
-      expect(find.textContaining('1 of 3 files is not on this phone yet'), findsOneWidget);
+      expect(find.textContaining('File 2 of 3 is not on this phone yet'), findsOneWidget);
     });
 
     testWidgets('and two are', (tester) async {
       await strip(tester, {paths[1]: FileStanding.notHereYet, paths[2]: FileStanding.notHereYet});
-      expect(find.textContaining('2 of 3 files are not on this phone yet'), findsOneWidget);
+      expect(find.textContaining('Files 2, 3 of 3 are not on this phone yet'), findsOneWidget);
     });
 
     testWidgets('has the sign on its tile, a PDF too', (tester) async {
@@ -256,7 +256,7 @@ void main() {
 
     testWidgets('is spoken on its tile', (tester) async {
       await strip(tester, {paths[1]: FileStanding.notHereYet});
-      expect(find.bySemanticsLabel(RegExp('2 of 3.*not on this phone yet')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('2 of 3.*This file is not on this phone yet')), findsOneWidget);
     });
 
     testWidgets('that is too large is named by its number', (tester) async {
@@ -280,6 +280,19 @@ void main() {
     testWidgets('says first how much its files are', (tester) async {
       await open(tester, fileBytes: 3 * 1024 * 1024);
       expect(find.text('Files that sync from this phone: 3.0 MB'), findsOneWidget);
+    });
+
+    testWidgets('and turning it off, that other phones get no more of them', (tester) async {
+      await SyncScreen.pump(
+        tester,
+        syncing(emptyPolicy.all(SyncKind.labs)),
+        fileBytes: 1024,
+        home: (s) => Opener((context) => showOwnSyncData(context, s)),
+      );
+      await tapId(tester, 'open');
+      await tapId(tester, 'storage.category.labs');
+      await tapId(tester, 'storage.in.gdrive');
+      expect(find.textContaining('open Balsm on each of them and sync before you save'), findsOneWidget);
     });
 
     testWidgets('says nothing of files when there are none', (tester) async {

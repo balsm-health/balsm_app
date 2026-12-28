@@ -161,6 +161,21 @@ void main() {
       expect(both.needsReview(syncEntityNamed('medication')), isTrue);
     });
 
+    test('two notes: the patient is asked', () {
+      _Copy note(String phone, int minute, String text) => start.edit(phone, minute, {
+            'notes': {'notes': text},
+          });
+      final both = note('a', 1, 'n').withOther(note('b', 2, 'm'));
+      expect(both.needsReview(syncEntityNamed('medication')), isTrue);
+    });
+
+    test('stopped on both: nothing to ask', () {
+      final other = start.edit('a', 8, {
+        'plan': {'name': 'Medicine A', 'dose_amount': '1', 'end_date': '2020-05-31T11:00:00.000'},
+      });
+      expect(other.withOther(ended).needsReview(syncEntityNamed('medication')), isFalse);
+    });
+
     test('the same dose set on both: nothing to ask', () {
       final both = dose('a', 1, '2').withOther(dose('b', 2, '2'));
       expect(both.needsReview(syncEntityNamed('medication')), isFalse);

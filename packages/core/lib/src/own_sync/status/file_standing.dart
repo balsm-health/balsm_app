@@ -31,7 +31,7 @@ enum FileStanding {
   /// Balsm was ended while it was being put away here, and lets it rest.
   setAsideThere(isHere: false),
 
-  /// It stays on the phone it was added on.
+  /// In no cloud, and it stays on the phone it was added on.
   tooLargeElsewhere(isHere: false);
 
   const FileStanding({required this.isHere});
@@ -56,10 +56,9 @@ Future<FileStanding?> fileStandingOf(
     if (isTooLarge) return FileStanding.tooLarge;
     return await refs.isWaiting(ref.hash) ? FileStanding.uploading : null;
   }
-  if (isTooLarge) return FileStanding.tooLargeElsewhere;
   return switch (ref.problem) {
     FileProblem.damagedThere => FileStanding.damaged,
-    FileProblem.nowhere => FileStanding.nowhere,
+    FileProblem.nowhere => isTooLarge ? FileStanding.tooLargeElsewhere : FileStanding.nowhere,
     FileProblem.unreadableHere || null => FileStanding.notHereYet,
   };
 }

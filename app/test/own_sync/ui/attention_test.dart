@@ -497,6 +497,20 @@ void main() {
       });
     }
 
+    for (final (state, advised) in [
+      (OwnSyncState.filesNotHere, findsOneWidget),
+      (OwnSyncState.needsPassword, findsNothing),
+      (OwnSyncState.appTooOld, findsNothing),
+    ]) {
+      testWidgets('"Sync now" is advised where it can help: ${state.name}', (tester) async {
+        final screen = await cloud(tester, syncing(careForAll, state: state));
+        screen.sync.onlyThere = const OwnSyncOnlyThereException(files: 1);
+        await tapId(tester, 'ownSync.disconnect');
+        await tapId(tester, 'ownSync.answer.everywhere');
+        expect(find.textContaining('use “Sync now”'), advised);
+      });
+    }
+
     testWidgets('what could not be read is said, too', (tester) async {
       final screen = await cloud(tester, syncing(careForAll));
       screen.sync.onlyThere = const OwnSyncOnlyThereException(isAllRead: false);

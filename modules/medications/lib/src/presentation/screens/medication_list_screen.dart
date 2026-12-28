@@ -72,7 +72,7 @@ class _MedicationTile extends ConsumerWidget {
       button: true,
       child: BalsmMedRow(
         name: med.name,
-        dose: _doseLine(m, med),
+        dose: _doseLine(context, m, med),
         tone: tone,
         onTap: () => context.goNamed(
           'medications.detail',
@@ -100,11 +100,11 @@ class _MedicationTile extends ConsumerWidget {
     );
   }
 
-  String _doseLine(Messages m, Medication med) {
+  String _doseLine(BuildContext context, Messages m, Medication med) {
     final dose = med.doseAmount;
     final schedule = formatSchedule(m, med.scheduleType, med.scheduleConfig);
     if (dose == null || dose.isEmpty) return schedule;
-    return '$dose · $schedule';
+    return '${isolated(dose, Directionality.of(context))} · $schedule';
   }
 }
 

@@ -11,14 +11,14 @@ extension OwnSyncMeasureWords on PatientAppState {
     final p = strings.profile;
     final c = strings.checkin;
     final v = Vitals.fromRow(value);
-    String glucose(int n, String context) => '${p.m_glucose} $n ${c.unit_glu} ($context)';
+    String glucose(int n, String context) => '${p.m_glucose} ${isolate('$n ${c.unit_glu}')} ($context)';
     return [
       if (v.systolic != null || v.diastolic != null)
-        '${p.m_bp} ${v.systolic ?? '–'}/${v.diastolic ?? '–'} ${c.unit_bp}',
-      if (v.heartRate case final n?) '${p.m_pulse} $n ${c.unit_bpm}',
+        '${p.m_bp} ${isolate('${v.systolic ?? '–'}/${v.diastolic ?? '–'} ${c.unit_bp}')}',
+      if (v.heartRate case final n?) '${p.m_pulse} ${isolate('$n ${c.unit_bpm}')}',
       if (v.temperature case final n?) strings.own_sync.rv_temp(_number(n)),
-      if (v.weightKg case final n?) '${p.m_weight} ${_number(n)} ${c.unit_kg}',
-      if (v.spo2 case final n?) '${p.m_o2} $n${c.unit_spo2}',
+      if (v.weightKg case final n?) '${p.m_weight} ${isolate('${_number(n)} ${c.unit_kg}')}',
+      if (v.spo2 case final n?) '${p.m_o2} ${isolate('$n${c.unit_spo2}')}',
       if (v.glucoseFasting case final n?) glucose(n, c.glu_fast),
       if (v.glucosePostMeal case final n?) glucose(n, c.glu_meal),
       if (v.glucoseRandom case final n?) glucose(n, c.glu_random),
@@ -42,7 +42,8 @@ extension OwnSyncMeasureWords on PatientAppState {
 
   /// "Weight 12.4 kg", "Height 88 cm".
   List<String> growthWords(Map<String, Object?> value) => [
-        if (value['weight_kg'] case final num n) '${strings.profile.m_weight} ${_number(n)} ${strings.checkin.unit_kg}',
+        if (value['weight_kg'] case final num n)
+          '${strings.profile.m_weight} ${isolate('${_number(n)} ${strings.checkin.unit_kg}')}',
         if (value['height_cm'] case final num n) '${strings.growth.height} ${_number(n)}',
       ];
 
@@ -52,7 +53,7 @@ extension OwnSyncMeasureWords on PatientAppState {
     if (symptom == null) return null;
     final details = [
       if (UrineColor.fromId(row['urine_color'] as String?) case final colour?) urineColorLabel(this, colour),
-      if (row['urine_ml'] case final int ml) '$ml ${c.sd_ml}',
+      if (row['urine_ml'] case final int ml) isolate('$ml ${c.sd_ml}'),
       if (row['blood'] == 1) c.sd_blood,
     ];
     return [symptomLabel(this, symptom), if (details.isNotEmpty) '(${details.join(c.list_sep)})'].join(' ');

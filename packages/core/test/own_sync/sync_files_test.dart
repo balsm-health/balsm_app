@@ -2,8 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:core/core.dart';
+import 'package:core/core.dart' hide FileRef;
+import 'package:core/src/own_sync/crypto/sync_file_seal.dart';
 import 'package:core/src/own_sync/engine/delete_synced_copy.dart';
+import 'package:core/src/own_sync/engine/file_presence.dart';
 import 'package:core/src/own_sync/engine/sync_run_result.dart';
 import 'package:core/src/own_sync/model/sync_kind.dart';
 import 'package:core/src/own_sync/status/file_standing.dart';
@@ -644,6 +646,30 @@ void main() {
 
     test('is not waited for', () async {
       expect(stateOf(await b.sync(drive), SyncKind.labs), OwnSyncState.synced);
+    });
+  });
+
+  group('a file over the limit that an earlier Balsm sent', () {
+    // As that one left it: known by its content, and in the cloud.
+    setUp(() async {
+      final bytes = Uint8List(kSyncFileLimit + 1);
+      final hash = FileRefs.hashOf(bytes);
+      await a.addFiled('large', content: String.fromCharCodes(bytes));
+      final path = (await a.values('SELECT file_path FROM health_record')).single! as String;
+      await FileRefs(a.db, a.user).keep(FileRef(path: path, hash: hash, size: bytes.length, name: 'large.pdf'));
+      final (:setId, :keys) = pair.world.copies[drive]!;
+      final name = await drive.newName();
+      final tag = await fileTagOf(keys, hash);
+      final sealed = File('${Directory.systemTemp.createTempSync('own_sync_large').path}/sealed');
+      addTearDown(() => sealed.parent.deleteSync(recursive: true));
+      await SyncFileSeal(keys).seal(bytes, setId: setId, name: name, tag: tag, into: sealed);
+      await drive.putFile(setId, name: name, tag: tag, file: sealed);
+      await pair.settle();
+    });
+
+    test('still arrives, whole', () async {
+      final path = (await b.values('SELECT file_path FROM health_record')).single! as String;
+      expect(await b.vault.sizeOf(path), kSyncFileLimit + 1);
     });
   });
 

@@ -78,7 +78,13 @@ Map<String, Object?> planOf([Map<String, Object?> but = const {}]) => {
     };
 
 /// Two plans for the medicine [id], for the patient to choose from.
-SyncReview planReview(Map<String, Object?> inUse, Map<String, Object?> other, {String id = 'med-x'}) => SyncReview(
+SyncReview planReview(
+  Map<String, Object?> inUse,
+  Map<String, Object?> other, {
+  String id = 'med-x',
+  (String, String)? notes,
+}) =>
+    SyncReview(
       key: (entity: 'medication', itemId: id),
       kind: 'meds',
       profile: SyncPolicy.selfProfile,
@@ -88,5 +94,10 @@ SyncReview planReview(Map<String, Object?> inUse, Map<String, Object?> other, {S
           ReviewVersion(stamp: const SyncStamp(1, 0, 'a'), value: inUse, isInUse: true, isFromHere: true),
           ReviewVersion(stamp: const SyncStamp(1, 0, 'b'), value: other, isInUse: false, isFromHere: false),
         ],
+        if (notes != null)
+          'notes': [
+            ReviewVersion(stamp: const SyncStamp(1, 0, 'b'), value: {'notes': notes.$2}, isInUse: true),
+            ReviewVersion(stamp: const SyncStamp(1, 0, 'a'), value: {'notes': notes.$1}, isInUse: false),
+          ],
       },
     );

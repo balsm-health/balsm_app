@@ -281,7 +281,8 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
     final c = s.strings.checkin;
     final day = _dayLabel();
     final localizations = MaterialLocalizations.of(context);
-    String timeOf(CheckIn ci) => localizations.formatTimeOfDay(TimeOfDay.fromDateTime(ci.recordedAt.toLocal()));
+    String timeOf(CheckIn ci) =>
+        s.isolate(localizations.formatTimeOfDay(TimeOfDay.fromDateTime(ci.recordedAt.toLocal())));
 
     final moods = shown
         .expand(
@@ -761,6 +762,7 @@ class _ValueText extends StatelessWidget {
           ],
         ),
         maxLines: 1,
+        textDirection: readingDirection(row.unit),
       );
 }
 

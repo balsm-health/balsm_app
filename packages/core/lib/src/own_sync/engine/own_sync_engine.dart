@@ -566,7 +566,9 @@ class OwnSyncEngine {
     if (entity == null) return null;
     final state = ItemStates.withRowValues(item.state, await _rowOf(item));
     final merge = ItemMerge(entity);
-    final several = state.groups.entries.where((g) => g.value.length > 1);
+    final several = state.groups.entries.where((g) => merge.isAsked(g.key, g.value));
+    // Marked by a version of Balsm that still asked about it.
+    if (several.isEmpty && state.deleted == null) return null;
     return SyncReview(
       key: item.key,
       kind: item.kind,

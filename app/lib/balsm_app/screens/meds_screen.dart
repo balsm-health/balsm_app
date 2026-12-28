@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:core/core.dart';
+import 'package:core/own_sync.dart' show SyncReview;
 import 'package:family/family.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,11 +17,13 @@ import '../own_sync/own_sync_controller.dart';
 import '../own_sync/ui/own_sync_dose_warning.dart';
 import '../own_sync/ui/own_sync_people.dart';
 import '../own_sync/ui/own_sync_review_card.dart';
+import '../own_sync/ui/own_sync_same_medicine.dart';
 import '../responsive.dart';
 import '../routes.dart';
 import '../storage_target.dart';
 import '../widgets/data_loc_pill.dart';
 import '../widgets/delete_kit.dart';
+import '../widgets/dose_words.dart';
 import '../widgets/entry_attribution.dart';
 import '../widgets/med_changed_question.dart';
 import '../widgets/med_plan_form.dart';
@@ -40,7 +43,7 @@ import 'family/profile_bar.dart';
 ///
 /// Also hosts the FR-023 / gap-G9 timezone-shift confirm modal: on app
 /// foreground it compares the device timezone to the last-seen one and, if it
-/// changed, asks whether to recompute reminder times before rebuilding.
+/// changed, asks whether to recompute dose times before rebuilding.
 class MedsScreen extends ConsumerStatefulWidget {
   const MedsScreen({super.key});
   @override
@@ -92,14 +95,35 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
       DoseOutcome.missed => m.dose_missed,
       DoseOutcome.correction => null,
     };
-    if (word != null) _announce('${dose.medication.name}, $word');
+    if (word != null) _announce('${dose.name}, $word');
   }
 
   Future<void> _undoDose(TodayDose dose) async {
+    if (dose.log.standing.length > 1 && !await _asksToUndoAll()) return;
     await ref.read(recordDoseOutcomeUseCaseProvider).undo(dose.medication, dose.log.standing);
     if (!mounted) return;
     _reload();
-    _announce('${dose.medication.name}, ${AppScope.of(context).strings.meds.dose_undone}');
+    _announce('${dose.name}, ${AppScope.of(context).strings.meds.dose_undone}');
+  }
+
+  /// Undoing what two phones logged makes the dose due again: it is asked
+  /// first.
+  Future<bool> _asksToUndoAll() async {
+    final s = AppScope.of(context);
+    final isSure = await showAppSheet<bool>(
+      context,
+      name: 'meds/dose_undo_all',
+      textDirection: s.dir,
+      builder: (_) => _UndoAllSheet(s: s),
+    );
+    return (isSure ?? false) && mounted;
+  }
+
+  Future<void> _wasOneDose(TodayDose dose) async {
+    await ref.read(recordDoseOutcomeUseCaseProvider).wasOneDose(dose.medication, dose.log.standing);
+    if (!mounted) return;
+    _reload();
+    _announce('${dose.name}, ${AppScope.of(context).strings.meds.dose_one}');
   }
 
   void _announce(String message) =>
@@ -146,17 +170,20 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
   // ── UI actions ───────────────────────────────────────────────────────────
 
   /// Taken / snooze / skip for a pending dose; for a logged one what was
-  /// logged, and undo. Both: the history, and Edit medication.
-  Future<void> _openDoseActions(UserId userId, TodayDose dose) async {
+  /// logged, and undo. Both: the history, and Edit medication. Without
+  /// own-cloud sync a logged dose goes straight to Edit.
+  Future<void> _openDoseActions(UserId userId, TodayDose dose, {required bool isSynced, SyncReview? asked}) async {
+    if (!isSynced && !dose.isPending) return _openEditMedication(userId, dose.medication);
     final s = AppScope.of(context);
     final picked = await showAppSheet<Object>(
       context,
       name: 'meds/dose_actions',
       textDirection: s.dir,
-      builder: (_) => _DoseActionSheet(s: s, dose: dose),
+      builder: (_) => _DoseActionSheet(s: s, dose: dose, isSynced: isSynced, asked: asked),
     );
     if (picked is DoseOutcome) await _recordDose(dose, picked);
     if (picked == _DoseActionSheet.undo) await _undoDose(dose);
+    if (picked == _DoseActionSheet.one) await _wasOneDose(dose);
     if (picked == _DoseActionSheet.edit && mounted) await _openEditMedication(userId, dose.medication);
     if (picked == _DoseActionSheet.history && mounted) await _openHistory(dose.medication.id);
   }
@@ -220,7 +247,8 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
         .reviews
         .where((r) => r.key.entity == 'medication' && r.profile == cloudId)
         .toList(growable: false);
-    final askedIds = asked.map((r) => r.key.itemId).toSet();
+    final askedOf = Map.fromEntries(asked.map((r) => MapEntry(r.key.itemId, r)));
+    final isSynced = ref.watch(syncedDoseRulesProvider);
     // The prescriptions row counts *prescriptions* still in force — not meds.
     final activeRxCount =
         (ref.watch(prescriptionListProvider).value ?? const <Prescription>[]).where((rx) => rx.isActive()).length;
@@ -432,6 +460,11 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
                     child: OwnSyncReviewCard(s: s, review: r),
                   ),
                 ),
+                OwnSyncSameMedicine(
+                  s: s,
+                  margin: const EdgeInsets.symmetric(horizontal: 20),
+                  onKeep: _reload,
+                ),
                 if (doses.isNotEmpty)
                   OwnSyncDoseWarning(s: s, margin: const EdgeInsetsDirectional.symmetric(horizontal: 20)),
 
@@ -447,14 +480,16 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
                 else
                   ...groups.expand((e) {
                     final (key, icon, list) = e;
+                    // Those logged outside the plan are not doses to take.
+                    final planned = list.where((d) => d.isInPlan).length;
                     return [
                       if (list.isNotEmpty) ...[
                         _GroupHead(
                           // Doses from noon on: "Evening" put 12:00 there.
                           label: key == 'morning' ? s.strings.meds.morning : s.strings.meds.sec_pm,
                           icon: icon,
-                          count: list.length,
-                          countLabel: s.strings.meds.dose_count(list.length),
+                          count: planned,
+                          countLabel: s.strings.meds.dose_count(planned),
                           ar: s.rtl,
                         ),
                         PCard(
@@ -476,8 +511,13 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
                                     first: e.$1 == 0,
                                     lead: kitCheck(med.id),
                                     trail: kitMore(label: med.name, onDelete: ask),
-                                    isAsked: askedIds.contains(med.id.value),
-                                    onTap: () => _openDoseActions(userId, e.$2),
+                                    asked: askedOf[med.id.value],
+                                    onTap: () => _openDoseActions(
+                                      userId,
+                                      e.$2,
+                                      isSynced: isSynced,
+                                      asked: askedOf[med.id.value],
+                                    ),
                                   ),
                                 );
                               }).toList(),
@@ -487,7 +527,8 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
                       ],
                     ];
                   }),
-                // Design: "Tap a medicine to edit it."
+                // Design: "Tap a medicine to edit it." With sync, the tap
+                // opens the dose.
                 if (userId != null && doses.isNotEmpty && !selecting)
                   Padding(
                     padding: const EdgeInsetsDirectional.fromSTEB(22, 12, 22, 0),
@@ -496,7 +537,10 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
                         Icon(LucideIcons.pencil, size: 13, color: ContrastPalette.of(context).textTertiary),
                         const SizedBox(width: 6),
                         Expanded(
-                          child: Text(s.strings.meds.med_edit_hint(s.gender), style: Typo.metaOf(context, ar: s.rtl)),
+                          child: Text(
+                            isSynced ? s.strings.meds.med_dose_hint(s.gender) : s.strings.meds.med_edit_hint(s.gender),
+                            style: Typo.metaOf(context, ar: s.rtl),
+                          ),
                         ),
                       ],
                     ),
@@ -540,7 +584,7 @@ class _GroupHead extends StatelessWidget {
     return Semantics(
       header: true,
       container: true,
-      label: '$label, $countLabel',
+      label: count == 0 ? label : '$label, $countLabel',
       excludeSemantics: true,
       child: Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(20, 20, 20, 10),
@@ -568,7 +612,7 @@ class _GroupHead extends StatelessWidget {
                 ),
               ),
             ),
-            Text('· $count', style: Typo.metaOf(context, ar: ar)),
+            Text(count == 0 ? '' : '· $count', style: Typo.metaOf(context, ar: ar)),
           ],
         ),
       ),
@@ -597,20 +641,24 @@ class _MedDoseRow extends StatelessWidget {
     required this.first,
     required this.lead,
     required this.trail,
-    required this.isAsked,
+    this.asked,
     this.onTap,
   });
   final PatientAppState s;
   final TodayDose dose;
 
-  /// Whether this medicine has two plans, of which one is still to be chosen.
-  final bool isAsked;
+  /// What sync asks about this medicine: which of two plans is right, or
+  /// whether to keep it.
+  final SyncReview? asked;
   final bool first;
 
   /// Select's tick box, and the row's `⋮` (design MedsScreen row).
   final Widget lead;
   final Widget trail;
   final VoidCallback? onTap;
+
+  /// Still open an hour after its time.
+  bool get _isLate => dose.isPending && DateTime.now().isAfter(dose.scheduledAt.add(const Duration(hours: 1)));
 
   @override
   Widget build(BuildContext context) {
@@ -621,31 +669,40 @@ class _MedDoseRow extends StatelessWidget {
       final logged? => (s.doseWord(logged), logged == DoseOutcome.taken ? PillKind.success : PillKind.neutral),
       // Unlogged and over an hour late reads as missed, not still due (the
       // night's doses said "due" all afternoon). Tapping still logs it.
-      _ when DateTime.now().isAfter(dose.scheduledAt.add(const Duration(hours: 1))) => (
-          s.strings.meds.dose_missed,
-          PillKind.neutral
+      // One that may be taken already is never called missed: that is how it
+      // is taken a second time.
+      _ when _isLate => (
+          dose.isMaybeTaken
+              ? s.strings.meds.dose_check(s.doseTimes([...dose.logged, ...dose.alike].map((d) => d.at)))
+              : s.strings.meds.dose_missed,
+          dose.isMaybeTaken ? PillKind.warn : PillKind.neutral
         ),
       _ => (s.strings.meds.due, PillKind.neutral),
     };
     final subtitle = [
       if (dose.doseAmount case final amount? when amount.isNotEmpty) amount,
       doseTime(dose.scheduledAt),
-    ].join(' · ');
+    ];
     // One node reads the whole row: medication, dose, time and its state in
     // words (the pill's colour alone says nothing), and "Controlled" where the
     // icon is the only other cue. The tick box, ⋮ and attribution chip stay
     // their own controls.
-    final notes = [...s.doseNotes(dose), if (isAsked) s.strings.own_sync.md_asked];
+    final notes = [
+      ...s.doseNotes(dose, isLate: _isLate),
+      if (asked case final asked?)
+        if (asked.deletedAt == null) s.strings.own_sync.md_asked else s.strings.own_sync.md_deleted,
+    ];
     final spoken = [
-      med.name,
-      subtitle.replaceAll(' · ', ', '),
+      dose.name,
+      ...subtitle,
       label,
       if (med.isControlled) s.strings.meds.controlled,
       ...notes,
     ].join(', ');
     // Large text: the status pill goes under the dose, so the name, dose and
     // time keep the row's width to wrap in.
-    final large = BalsmWindow.isLargeText(context);
+    // So does one that is a sentence.
+    final large = BalsmWindow.isLargeText(context) || (_isLate && dose.isMaybeTaken);
     final status = ExcludeSemantics(child: Pill(label, kind: kind, ar: s.rtl));
 
     return Semantics(
@@ -679,13 +736,13 @@ class _MedDoseRow extends StatelessWidget {
                   children: [
                     ExcludeSemantics(
                       child: Text(
-                        med.name,
+                        dose.name,
                         style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                       ),
                     ),
                     ExcludeSemantics(
                       child: Text(
-                        subtitle,
+                        subtitle.map(s.isolate).join(' · '),
                         style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
                       ),
                     ),
@@ -931,55 +988,36 @@ class _SheetButton extends StatelessWidget {
   }
 }
 
-// ── What was logged for a dose, in words ─────────────────────────────────────
-
-extension _DoseWords on PatientAppState {
-  String doseWord(DoseOutcome outcome) => switch (outcome) {
-        DoseOutcome.taken => strings.meds.taken,
-        DoseOutcome.skipped => strings.meds.dose_skipped,
-        DoseOutcome.snoozed => strings.meds.dose_snoozed,
-        DoseOutcome.missed || DoseOutcome.correction => strings.meds.dose_missed,
-      };
-
-  /// What one word for a dose would hide: that the phones do not agree, that
-  /// it was logged twice, and doses taken outside the medicine's times.
-  List<String> doseNotes(TodayDose dose) {
-    final m = strings.meds;
-    final sep = strings.own_sync.comma;
-    final standing = dose.log.standing;
-    return [
-      if (dose.log.isDisputed)
-        m.dose_differs(standing.map((e) => '${doseWord(e.outcome)} ${doseTime(e.recordedAt)}').join(sep))
-      else if (dose.log.isTakenTwice)
-        m.dose_twice(standing.map((e) => doseTime(e.recordedAt)).join(sep)),
-      if (!dose.isInPlan) m.dose_off_plan,
-      if (dose.logged.isNotEmpty && dose.log.outcome != DoseOutcome.taken)
-        m.dose_also(dose.logged.map(doseTime).join(sep)),
-    ];
-  }
-}
-
 // ── Dose action sheet (taken / skip / snooze, or undo) ───────────────────────
 
 class _DoseActionSheet extends StatelessWidget {
-  const _DoseActionSheet({required this.s, required this.dose});
+  const _DoseActionSheet({required this.s, required this.dose, required this.isSynced, this.asked});
 
   /// Popped when the patient picks Edit medication instead of an outcome.
   static const edit = #edit;
 
   /// Popped for "it was not logged", and for the medicine's dose history.
   static const undo = #undo;
+
+  /// Popped for "it was one dose", logged on two phones.
+  static const one = #one;
   static const history = #history;
   final PatientAppState s;
   final TodayDose dose;
 
-  /// What the patient can say of the dose. Phones that do not agree: which of
-  /// them is right. Taken is only undone, so that a tap by mistake cannot turn
+  /// Whether what was logged is shown and can be changed here.
+  final bool isSynced;
+
+  /// What sync asks about the medicine.
+  final SyncReview? asked;
+
+  /// What the patient can say of the dose. Phones that do not agree may both
+  /// be wrong: taken and skipped are always there. Taken is only undone, so that a tap by mistake cannot turn
   /// it into another.
   Iterable<DoseOutcome> get _answers {
     const all = [DoseOutcome.taken, DoseOutcome.snoozed, DoseOutcome.skipped];
     final said = dose.log.standing.map((e) => e.outcome).toSet();
-    if (dose.log.isDisputed) return all.where(said.contains);
+    if (dose.log.isDisputed) return all.where((o) => o != DoseOutcome.snoozed || said.contains(o));
     return dose.log.outcome == DoseOutcome.taken ? const [] : all.where((o) => !said.contains(o));
   }
 
@@ -989,15 +1027,16 @@ class _DoseActionSheet extends StatelessWidget {
     final ink = Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary);
     return _SheetChrome(
       s: s,
-      title: dose.medication.name,
+      title: dose.name,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             [
               if (dose.isInPlan) m.med_scheduled else m.dose_off_plan,
-              doseTime(dose.scheduledAt),
-              if (dose.doseAmount case final amount? when amount.isNotEmpty) amount,
+              s.isolate(doseTime(dose.scheduledAt)),
+              if (isSynced)
+                if (dose.doseAmount case final amount? when amount.isNotEmpty) s.isolate(amount),
             ].join(' · '),
             style: ink,
           ),
@@ -1005,19 +1044,25 @@ class _DoseActionSheet extends StatelessWidget {
             (e) => Padding(
               padding: const EdgeInsetsDirectional.only(top: 4),
               child: Text(
-                m.dose_logged_at(s.doseWord(e.outcome), doseTime(e.recordedAt)),
+                [
+                  m.dose_logged_at(s.doseWord(e.outcome), s.isolate(doseTime(e.recordedAt))),
+                  if (e.loggedDose case final amount? when amount != dose.doseAmount) s.isolate(amount),
+                ].join(' · '),
                 style: ink.copyWith(color: AppColors.textPrimary),
               ),
             ),
           ),
-          if (dose.logged.isNotEmpty && dose.log.outcome != DoseOutcome.taken)
+          if (dose.name != dose.medication.name)
             Padding(
               padding: const EdgeInsetsDirectional.only(top: 4),
-              child: Text(
-                m.dose_also(dose.logged.map(doseTime).join(s.strings.own_sync.comma)),
-                style: ink.copyWith(color: AppColors.textPrimary, fontWeight: FontWeight.w700),
-              ),
+              child: Text(m.dose_now_called(dose.medication.name), style: ink.copyWith(color: AppColors.textPrimary)),
             ),
+          ...[...s.takenNotes(dose), if (asked case final asked?) s.askedThere(asked)].map(
+            (note) => Padding(
+              padding: const EdgeInsetsDirectional.only(top: 4),
+              child: Text(note, style: ink.copyWith(color: AppColors.textPrimary, fontWeight: FontWeight.w700)),
+            ),
+          ),
           if (dose.log.isDisputed)
             Padding(
               padding: const EdgeInsetsDirectional.only(top: 10),
@@ -1053,28 +1098,77 @@ class _DoseActionSheet extends StatelessWidget {
               },
             ),
           ),
+          if (_answers.contains(DoseOutcome.snoozed))
+            Padding(
+              padding: const EdgeInsetsDirectional.only(bottom: 14),
+              child: Text(m.dose_no_ring, style: ink),
+            ),
+          if (dose.log.isTakenTwice && !dose.log.isDisputed) ...[
+            _SheetButton(
+              s: s,
+              label: m.dose_one,
+              icon: LucideIcons.check,
+              onTap: () => Navigator.pop(context, one),
+            ),
+            const SizedBox(height: 10),
+          ],
           if (!dose.isPending) ...[
             _SheetButton(
               s: s,
-              label: m.dose_undo,
+              label: dose.log.standing.length > 1 ? m.dose_undo_both : m.dose_undo,
               icon: LucideIcons.undo2,
               onTap: () => Navigator.pop(context, undo),
             ),
             const SizedBox(height: 10),
           ],
-          _SheetButton(
-            s: s,
-            label: m.dose_history,
-            icon: LucideIcons.history,
-            onTap: () => Navigator.pop(context, history),
-          ),
-          const SizedBox(height: 10),
+          if (isSynced) ...[
+            _SheetButton(
+              s: s,
+              label: m.dose_history,
+              icon: LucideIcons.history,
+              onTap: () => Navigator.pop(context, history),
+            ),
+            const SizedBox(height: 10),
+          ],
           _SheetButton(
             s: s,
             label: m.med_edit_title,
             icon: LucideIcons.pencil,
             onTap: () => Navigator.pop(context, edit),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Undo both entries?": pops true when the patient is sure.
+class _UndoAllSheet extends StatelessWidget {
+  const _UndoAllSheet({required this.s});
+  final PatientAppState s;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = s.strings.meds;
+    return _SheetChrome(
+      s: s,
+      title: m.dose_undo_both_t,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            m.dose_undo_both_b,
+            style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
+          ),
+          const SizedBox(height: 16),
+          _SheetButton(
+            s: s,
+            label: m.dose_undo_both,
+            icon: LucideIcons.undo2,
+            onTap: () => Navigator.pop(context, true),
+          ),
+          const SizedBox(height: 10),
+          _SheetButton(s: s, label: s.strings.common.cancel, onTap: () => Navigator.pop(context, false)),
         ],
       ),
     );

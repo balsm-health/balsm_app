@@ -217,7 +217,7 @@ class RecordingSync extends OwnSyncController {
   Future<void> answerDeletion(SyncReview review, {required bool keep}) => _ask('keep $keep');
   @override
   Future<void> answerReview(SyncReview review, Map<String, ReviewVersion> use) =>
-      _ask('use ${use.values.single.value.values.join(', ')}');
+      _ask('use ${use.values.map((v) => v.value.values.join(', ')).join(' + ')}');
   @override
   Future<void> carryOn() => _ask('carry on');
   @override
@@ -254,13 +254,14 @@ class SyncScreen {
     AppDatabase? db,
     int fileBytes = 0,
     bool isOnMobileData = false,
+    bool isSyncOn = true,
     List<Override> overrides = const [],
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final s = PatientAppState()
-      ..attachFlags(flagsWith({AppFlags.cloudBackup: true, AppFlags.ownCloudSync: true}))
+      ..attachFlags(flagsWith({AppFlags.cloudBackup: true, AppFlags.ownCloudSync: isSyncOn}))
       ..lang = lang;
     await s.backup.setTarget(backup ?? BackupTarget.drive);
     await s.backup.setEnabled(backup != null);
@@ -273,6 +274,7 @@ class SyncScreen {
       retry: noProviderRetry,
       overrides: [
         backupPrefsProvider.overrideWith((_) => s.backup),
+        featureFlagsProvider.overrideWithValue(s.flags),
         ownSyncProvider.overrideWith(() => sync),
         selfProfileIdProvider.overrideWith((_) => selfId),
         accountSummaryProvider.overrideWith((_) => null),

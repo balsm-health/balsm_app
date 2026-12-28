@@ -273,7 +273,8 @@ class SyncFiles {
 
   /// Fetches the files of [wanted] that this phone lacks, and those of kinds
   /// that do not sync any more before they leave the cloud. What it has under
-  /// another record is copied.
+  /// another record is copied. One over [kSyncFileLimit] that an earlier Balsm
+  /// sent comes too: it may be the only copy there is.
   Future<void> fetch(List<WantedFile> wanted) async {
     final here = await _presence.here();
     final tags = {
@@ -283,7 +284,7 @@ class SyncFiles {
     final recent = await _refs.triedSince(_now().subtract(_patience));
     final objects = (await _objects.all()).groupListsBy((o) => o.tag);
     final lacking = (await _presence.lacking(here))
-        .where((r) => r.size <= kSyncFileLimit && tags.containsKey(r.hash) && !recent.contains(r.path))
+        .where((r) => tags.containsKey(r.hash) && !recent.contains(r.path))
         .where((r) => here.containsKey(r.hash) || objects.containsKey(tags[r.hash]))
         .sortedBy<num>((r) => r.size);
     await Future.forEach(lacking.indexed, (l) async {
@@ -363,11 +364,15 @@ class SyncFiles {
     ).get();
     final there = (await _objects.all()).map((o) => o.tag).toSet();
     final lacking = (await _presence.lacking(await _presence.here()))
-        .where((r) => r.size <= kSyncFileLimit && (r.problem == null || r.problem == FileProblem.nowhere));
+        .where((r) => r.problem == null || r.problem == FileProblem.nowhere);
     final tags = Map.fromEntries(
       await inTurn(lacking, (r) async => MapEntry(r.hash, await fileTagOf(_keys, r.hash))),
     );
-    await _refs.setNowhere(lacking, isThere: (r) => clouds.length > 1 || there.contains(tags[r.hash]));
+    await _refs.setNowhere(
+      lacking,
+      // One too large was hardly ever sent: only what was seen counts.
+      isThere: (r) => there.contains(tags[r.hash]) || (clouds.length > 1 && r.size <= kSyncFileLimit),
+    );
   }
 
   // Removing.

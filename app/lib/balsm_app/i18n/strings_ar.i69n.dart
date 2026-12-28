@@ -2724,9 +2724,9 @@ class MedsStrings_ar extends MedsStrings {
   String med_count(int n) =>
       "${_plural(n, one: 'دواء واحد', two: 'دواءين', few: '$n أدوية', many: '$n دواءً', other: '$n دواء')}";
   String get med_del_body_one =>
-      "سيُزال من جدولك اليومي وتتوقف تذكيراته. لا يمكن التراجع عن ذلك.";
+      "سيُزال من جدولك اليومي. لا يمكن التراجع عن ذلك.";
   String get med_del_body_n =>
-      "ستُزال من جدولك اليومي وتتوقف تذكيراتها. لا يمكن التراجع عن ذلك.";
+      "ستُزال من جدولك اليومي. لا يمكن التراجع عن ذلك.";
   String rx_count(int n) =>
       "${_plural(n, one: 'وصفة واحدة', two: 'وصفتين', few: '$n وصفات', many: '$n وصفة', other: '$n وصفة')}";
   String get rx_del_body_one => "ستُحذف من هذا الجهاز. لا يمكن التراجع عن ذلك.";
@@ -2766,13 +2766,17 @@ class MedsStrings_ar extends MedsStrings {
   String member_meds_empty_h(Gender gender, String name) => "${_select(gender, {
             'female': 'أضيفي',
             'other': 'أضف'
-          })} أدوية $name ومواعيدها، وسيذكّرك بلسم بها حتى دون إنترنت.";
+          })} أدوية $name ومواعيدها لتظهر جرعات كل يوم هنا، حتى دون إنترنت.";
   String get med_edit_title => "تعديل الدواء";
   String get med_save_changes => "حفظ التعديلات";
   String get med_changes_saved => "تم حفظ التعديلات";
   String med_edit_hint(Gender gender) =>
       "اضغط${_select(gender, {'female': 'ي', 'other': ''})} على دواء لتعديله.";
   String get controlled => "دواء خاضع للرقابة";
+  String med_dose_hint(Gender gender) => "اضغط${_select(gender, {
+            'female': 'ي',
+            'other': ''
+          })} على جرعة لتسجيلها أو لتعديل الدواء.";
   String dose_count(int n) =>
       "${_plural(n, one: 'جرعة واحدة', two: 'جرعتين', few: '$n جرعات', many: '$n جرعة', other: '$n جرعة')}";
   String adherence_a11y(int taken, String doses) =>
@@ -2795,6 +2799,18 @@ class MedsStrings_ar extends MedsStrings {
   String get dose_off_plan => "مسجلة خارج مواعيدها";
   String dose_also(String times) => "مسجل كمأخوذ اليوم أيضًا: $times";
   String dose_logged_at(String what, String time) => "$what، سُجل الساعة $time";
+  String dose_check(String times) => "يلزم التحقق: مسجل الساعة $times";
+  String dose_same(String what, String times) =>
+      "$what مسجل كمأخوذ اليوم: $times";
+  String dose_done(String times) => "مسجل كمأخوذ الساعة $times";
+  String get dose_another => "جرعة أخرى؟";
+  String dose_now_called(String name) => "اسمه الآن: $name";
+  String get dose_one => "كانت جرعة واحدة";
+  String get dose_undo_both => "التراجع عن الاثنتين";
+  String get dose_undo_both_t => "التراجع عن التسجيلين؟";
+  String get dose_undo_both_b =>
+      "ستظهر هذه الجرعة غير مأخوذة، ويحين موعدها من جديد.";
+  String get dose_no_ring => "لا يصدر بلسم تنبيهًا، ولن يذكّرك بهذه الجرعة.";
   String get dose_undo => "تراجع، الجرعة غير مسجلة";
   String get dose_undone => "لم تعد مسجلة";
   String get dose_history => "سجل الجرعات";
@@ -3001,6 +3017,8 @@ class MedsStrings_ar extends MedsStrings {
         return med_edit_hint;
       case 'controlled':
         return controlled;
+      case 'med_dose_hint':
+        return med_dose_hint;
       case 'dose_count':
         return dose_count;
       case 'adherence_a11y':
@@ -3035,6 +3053,26 @@ class MedsStrings_ar extends MedsStrings {
         return dose_also;
       case 'dose_logged_at':
         return dose_logged_at;
+      case 'dose_check':
+        return dose_check;
+      case 'dose_same':
+        return dose_same;
+      case 'dose_done':
+        return dose_done;
+      case 'dose_another':
+        return dose_another;
+      case 'dose_now_called':
+        return dose_now_called;
+      case 'dose_one':
+        return dose_one;
+      case 'dose_undo_both':
+        return dose_undo_both;
+      case 'dose_undo_both_t':
+        return dose_undo_both_t;
+      case 'dose_undo_both_b':
+        return dose_undo_both_b;
+      case 'dose_no_ring':
+        return dose_no_ring;
       case 'dose_undo':
         return dose_undo;
       case 'dose_undone':
@@ -3119,7 +3157,7 @@ class OnboardingStrings_ar extends OnboardingStrings {
   const OnboardingStrings_ar(this._parent) : super(_parent);
   String get w_title => "صحتك، دائمًا قريبة.";
   String get w_sub =>
-      "متابعة يومية، تذكير بالدواء، ورسوم بيانية — محفوظة على هاتفك، وتُزامَن عند رغبتك.";
+      "متابعة يومية، مواعيد الأدوية، ورسوم بيانية — محفوظة على هاتفك، وتُزامَن عند رغبتك.";
   String get w_create => "إنشاء حساب";
   String get w_device => "استخدمه على هذا الجهاز فقط";
   String get w_signin => "تسجيل الدخول";
@@ -7295,7 +7333,7 @@ class MaintenanceStrings_ar extends MaintenanceStrings {
   String get paused_for_now => "متوقف مؤقتًا";
   String get ok_view => "عرض سجلاتك وأدويتك ونتائجك";
   String get ok_card => "بطاقة الطوارئ ورمز QR";
-  String get ok_reminders => "تذكيرات الأدوية على هاتفك";
+  String get ok_doses => "مواعيد أدويتك وجرعاتها على هاتفك";
   String get paused_log => "إضافة القياسات والسجلات والأدوية";
   String get paused_sync => "المزامنة والمشاركة مع الأطباء";
   String get paused_signin => "تسجيل الدخول وإنشاء حسابات جديدة";
@@ -7357,8 +7395,8 @@ class MaintenanceStrings_ar extends MaintenanceStrings {
         return ok_view;
       case 'ok_card':
         return ok_card;
-      case 'ok_reminders':
-        return ok_reminders;
+      case 'ok_doses':
+        return ok_doses;
       case 'paused_log':
         return paused_log;
       case 'paused_sync':
@@ -7523,8 +7561,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get file_not_here => "هذا الملف ليس على هذا الهاتف.";
   String get file_nowhere =>
       "هذا الملف ليس على هذا الهاتف، ولا في سحابتك. ربما ما زال على الهاتف الذي أُضيف منه.";
-  String file_away_n(int n, int total) =>
-      "$n من $total من الملفات لم يصل إلى هذا الهاتف بعد. يصل عند المزامنة.";
+  String file_away_n(int n, String which, int total) =>
+      "${_plural(n, one: 'الملف', two: 'الملفان', few: 'الملفات', many: 'الملفات', other: 'الملفات')} $which من $total: لا تتوفر على هذا الهاتف بعد. تصل عند المزامنة.";
   String file_which(int n, String which, int total, String words) =>
       "${_plural(n, one: 'الملف', two: 'الملفان', few: 'الملفات', many: 'الملفات', other: 'الملفات')} $which من $total: $words";
   String get photo_replace =>
@@ -7556,6 +7594,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
       "ستتم مزامنة «$kind» مع $cloud $who.";
   String ed_off(String kind, String cloud, String who) =>
       "ستتوقف مزامنة «$kind» مع $cloud $who.";
+  String get ed_off_files =>
+      "تحتفظ هواتفك الأخرى بالملفات التي وصلتها. ليصلها الباقي، تلزم مزامنة بلسم على كل منها قبل الحفظ.";
   String ed_stays(String cloud) => "ولا يتغيّر شيء في $cloud.";
   String ed_who(String names) => "لـ $names";
   String get ed_who_all => "لكل ملف بلا اختيار خاص";
@@ -7839,6 +7879,17 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get md_open => "بلا تاريخ انتهاء";
   String md_note(String note) => "ملاحظة: $note";
   String get md_asked => "له نسختان. يلزم اختيار الصحيحة أعلاه.";
+  String get md_asked_there =>
+      "لهذا الدواء نسختان. يلزم اختيار الصحيحة في شاشة الأدوية.";
+  String get md_deleted =>
+      "حُذف من هاتف. يلزم اختيار الاحتفاظ به أو حذفه أعلاه.";
+  String get md_deleted_there =>
+      "حُذف من هاتف. يلزم اختيار الاحتفاظ به أو حذفه في شاشة الأدوية.";
+  String get md_same_t => "الدواء نفسه مرتان؟";
+  String md_same_b(String name) =>
+      "«$name» في قائمتك أكثر من مرة، ربما أُدخل على هاتفين. عند الاحتفاظ بواحد يتوقف الباقي، وتبقى جرعاته في السجل.";
+  String get md_same_keep => "الاحتفاظ بهذا فقط";
+  String get md_same_all => "الاحتفاظ بها كلها";
   String md_stale(String when) => "آخر مزامنة $when";
   String get md_never => "لم تتم المزامنة على هذا الهاتف بعد";
   String get md_stale_body => "ربما تنقص جرعات سُجلت على هاتفك الآخر.";
@@ -8111,6 +8162,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return ed_on;
       case 'ed_off':
         return ed_off;
+      case 'ed_off_files':
+        return ed_off_files;
       case 'ed_stays':
         return ed_stays;
       case 'ed_who':
@@ -8539,6 +8592,20 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return md_note;
       case 'md_asked':
         return md_asked;
+      case 'md_asked_there':
+        return md_asked_there;
+      case 'md_deleted':
+        return md_deleted;
+      case 'md_deleted_there':
+        return md_deleted_there;
+      case 'md_same_t':
+        return md_same_t;
+      case 'md_same_b':
+        return md_same_b;
+      case 'md_same_keep':
+        return md_same_keep;
+      case 'md_same_all':
+        return md_same_all;
       case 'md_stale':
         return md_stale;
       case 'md_never':

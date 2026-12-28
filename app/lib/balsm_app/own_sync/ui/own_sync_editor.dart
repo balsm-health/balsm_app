@@ -307,6 +307,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
                       next == null ? t.ed_remove(s.cloudName(c)) : t.ed_remove_after(s.cloudName(c), s.cloudName(next)),
                 ),
               ),
+              if (fileBytes > 0 && leaving.isNotEmpty) _Note(s: s, icon: LucideIcons.paperclip, text: t.ed_off_files),
               OwnSyncProgressCard(s: s),
               if (view.error case final error?)
                 _Note(s: s, icon: LucideIcons.circleAlert, isDanger: true, isSpoken: true, text: error),

@@ -1,1 +1,0 @@
-Tapping a logged dose now shows when it was logged, lets you undo it, and opens the medicine's dose history. A snoozed or skipped dose can be marked taken ([#230](https://github.com/balsm-health/balsm_app/pull/230))

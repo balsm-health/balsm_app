@@ -62,7 +62,7 @@ class OwnSyncFileNote extends ConsumerWidget {
     final t = s.strings.own_sync;
     final total = paths.length;
     if (total == 1) return standing.words(s);
-    if (standing == FileStanding.notHereYet) return t.file_away_n(numbers.length, total);
+    if (standing == FileStanding.notHereYet) return t.file_away_n(numbers.length, numbers.join(t.comma), total);
     return t.file_which(numbers.length, numbers.join(t.comma), total, standing.words(s));
   }
 }

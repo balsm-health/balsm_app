@@ -220,6 +220,19 @@ class OwnSync {
         : chosen;
   }
 
+  /// Whether "Sync now" could bring files that only [cloud] has. Not where the
+  /// copy cannot be opened or reached at all.
+  bool mayStillGetFiles(StorageTarget cloud) =>
+      isAllowed &&
+      !const {
+        OwnSyncState.needsPassword,
+        OwnSyncState.appTooOld,
+        OwnSyncState.copyGone,
+        OwnSyncState.signedOut,
+        OwnSyncState.otherAccount,
+        OwnSyncState.notFoundHere,
+      }.contains(cloudState(cloud));
+
   /// What holds up [kinds] in [cloud] for [profiles] (empty: everyone), chosen
   /// there or not; null when nothing does.
   OwnSyncState? holdUpOf(StorageTarget cloud, Iterable<SyncKind> kinds, Set<String> profiles) {

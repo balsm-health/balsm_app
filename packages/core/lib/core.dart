@@ -130,6 +130,7 @@ export 'src/kit/status_screen.dart';
 export 'src/kit/theme.dart';
 export 'src/localization/core_messages.dart' show coreMessagesOf;
 export 'src/localization/country_registry.dart';
+export 'src/localization/isolated.dart';
 export 'src/localization/localization_util.dart';
 export 'src/localization/reference_l10n.dart';
 export 'src/localization/translation_catalog.dart';

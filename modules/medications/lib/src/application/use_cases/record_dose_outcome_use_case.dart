@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -24,7 +25,8 @@ class RecordDoseOutcomeUseCase {
 
   /// [medication] as the patient saw it: the entry keeps its name and amount.
   /// [seen]: the entries for this dose that were on the screen, which this one
-  /// answers. What the patient did not see stays beside it.
+  /// answers. What the patient did not see stays beside it. One of them that
+  /// says the same stays as it is, with its time: only the others are undone.
   Future<DoseEvent> call({
     required Medication medication,
     required DateTime scheduledAt,
@@ -33,6 +35,11 @@ class RecordDoseOutcomeUseCase {
     DoseEventId? parentEventId,
     List<DoseEvent> seen = const [],
   }) async {
+    final same = outcome == DoseOutcome.snoozed ? null : seen.firstWhereOrNull((e) => e.outcome == outcome);
+    if (same != null) {
+      await undo(medication, seen.where((e) => e.outcome != outcome));
+      return same;
+    }
     final event = await _append(
       medication: medication,
       scheduledAt: scheduledAt,
@@ -43,6 +50,11 @@ class RecordDoseOutcomeUseCase {
     await undo(medication, seen.skip(1));
     return event;
   }
+
+  /// Two phones logged one dose: the first of [entries] stays, with the time
+  /// the medicine was taken at.
+  Future<void> wasOneDose(Medication medication, Iterable<DoseEvent> entries) =>
+      undo(medication, entries.sorted((a, b) => a.recordedAt.compareTo(b.recordedAt)).skip(1));
 
   /// Takes back [entries]: the dose is as if they were never logged. They stay
   /// in the history.

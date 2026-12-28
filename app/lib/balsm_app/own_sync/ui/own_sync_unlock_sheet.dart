@@ -83,7 +83,7 @@ Future<bool> startOwnSyncAgain(
     s,
     cloud,
     ({required losesFiles}) => controller.startAgain(cloud, password: password, losesFiles: losesFiles),
-    canGetFirst: ref.read(ownSyncProvider).isAllowed,
+    canGetFirst: ref.read(ownSyncProvider).mayStillGetFiles(cloud),
   );
   if (!isDone) return false;
   if (context.mounted && s.backup.active) await keepOwnSyncPassword(ref, s, password);

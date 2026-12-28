@@ -176,13 +176,15 @@ final List<SyncEntity> kSyncEntities = List.unmodifiable(<SyncEntity>[
     table: 'medications',
     kindOf: (_) => SyncKind.meds,
     profileSql: _ownProfile,
-    groups: [
-      const SyncGroup(
+    groups: const [
+      SyncGroup(
         'plan',
         ['name', 'dose_amount', 'schedule_type', 'schedule_config', 'start_date', 'end_date', 'is_controlled'],
         rule: GroupRule.review,
       ),
-      SyncGroup.field('notes'),
+      // "Two tablets" is about the plan it was written for: of two notes, too,
+      // the patient says which is right.
+      SyncGroup('notes', ['notes'], rule: GroupRule.review),
     ],
     deletion: DeletionRule.keepEdited,
     localColumns: _idAndOwner,

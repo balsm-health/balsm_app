@@ -211,7 +211,7 @@ class _OwnSyncCloudSectionState extends ConsumerState<OwnSyncCloudSection> {
           ({required losesFiles}) =>
               isHere ? c.stopHere(cloud, losesFiles: losesFiles) : c.deleteCopy(cloud, losesFiles: losesFiles),
           isCopyKept: isHere,
-          canGetFirst: ref.read(ownSyncProvider).isAllowed,
+          canGetFirst: ref.read(ownSyncProvider).mayStillGetFiles(cloud),
         );
         if (isDone) _say(isHere ? t.cl_stopped : t.cl_deleted);
       },

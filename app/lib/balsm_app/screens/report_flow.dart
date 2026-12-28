@@ -15,11 +15,13 @@ import '../app_state.dart';
 import '../flags.dart';
 import '../kit.dart';
 import '../maintenance/maintenance_guard.dart';
+import '../own_sync/own_sync_controller.dart';
 import '../own_sync/ui/own_sync_dose_warning.dart';
 import '../own_sync/ui/own_sync_texts.dart';
 import '../responsive.dart';
 import '../routes.dart';
 import '../vault/vault_blob.dart';
+import '../widgets/dose_words.dart';
 import 'check_in_draft.dart';
 import 'checkin_shared.dart';
 import 'metric_log.dart';
@@ -107,6 +109,15 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
   // Refreshed each build from the reactive providers.
   List<Medication> _meds = const [];
   List<String> _steps = const [];
+
+  /// Medicines that were logged as taken before this check-in was stored.
+  Set<MedicationId> _doneBefore = const {};
+
+  /// The day the check-in is for.
+  DateTime get _day => DateUtils.dateOnly(_draft.recordedAt(DateTime.now()));
+
+  /// What was taken that day, as far as it was read.
+  List<TakenDose> _takenOnDay() => ref.read(takenDosesProvider(_day)).value ?? const [];
 
   /// Steps marked "I didn't measure this today", from the draft.
   Set<String> _skipped = const {};
@@ -263,6 +274,8 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
     final save = ref.read(saveCheckInUseCaseProvider);
     final recordDose = ref.read(recordDoseOutcomeUseCaseProvider);
     final meds = _meds;
+    final isSynced = ref.read(syncedDoseRulesProvider);
+    _doneBefore = isSynced ? _takenOnDay().map((d) => d.medication.id).toSet() : const {};
     setState(() => saving = true);
     // `canFinish` already gates this button on the reactive
     // currentProfileIdProvider, but that read is a snapshot of whatever
@@ -295,7 +308,8 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
       if (outcome == null) continue;
       await recordDose.call(
         medication: med,
-        scheduledAt: now,
+        // A check-in for another day, or an earlier hour, logs its doses then.
+        scheduledAt: isSynced ? draft.recordedAt(now) : now,
         outcome: outcome,
       );
     }
@@ -303,7 +317,8 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
     if (!mounted) return;
     ref
       ..invalidate(medicationListProvider)
-      ..invalidate(todayDosesProvider);
+      ..invalidate(todayDosesProvider)
+      ..invalidate(takenDosesProvider);
     setState(() {
       saving = false;
       submitted = true;
@@ -521,7 +536,7 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
           else
             _title(s.strings.checkin.q_med_t(s.gender), s.strings.checkin.q_med_h(s.gender)),
           OwnSyncDoseWarning(s: s, margin: const EdgeInsetsDirectional.only(bottom: 16)),
-          ..._meds.map((m) => _MedCheck(s: s, form: _form, medication: m)),
+          ..._meds.map((m) => _MedCheck(s: s, form: _form, medication: m, day: _day)),
         ],
       );
     }
@@ -571,12 +586,15 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
 /// One medication on the meds step: tap to mark it taken (again to clear),
 /// or "Skip" to mark it skipped. The mark lives in the check-in's draft.
 class _MedCheck extends ConsumerWidget {
-  const _MedCheck({required this.s, required this.form, required this.medication});
+  const _MedCheck({required this.s, required this.form, required this.medication, required this.day});
   final PatientAppState s;
 
   /// The check-in's [checkInDraftProvider] key.
   final Object form;
   final Medication medication;
+
+  /// The day the check-in is for.
+  final DateTime day;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -584,20 +602,35 @@ class _MedCheck extends ConsumerWidget {
     final mark = ref.watch(checkInDraftProvider(form).select((d) => d.medMarks[m.id.value]));
     final taken = mark == DoseOutcome.taken;
     final skipped = mark == DoseOutcome.skipped;
-    final subtitle = m.doseAmount;
-    // What is logged already, so that one dose is not logged as two.
-    final logged = (ref.watch(todayDosesProvider).value ?? const <TodayDose>[])
-        .where((d) => d.medication == m && d.log.outcome == DoseOutcome.taken)
-        .map((d) => doseTime(d.scheduledAt));
-    final already = logged.isEmpty ? null : s.strings.meds.dose_also(logged.join(s.strings.checkin.list_sep));
+    final amount = m.doseAmount ?? '';
+    // What is logged already, so that one dose is not logged as two. Not
+    // without own-cloud sync, where one phone knows of every dose.
+    final day = ref.watch(syncedDoseRulesProvider)
+        ? ref.watch(takenDosesProvider(this.day)).value ?? const <TakenDose>[]
+        : const <TakenDose>[];
+    final own = day.where((d) => d.medication.id == m.id);
+    final asked = ref.watch(
+      ownSyncProvider.select(
+        (v) => v.reviews.where((r) => r.key.entity == 'medication' && r.key.itemId == m.id.value).firstOrNull,
+      ),
+    );
+    final notes = [
+      if (own.isNotEmpty) s.strings.meds.dose_done(s.doseTimes(own.map((d) => d.at))),
+      ...day.where((d) => d.medication.id != m.id && d.isNamedLike(m)).map(s.alikeNote),
+      if (asked != null) s.askedThere(asked),
+    ];
     final drafts = ref.read(checkInDraftProvider(form).notifier);
+    final isAgain = ref.watch(checkInDraftProvider(form).select((d) => d.again.contains(m.id.value)));
+    if (own.isNotEmpty && !isAgain) {
+      return _MedDone(s: s, name: m.name, notes: notes, onAgain: () => drafts.askAgain(m.id.value));
+    }
     // One checkbox per medication — its name, dose and whether it was skipped
     // in words — with "Skip" as its own button beside it.
     final spoken = [
       m.name,
-      if (subtitle != null && subtitle.isNotEmpty) subtitle,
+      if (amount.isNotEmpty) amount,
       if (skipped) s.strings.meds.skipped,
-      if (already != null) already,
+      ...notes,
     ].join(s.strings.checkin.list_sep);
     // Large text: the skip control goes under the name, which keeps the
     // card's width — a medicine's name is never squeezed to a few letters.
@@ -680,13 +713,14 @@ class _MedCheck extends ConsumerWidget {
                               style: Typo.body(ar: s.rtl)
                                   .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                             ),
-                            if (subtitle != null && subtitle.isNotEmpty)
+                            if (amount.isNotEmpty)
                               Text(
-                                subtitle,
+                                s.isolate(amount),
                                 style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
                               ),
-                            if (already != null)
-                              Text(already, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textPrimary)),
+                            ...notes.map(
+                              (n) => Text(n, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textPrimary)),
+                            ),
                           ],
                         ),
                       ),
@@ -704,6 +738,76 @@ class _MedCheck extends ConsumerWidget {
   }
 }
 
+/// A medicine that was logged as taken that day: done, with when it was, and
+/// another dose only when it is asked for.
+class _MedDone extends StatelessWidget {
+  const _MedDone({required this.s, required this.name, required this.notes, required this.onAgain});
+  final PatientAppState s;
+  final String name;
+  final List<String> notes;
+  final VoidCallback onAgain;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        decoration: BoxDecoration(
+          color: AppColors.hueMint50,
+          borderRadius: BorderRadius.circular(AppRadii.lg),
+          border: Border.all(color: AppColors.hueMint, width: ContrastPalette.of(context).outline(1.5)),
+        ),
+        child: Row(
+          children: [
+            const ExcludeSemantics(child: Icon(LucideIcons.circleCheck, size: 26, color: AppColors.hueMint600)),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  MergeSemantics(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          style:
+                              Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                        ),
+                        ...notes.map(
+                          (n) => Text(n, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textPrimary)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Semantics(
+                    button: true,
+                    label: '${s.strings.meds.dose_another} $name',
+                    excludeSemantics: true,
+                    onTap: onAgain,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: onAgain,
+                      child: MinTapTarget(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          widthFactor: 1,
+                          child: Text(
+                            s.strings.meds.dose_another,
+                            style: Typo.bodySm(ar: s.rtl)
+                                .copyWith(fontWeight: FontWeight.w700, color: AppColors.hueMintInk),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
 // ── Summary ──────────────────────────────────────────────────
 class _Summary extends StatelessWidget {
   const _Summary({required this.state, required this.draft});
@@ -714,7 +818,9 @@ class _Summary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = state.s;
-    final taken = state._meds.where((m) => draft.medMarks[m.id.value] == DoseOutcome.taken).length;
+    final taken = state._meds
+        .where((m) => draft.medMarks[m.id.value] == DoseOutcome.taken || state._doneBefore.contains(m.id))
+        .length;
     final items = <(IconData, PillKind, String, String)>[
       ...state._steps.expand(
         (id) => [

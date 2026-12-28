@@ -141,6 +141,7 @@ void main() {
         tester,
         DoseHistoryScreen(medicationId: alpha.id),
         overrides: [
+          syncedDoseRulesProvider.overrideWithValue(true),
           doseHistoryProvider(alpha.id).overrideWith(
             (ref) async => [
               event(alpha, DateTime(2026, 11, 3, 8), DoseOutcome.taken),

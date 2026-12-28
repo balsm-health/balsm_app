@@ -301,7 +301,7 @@ class Messages_ar extends Messages {
   String get whatsInYes => "يُنسخ";
   String get whatsInNo => "لا يُنسخ";
   String get whatsInProfiles => "كل الملفات على هذا الجهاز: ملفك وملفات عائلتك";
-  String get whatsInMeds => "الأدوية والتذكيرات وسجل الجرعات";
+  String get whatsInMeds => "الأدوية ومواعيدها وسجل الجرعات";
   String get whatsInRecords => "السجلات والتحاليل والأشعة والتقارير والوصفات";
   String get whatsInFiles => "كل ملف وصورة أرفقتها";
   String get whatsInPhoneSettings =>

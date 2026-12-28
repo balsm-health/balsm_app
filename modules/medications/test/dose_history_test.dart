@@ -9,7 +9,7 @@ void main() {
   const med = MedicationId.value('m');
   final slot = DateTime(2026, 11, 3, 8);
 
-  DoseEvent entry(String id, DoseOutcome outcome, int minute, {String? after, String? dose}) => DoseEvent(
+  DoseEvent entry(String id, DoseOutcome outcome, int minute, {String? after, String? dose, String? name}) => DoseEvent(
         id: DoseEventId.value(id),
         medicationId: med,
         scheduledAt: slot,
@@ -17,12 +17,16 @@ void main() {
         outcome: outcome,
         parentEventId: after == null ? null : DoseEventId.value(after),
         loggedDose: dose,
+        loggedName: name,
       );
 
-  Future<void> open(WidgetTester tester, List<DoseEvent> events) => tester
+  Future<void> open(WidgetTester tester, List<DoseEvent> events, {bool isSynced = true}) => tester
       .pumpWidget(
         ProviderScope(
-          overrides: [doseHistoryProvider(med).overrideWith((_) async => events)],
+          overrides: [
+            syncedDoseRulesProvider.overrideWithValue(isSynced),
+            doseHistoryProvider(med).overrideWith((_) async => events),
+          ],
           child: const MaterialApp(home: DoseHistoryScreen(medicationId: med)),
         ),
       )
@@ -38,6 +42,16 @@ void main() {
   testWidgets('an entry keeps the amount of its plan', (tester) async {
     await open(tester, [entry('a', DoseOutcome.taken, 2, dose: '5 mg')]);
     expect(says(r'Logged at 08:02 · 5 mg$'), findsOneWidget);
+  });
+
+  testWidgets('and the name it had then', (tester) async {
+    await open(tester, [entry('a', DoseOutcome.taken, 2, dose: '5 mg', name: 'Oldname')]);
+    expect(says(r'Logged at 08:02 · Oldname · 5 mg$'), findsOneWidget);
+  });
+
+  testWidgets('without sync it says only what it said before', (tester) async {
+    await open(tester, [entry('a', DoseOutcome.taken, 2, dose: '5 mg', name: 'Oldname')], isSynced: false);
+    expect(says('Logged at'), findsNothing);
   });
 
   group('an undone dose', () {
