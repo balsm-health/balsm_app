@@ -74,6 +74,12 @@ class BackupActions {
 
   String targetName(BackupTarget t) => backupTargetName(m, t);
 
+  /// Every cloud that holds a backup, by name.
+  String get backupPlaces => switch (_prefs.second) {
+        null => targetName(_prefs.target),
+        final second => m.bothClouds(targetName(_prefs.target), targetName(second)),
+      };
+
   void _say(String text) {
     final messenger = _messenger;
     if (messenger == null || !messenger.mounted) return;
@@ -164,6 +170,100 @@ class BackupActions {
     }
   }
 
+  /// "Also back up here": [to] gets every backup too, from now on.
+  Future<void> alsoBackUpTo(BackupTarget to) async {
+    final prefs = _prefs;
+    if (!prefs.enabled || prefs.target == to) return;
+    if (!await _connect(to) || !context.mounted) return;
+    final manual = await mayUseMobileData();
+    await prefs.setSecond(to);
+    try {
+      await _service.flush(manual: manual);
+    } on Object {
+      _say(m.backupFailed);
+    }
+  }
+
+  /// "Stop backing up here" for the second backup, whose copy is deleted.
+  /// Returns whether it was.
+  Future<bool> stopSecond() async {
+    final prefs = _prefs;
+    final second = prefs.second;
+    if (second == null) return false;
+    final hasMain = _status.current.lastSyncedAt != null;
+    final ok = await _askSecond(
+      name: 'backup/stop_second',
+      title: m.stopHereTitle(targetName(second)),
+      lines: [
+        (LucideIcons.trash2, m.stopHereLineDelete(targetName(second))),
+        (
+          hasMain ? LucideIcons.cloud : LucideIcons.triangleAlert,
+          hasMain ? m.stopHereLineMain(targetName(prefs.target)) : m.stopHereLineNoMain(targetName(prefs.target)),
+        ),
+        (LucideIcons.smartphone, m.deleteLinePhone),
+      ],
+      confirm: m.stopHere,
+    );
+    if (!ok) return false;
+    try {
+      await _service.stopSecond(() => prefs.setSecond(null));
+      return true;
+    } on Object {
+      _say(m.stopHereFailed(targetName(second)));
+      return false;
+    }
+  }
+
+  /// Agreed, the copy an older phone left in the second cloud is replaced.
+  Future<void> replaceSecond() async {
+    final second = _prefs.second;
+    if (second == null) return;
+    final ok = await _askSecond(
+      name: 'backup/replace_second',
+      title: m.secondReplaceTitle(targetName(second)),
+      lines: [(LucideIcons.trash2, m.secondReplaceLine), (LucideIcons.triangleAlert, m.secondReplaceWarn)],
+      confirm: m.secondReplace,
+    );
+    if (!ok) return;
+    try {
+      await _service.replaceSecond();
+    } on Object {
+      _say(m.backupFailed);
+    }
+  }
+
+  Future<bool> _askSecond({
+    required String name,
+    required String title,
+    required List<(IconData, String)> lines,
+    required String confirm,
+  }) async =>
+      await _sheet<bool>(
+        name,
+        (ctx) => BackupSheetFrame(
+          title: title,
+          closeLabel: m.close,
+          children: [
+            ...lines.map((l) => BackupIconLine(icon: l.$1, text: l.$2)),
+            const SizedBox(height: 6),
+            _Button(
+              id: 'backup.secondConfirm',
+              label: confirm,
+              variant: BtnVariant.danger,
+              onTap: () => Navigator.pop(ctx, true),
+            ),
+            const SizedBox(height: 8),
+            _Button(
+              id: 'backup.secondCancel',
+              label: m.cancel,
+              variant: BtnVariant.ghost,
+              onTap: () => Navigator.pop(ctx),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+
   /// Asks Google Drive's permission again (it was never granted, or was
   /// revoked), then backs up.
   Future<void> connectDrive() async {
@@ -193,15 +293,15 @@ class BackupActions {
       return;
     }
     final prefs = _prefs;
-    final target = prefs.target;
+    final where = backupPlaces;
     final at = _status.current.lastSyncedAt;
     final choice = await _sheet<_StopChoice>(
       'backup/stop',
-      (_) => _StopSheet(m: m, where: targetName(target), lastDate: at == null ? null : formatBackupDate(m, at)),
+      (_) => _StopSheet(m: m, where: where, lastDate: at == null ? null : formatBackupDate(m, at)),
     );
     if (choice == null) return;
     await prefs.setEnabled(false);
-    if (choice == _StopChoice.delete) await _deleteBackup(target);
+    if (choice == _StopChoice.delete) await _deleteBackup(where);
   }
 
   /// "Disconnect `<cloud>`?" for the cloud that holds the backup: backup stops,
@@ -215,6 +315,7 @@ class BackupActions {
     final prefs = _prefs;
     final target = prefs.target;
     final where = targetName(target);
+    final second = prefs.second;
     final copyThere = _status.current.lastSyncedAt != null || prefs.hasKeptBackup;
     final ok = await _sheet<bool>(
       'backup/disconnect',
@@ -225,7 +326,11 @@ class BackupActions {
         children: [
           BackupIconLine(
             icon: LucideIcons.cloudOff,
-            text: copyThere ? m.disconnectLineBackup(where) : m.disconnectLineNothing(where),
+            text: second != null
+                ? m.disconnectLineSecond(targetName(second), where)
+                : copyThere
+                    ? m.disconnectLineBackup(where)
+                    : m.disconnectLineNothing(where),
           ),
           BackupIconLine(icon: LucideIcons.refreshCw, text: m.disconnectLineSync),
           BackupIconLine(icon: LucideIcons.smartphone, text: m.deleteLinePhone),
@@ -247,7 +352,12 @@ class BackupActions {
       ),
     );
     if (ok != true) return false;
-    await prefs.setEnabled(false);
+    if (second == null) {
+      await prefs.setEnabled(false);
+    } else {
+      // The backup goes on in the other cloud.
+      await _service.promoteSecond(() => prefs.setTarget(second));
+    }
     return true;
   }
 
@@ -256,11 +366,11 @@ class BackupActions {
   /// run writes a fresh copy behind the delete. The data on the phone is
   /// untouched.
   Future<void> deleteBackup() async {
-    final target = _prefs.target;
-    final ok = await _sheet<bool>('backup/delete', (_) => _DeleteSheet(m: m, where: targetName(target)));
+    final where = backupPlaces;
+    final ok = await _sheet<bool>('backup/delete', (_) => _DeleteSheet(m: m, where: where));
     if (ok != true) return;
     await _prefs.setEnabled(false);
-    await _deleteBackup(target);
+    await _deleteBackup(where);
   }
 
   /// "What's in your backup" (`BkWhatsIn`): what a backup holds and what it
@@ -288,7 +398,7 @@ class BackupActions {
         ),
       );
 
-  Future<void> _deleteBackup(BackupTarget target) async {
+  Future<void> _deleteBackup(String where) async {
     try {
       await _service.deleteBackup();
       await _prefs.setPasswordSet(false);
@@ -297,7 +407,7 @@ class BackupActions {
       _prefs.setHasKeptBackup(false);
       _say(m.deleteBackupDone);
     } on Object {
-      _say(m.deleteBackupFailed(targetName(target)));
+      _say(m.deleteBackupFailed(where));
     }
   }
 

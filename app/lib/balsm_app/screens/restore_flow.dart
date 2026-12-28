@@ -386,7 +386,7 @@ Future<RestoreExit?> openRestoreFlow(
 /// or Replace first. Not found: says so, and nothing changes.
 Future<void> restoreBackupVersion(BuildContext context, WidgetRef ref, BackupVersion version) async {
   final s = AppScope.of(context);
-  final target = s.backup.target;
+  final target = version.cloud ?? s.backup.target;
   final keptId = ref.read(keptBackupIdProvider);
   final engineFor = ref.read(restoreEngineForProvider);
   BackupCandidate? own;

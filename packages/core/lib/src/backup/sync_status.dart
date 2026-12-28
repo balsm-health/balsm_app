@@ -67,4 +67,7 @@ class SyncStatusNotifier extends StateNotifier<SyncStatus> {
   set current(SyncStatus s) => state = s;
 }
 
+/// How the second backup stands ("Also back up here").
+final secondBackupStatusProvider = StateNotifierProvider<SyncStatusNotifier, SyncStatus>((ref) => SyncStatusNotifier());
+
 final syncStatusProvider = StateNotifierProvider<SyncStatusNotifier, SyncStatus>((ref) => SyncStatusNotifier());

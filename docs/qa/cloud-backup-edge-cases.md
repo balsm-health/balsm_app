@@ -398,3 +398,20 @@ iPhone), `backup_sheets_rtl_test` (lock step and remove sheet in Arabic). App: `
 key, Back), `storage_sheet_test`. Patrol: `backup_password_test` (lock step, then the optional sheet),
 `icloud_signed_out_test`, `icloud_backup_restore_test` (Turn on backup instead of Skip). Maestro: 38a (key from the
 cloud's screen on any phone), 40 (`backup.phoneKey`), README ids. Matrix rows 41–44.
+
+## A second backup ("Also back up here", 2026-12-29)
+
+The design now allows two clouds on an iPhone; "one cloud at a time" above no longer holds. The same backup (same id and
+key) is written to both, one after the other.
+
+| Case | What happens | Test |
+|---|---|---|
+| One cloud fails | The other is still written; each says how it stands | `second_backup_test.dart` |
+| An account is deleted | Left out of both; owed until it is out of both | same |
+| The password is removed | From the second first; when it cannot be reached nothing changes | same |
+| Stop backing up here | Asks, deletes that copy, keeps the backup and its key; not saved when the delete fails | same |
+| Disconnect the main cloud | The second carries on as the only one, with its own date | same |
+| An older phone's copy is in the second cloud | Left alone until the patient agrees to replace it | same |
+| Restore from the second cloud's history | Reads that cloud: each counts its copies for itself | `BackupVersion.cloud` |
+
+Not tried yet on a real iPhone with a real Google account.

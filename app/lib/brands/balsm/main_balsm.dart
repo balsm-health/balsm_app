@@ -312,7 +312,7 @@ Future<void> bootstrap({
       // syncs to it, and "Back up to <cloud>" through the one-time ask.
       backupCloudSlotsProvider.overrideWithValue(
         BackupCloudSlots(
-          space: (_, __) => const StorageCloudSpace(),
+          space: (_, target) => StorageCloudSpace(cloud: target),
           profilesData: (_, target) => CloudSyncSection(target),
           syncing: (context, ref, target) => syncedTo(
             target,
@@ -454,6 +454,7 @@ Future<void> bootstrap({
             );
           },
           status: ref.watch(syncStatusProvider.notifier),
+          secondStatus: ref.watch(secondBackupStatusProvider.notifier),
           analytics: ref.watch(analyticsLoggerProvider),
           settings: () => loadBackupSettings(flags: flags, prefs: paPrefs),
           onWifi: onUnmeteredNetwork,

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,17 +14,19 @@ import '../widgets/backup_ui.dart';
 import 'backup_cloud_screen.dart' show BackupBadge;
 
 /// Opens "Backup history" over the cloud's screen (route `backup/history`).
-Future<void> openBackupHistory(BuildContext context) => Navigator.of(context).push<void>(
+/// [cloud]: the second backup's, instead of the main one's.
+Future<void> openBackupHistory(BuildContext context, {BackupTarget? cloud}) => Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         settings: const RouteSettings(name: 'backup/history'),
-        builder: (_) => const BackupHistoryScreen(),
+        builder: (_) => BackupHistoryScreen(cloud: cloud),
       ),
     );
 
 /// The copies in the backup's history, newest first; read each time the
 /// screen opens.
-final FutureProvider<List<BackupVersion>> _history = FutureProvider.autoDispose<List<BackupVersion>>(
-  (ref) => ref.watch(backupServiceProvider).history(),
+final FutureProviderFamily<List<BackupVersion>, BackupTarget?> _historyOf =
+    FutureProvider.autoDispose.family<List<BackupVersion>, BackupTarget?>(
+  (ref, cloud) => ref.watch(backupServiceProvider).history(target: cloud),
 );
 
 /// Days of history listed under "Last 7 days" (calendar days, today
@@ -37,7 +40,9 @@ const _kDailyDays = 7;
 /// flow ([BackupCloudSlots.restoreVersion]). Without that flow the copies are
 /// only listed.
 class BackupHistoryScreen extends ConsumerWidget {
-  const BackupHistoryScreen({super.key, this.now});
+  const BackupHistoryScreen({super.key, this.now, this.cloud});
+
+  final BackupTarget? cloud;
 
   /// The clock, for tests.
   final DateTime? now;
@@ -47,7 +52,8 @@ class BackupHistoryScreen extends ConsumerWidget {
     final m = ref.watch(accountStringsProvider);
     final prefs = ref.watch(backupPrefsProvider);
     final restore = ref.watch(backupCloudSlotsProvider).restoreVersion;
-    final history = ref.watch(_history);
+    final copies = _historyOf(cloud);
+    final history = ref.watch(copies);
 
     Future<void> pick(BackupVersion v) async {
       final at = v.createdAt;
@@ -96,7 +102,7 @@ class BackupHistoryScreen extends ConsumerWidget {
               child: switch (history) {
                 AsyncData(:final value) => _HistoryList(
                     m: m,
-                    where: backupTargetName(m, prefs.target),
+                    where: backupTargetName(m, cloud ?? prefs.target),
                     versions: value,
                     now: now ?? DateTime.now(),
                     onPick: restore == null ? null : (v) => unawaited(pick(v)),
@@ -106,10 +112,10 @@ class BackupHistoryScreen extends ConsumerWidget {
                     target: prefs.target,
                     error: error,
                     neverBackedUp: ref.watch(syncStatusProvider.select((s) => s.lastSyncedAt == null)),
-                    onRetry: () => ref.invalidate(_history),
+                    onRetry: () => ref.invalidate(copies),
                     onConnectDrive: () async {
                       await BackupActions(context, ref, m).connectDrive();
-                      ref.invalidate(_history);
+                      ref.invalidate(copies);
                     },
                   ),
                 _ => const Center(child: CircularProgressIndicator()),

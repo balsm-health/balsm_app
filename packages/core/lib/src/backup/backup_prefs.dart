@@ -20,6 +20,15 @@ abstract class BackupPrefs extends ChangeNotifier {
   /// Where the backup goes when [enabled]; the platform default otherwise.
   BackupTarget get target;
 
+  /// A second cloud that is backed up to as well; never [target], and null
+  /// while backup is off.
+  BackupTarget? get second => null;
+
+  Future<void> setSecond(BackupTarget? value) async {}
+
+  /// Every cloud that holds a backup, the main one first.
+  List<BackupTarget> get targets => [if (enabled) target, if (enabled) second].nonNulls.toList();
+
   /// Automatic backups may use mobile data.
   bool get cellular;
 

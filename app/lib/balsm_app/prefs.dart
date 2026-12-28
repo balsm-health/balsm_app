@@ -82,6 +82,10 @@ class PatientAppPrefs extends ModulePreferences {
       BackupTarget.values.asNameMap()[await read<String>('backupTarget')] ?? defaultBackupTarget();
   Future<void> setBackupTarget(BackupTarget v) => write('backupTarget', v.name);
 
+  /// "Also back up here"; an iPhone only, as no other phone has two clouds.
+  Future<BackupTarget?> backupSecond() async => BackupTarget.values.asNameMap()[await read<String>('backupSecond')];
+  Future<void> setBackupSecond(BackupTarget? v) => write('backupSecond', v?.name ?? '');
+
   static BackupTarget defaultBackupTarget() =>
       defaultTargetPlatform == TargetPlatform.iOS ? BackupTarget.icloud : BackupTarget.drive;
 

@@ -330,7 +330,8 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
   /// what the texts around it are about; the backup has rows of its own, which
   /// say what they do.
   Widget _account(StorageTarget t, StorageTarget? connected, SyncStatus status, BackupProgress? progress) {
-    final hasBackup = t == connected;
+    final isSecond = _isSecond(t);
+    final hasBackup = t == connected || isSecond;
     final syncs = _syncsWith(t);
     final canSync = _canSync(t);
     return _AccountRow(
@@ -338,14 +339,15 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
       target: t,
       active: hasBackup || syncs,
       available: t.isAvailable(s.flags),
-      lines: _lines(t, hasBackup, status, progress),
+      lines:
+          _lines(t, hasBackup, isSecond ? ref.watch(secondBackupStatusProvider) : status, isSecond ? null : progress),
       onConnect: switch (canSync) {
         true when syncs || hasBackup => null,
         true => () => unawaited(showOwnSyncSetUp(context, s, t)),
         false => () => unawaited(_connect(t)),
       },
       connectsSync: canSync,
-      onDisconnect: canSync ? null : () => unawaited(_disconnect()),
+      onDisconnect: canSync ? null : () => unawaited(isSecond ? _actions(t).stopSecond() : _disconnect()),
     );
   }
 
@@ -353,7 +355,13 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
 
   bool _syncsWith(StorageTarget t) => _canSync(t) && ref.watch(ownSyncProvider).clouds.containsKey(t);
 
-  bool _connectsSync(StorageTarget t, StorageTarget? connected) => _canSync(t) && !_syncsWith(t) && t != connected;
+  bool _isSecond(StorageTarget t) => switch (s.backup.second) {
+        null => false,
+        final second => storageTargetFor(second) == t,
+      };
+
+  bool _connectsSync(StorageTarget t, StorageTarget? connected) =>
+      _canSync(t) && !_syncsWith(t) && t != connected && !_isSecond(t);
 
   List<BackupRowData> _backupRows(StorageTarget t, StorageTarget? connected) => [
         if (_canSync(t))
@@ -363,6 +371,13 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
               icon: LucideIcons.circlePause,
               label: _m.stopConfirm,
               onTap: () => unawaited(_disconnect()),
+            )
+          else if (_isSecond(t))
+            BackupRowData(
+              id: 'storage.stopSecond',
+              icon: LucideIcons.circlePause,
+              label: _m.stopHere,
+              onTap: () => unawaited(_actions(t).stopSecond()),
             )
           else
             BackupRowData(

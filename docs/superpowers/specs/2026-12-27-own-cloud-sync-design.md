@@ -29,7 +29,7 @@ In plain words, for the patient:
 | What it holds | Always every profile, all data, every file | Only the kinds and profiles you choose |
 | Older copies | Yes, about five weeks of history | No, only the current state |
 | A mistake (a wrong delete) | Can be undone from an older copy | Is copied to every phone |
-| Where | One cloud at a time | Any mix of your clouds |
+| Where | One cloud, or two ("Also back up here", 2026-12-29) | Any mix of your clouds |
 | How many phones | One phone writes each backup | All your phones read and write |
 
 What each case sees:

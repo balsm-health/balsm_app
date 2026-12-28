@@ -59,6 +59,14 @@ class BackupFootprint {
   final CloudQuota? quota;
 }
 
+/// [backupFootprintProvider] of the second backup.
+final FutureProvider<BackupFootprint> _secondFootprint = FutureProvider.autoDispose((ref) async {
+  ref.watch(secondBackupStatusProvider.select((v) => v.lastSyncedAt));
+  final second = ref.watch(backupPrefsProvider.select((p) => p.second));
+  final service = ref.read(backupServiceProvider);
+  return BackupFootprint(bytes: await service.secondBackupBytes(), quota: await service.quota(target: second));
+});
+
 /// The last backup's size and the cloud account's quota, read when the view
 /// opens. Nothing is shown for a part that cannot be read.
 final FutureProvider<BackupFootprint> backupFootprintProvider = FutureProvider.autoDispose((ref) async {
@@ -103,10 +111,13 @@ class StorageSyncSection extends StatelessWidget {
 /// "In `<cloud>`" on the backup cloud's own screen (`BkStorageOverview
 /// part="cloud"`), filled into the account module's `BackupCloudSlots.space`.
 class StorageCloudSpace extends StatelessWidget {
-  const StorageCloudSpace({super.key});
+  const StorageCloudSpace({super.key, this.cloud});
+
+  /// The page's cloud; null: the main backup's.
+  final BackupTarget? cloud;
 
   @override
-  Widget build(BuildContext context) => StorageOverview(s: AppScope.of(context), part: StoragePart.cloud);
+  Widget build(BuildContext context) => StorageOverview(s: AppScope.of(context), part: StoragePart.cloud, cloud: cloud);
 }
 
 /// Which part of [StorageOverview] to draw.
@@ -131,7 +142,10 @@ enum StoragePart {
 /// settings section headers for the sheet's eyebrows; [part] picks the phone,
 /// the cloud or both.
 class StorageOverview extends ConsumerStatefulWidget {
-  const StorageOverview({required this.s, super.key, this.inSheet = false, this.part = StoragePart.all});
+  const StorageOverview({required this.s, super.key, this.inSheet = false, this.part = StoragePart.all, this.cloud});
+
+  /// The cloud shown; null: the main backup's.
+  final BackupTarget? cloud;
 
   final PatientAppState s;
   final bool inSheet;
@@ -154,10 +168,14 @@ class _StorageOverviewState extends ConsumerState<StorageOverview> {
     final backup = s.backup;
     final cloudPart = part != StoragePart.phone && backup.active;
     final usage = phone ? ref.watch(storageUsageProvider).asData?.value : null;
-    final footprint = cloudPart ? ref.watch(backupFootprintProvider).asData?.value : null;
-    final lastAt = cloudPart ? ref.watch(syncStatusProvider.select((v) => v.lastSyncedAt)) : null;
-    final stored = cloudPart ? ref.watch(backupUsageProvider(backup.target)).asData?.value : null;
-    final cloud = backupCloudName(s, backup.target);
+    final target = widget.cloud ?? backup.target;
+    final isSecond = target == backup.second;
+    final footprint = cloudPart ? ref.watch(isSecond ? _secondFootprint : backupFootprintProvider).asData?.value : null;
+    final lastAt = cloudPart
+        ? ref.watch((isSecond ? secondBackupStatusProvider : syncStatusProvider).select((v) => v.lastSyncedAt))
+        : null;
+    final stored = cloudPart ? ref.watch(backupUsageProvider(target)).asData?.value : null;
+    final cloud = backupCloudName(s, target);
     final quota = footprint?.quota;
     final backupBytes = footprint?.bytes;
     return Column(
@@ -172,7 +190,7 @@ class _StorageOverviewState extends ConsumerState<StorageOverview> {
           _Head(
             s: s,
             inSheet: inSheet,
-            icon: backup.target == BackupTarget.icloud ? LucideIcons.cloud : LucideIcons.hardDrive,
+            icon: target == BackupTarget.icloud ? LucideIcons.cloud : LucideIcons.hardDrive,
             title: st.ov_in(cloud),
           ),
           if (backupBytes != null && backupBytes > 0) ...[
@@ -187,7 +205,7 @@ class _StorageOverviewState extends ConsumerState<StorageOverview> {
             ),
             const SizedBox(height: 12),
           ],
-          if (backup.target == BackupTarget.icloud)
+          if (target == BackupTarget.icloud)
             BackupNote(body: st.ov_icloud_note)
           else if (quota != null)
             _DriveQuotaCard(s: s, cloud: cloud, quota: quota, backupBytes: backupBytes),

@@ -49,7 +49,11 @@ class BackupStatusSection extends ConsumerWidget {
     super.key,
     this.hub = false,
     this.onShowSpace,
+    this.isSecond = false,
   });
+
+  /// The second backup's card, on its cloud's page.
+  final bool isSecond;
 
   final Messages m;
   final BackupPrefs prefs;
@@ -62,26 +66,44 @@ class BackupStatusSection extends ConsumerWidget {
     final on = prefs.enabled;
     // Without a password (iPhone only) the phone's key in iCloud Keychain locks it.
     final keyOnly = defaultTargetPlatform == TargetPlatform.iOS && !prefs.passwordSet;
-    final status = ref.watch(syncStatusProvider);
+    final second = prefs.second;
+    final secondStatus = ref.watch(secondBackupStatusProvider);
+    final status = isSecond ? secondStatus : ref.watch(syncStatusProvider);
+    final target = isSecond ? second ?? prefs.target : prefs.target;
     final progress = ref.watch(backupProgressProvider);
     final space = ref.watch(backupSpaceProvider).value;
     final actions = BackupActions(context, ref, m);
     final showSpace = onShowSpace;
     // Only an iPhone has a second cloud to move the backup to.
-    final other = defaultTargetPlatform == TargetPlatform.iOS
+    final other = defaultTargetPlatform == TargetPlatform.iOS && second == null
         ? (prefs.target == BackupTarget.icloud ? BackupTarget.drive : BackupTarget.icloud)
         : null;
-    final view = backupStatusView(
+    final plain = backupStatusView(
       m,
       enabled: on,
       status: status,
-      target: prefs.target,
+      target: target,
       progress: progress,
-      backupBytes: space?.bytes,
-      quota: space?.quota,
+      backupBytes: isSecond ? null : space?.bytes,
+      quota: isSecond ? null : space?.quota,
+      places: !isSecond && second != null && secondStatus.state == SyncState.synced
+          ? m.bothClouds(backupTargetName(m, target), backupTargetName(m, second))
+          : null,
       canShowSpace: showSpace != null,
       otherCloud: other != null,
     );
+    // An older phone's copy of this same backup: this one may replace it.
+    final view = isSecond && status.state == SyncState.ownedElsewhere
+        ? BackupStatusView(
+            kind: plain.kind,
+            tone: plain.tone,
+            icon: plain.icon,
+            title: m.secondOtherTitle,
+            body: m.secondOtherBody(backupTargetName(m, target)),
+            action: BackupStatusAction.backUpSeparately,
+            actionLabel: m.secondReplace,
+          )
+        : plain;
     final running = view.kind == 'running';
 
     void act(BackupStatusAction a) => unawaited(
@@ -91,7 +113,7 @@ class BackupStatusSection extends ConsumerWidget {
             BackupStatusAction.allowMobileData => actions.setMobileData(true),
             BackupStatusAction.connectDrive => actions.connectDrive(),
             BackupStatusAction.addPassword => actions.setPassword(remove: false),
-            BackupStatusAction.backUpSeparately => actions.backUpSeparately(),
+            BackupStatusAction.backUpSeparately => isSecond ? actions.replaceSecond() : actions.backUpSeparately(),
             BackupStatusAction.seeSpace => Future.sync(() => showSpace?.call()),
             BackupStatusAction.restore => Future.sync(() => openBackupRestore(context)),
             BackupStatusAction.replacePaused => actions.replacePaused(),

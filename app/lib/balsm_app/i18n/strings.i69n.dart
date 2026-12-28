@@ -4656,8 +4656,7 @@ class RestoreStrings implements i69n.I69nMessageBundle {
   String get consent_foot =>
       "You can turn it off or delete the backup any time.";
   String get where_title => "Where should your backup go?";
-  String get where_body =>
-      "It goes into your own account, one place at a time.";
+  String get where_body => "It goes into your own account.";
   String get where_label => "Where to back up";
   String get where_icloud => "In your own Apple account.";
   String get where_drive => "In your own Google account.";
@@ -7619,7 +7618,7 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get pv_deletion_body =>
       "Deleting your account erases your data from our system and from this device, and deletes the synced copy in your cloud.";
   String get where_body =>
-      "Your backup goes into your own account, one place at a time. Sync is separate.";
+      "Your backup goes into your own account. Sync is separate.";
   String get store_whole_journal =>
       "Backup copies your whole journal as one encrypted file. Sync is chosen per kind of data.";
   String get eco_share_text =>

@@ -1,0 +1,274 @@
+import 'dart:io';
+
+import 'package:core/core.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+// The fake throws what a store throws.
+// ignore_for_file: only_throw_errors
+
+class _Engine implements BackupEngine {
+  final runs = <Set<String>>[];
+  final next = <Object>[];
+  final passwords = <String?>[];
+  final deleted = <String>[];
+  int storedDeletes = 0;
+
+  @override
+  Future<BackupRunResult> run({
+    required bool passwordRequired,
+    Set<String> purgeAccounts = const {},
+    bool takeOver = false,
+    bool beforeRestore = false,
+    int? keepGeneration,
+    bool keepHistory = false,
+  }) async {
+    runs.add(purgeAccounts);
+    return switch (next.isEmpty ? _done : next.removeAt(0)) {
+      final BackupRunResult r => r,
+      final e => throw e,
+    };
+  }
+
+  @override
+  Future<String?> backupId() async => 'b1';
+  @override
+  Future<bool> checkPassword(String password) async => password == 'right';
+  @override
+  Future<void> removePassword(String current) async => passwords.add('removed');
+  @override
+  Future<void> setPassword(String? password) async => next.isEmpty ? passwords.add(password) : throw next.removeAt(0);
+  @override
+  Future<void> deleteCopy(String backupId, {required bool forgetKey}) async =>
+      next.isEmpty ? deleted.add('$backupId $forgetKey') : throw next.removeAt(0);
+  @override
+  Future<void> deleteStoredBackup() async => storedDeletes++;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final _done = BackupCompleted(DateTime(2026, 12, 28), 1000, 1, backupId: 'b1');
+const _down = SocketException('down');
+
+/// "Also back up here": the same backup in a second cloud.
+void main() {
+  late _Engine icloud;
+  late _Engine drive;
+  late BackupSettings settings;
+  late SyncStatusNotifier status;
+  late SyncStatusNotifier second;
+  late FakeSecureStorage local;
+  late BackupService service;
+
+  const both = BackupSettings(enabled: true, target: BackupTarget.icloud, second: BackupTarget.drive);
+
+  Future<bool> isOwed() async => await local.readToken(BackupService.owedStorageKey) == '1';
+
+  setUp(() {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    icloud = _Engine();
+    drive = _Engine();
+    settings = both;
+    status = SyncStatusNotifier();
+    second = SyncStatusNotifier();
+    local = FakeSecureStorage();
+    service = BackupService(
+      bus: EventBus(),
+      engineFor: (t) => t == BackupTarget.icloud ? icloud : drive,
+      status: status,
+      secondStatus: second,
+      analytics: const NoopAnalyticsLogger(),
+      settings: () async => settings,
+      onWifi: () async => true,
+      onMobileData: () async => false,
+      local: local,
+      localOwners: () async => {'u1', 'u2'},
+      hasCloudCopy: () async => true,
+      onlineStream: const Stream.empty(),
+      keySyncs: () async => true,
+    );
+  });
+
+  tearDown(() {
+    service.dispose();
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  test('a run writes to both', () async {
+    await service.flush(manual: true);
+    expect((icloud.runs.length, drive.runs.length), (1, 1));
+  });
+
+  test('without a second cloud only one is written', () async {
+    settings = const BackupSettings(enabled: true, target: BackupTarget.icloud);
+    await service.flush(manual: true);
+    expect(drive.runs, isEmpty);
+  });
+
+  test('when the first cloud fails the second is still written', () async {
+    icloud.next.add(const BackupStoreQuotaException());
+    await service.flush(manual: true);
+    expect(second.current.state, SyncState.synced);
+  });
+
+  test('trouble in the second cloud says nothing about the first', () async {
+    drive.next.add(const BackupStoreQuotaException());
+    await service.flush(manual: true);
+    expect((status.current.state, second.current.state), (SyncState.synced, SyncState.quotaFull));
+  });
+
+  test('no connection to the second: tried again later', () async {
+    drive.next.add(_down);
+    await service.flush(manual: true);
+    expect(await isOwed(), isTrue);
+  });
+
+  test('a full second cloud is not tried again by itself', () async {
+    drive.next.add(const BackupStoreQuotaException());
+    await service.flush(manual: true);
+    expect(await isOwed(), isFalse);
+  });
+
+  test('the first being owed is not forgotten when the second goes through', () async {
+    icloud.next.add(_down);
+    await service.flush(manual: true);
+    expect(await isOwed(), isTrue);
+  });
+
+  test("the second's last backup outlives a failed run", () async {
+    await service.flush(manual: true);
+    drive.next.add(const BackupStoreQuotaException());
+    await service.flush(manual: true);
+    expect((second.current.lastSyncedAt, await service.secondBackupBytes()), (DateTime(2026, 12, 28), 1000));
+  });
+
+  test('its status is shown again after a restart', () async {
+    drive.next.add(const BackupStoreQuotaException());
+    await service.flush(manual: true);
+    second.current = const SyncStatus();
+    await service.hydrateStatus();
+    expect(second.current.state, SyncState.quotaFull);
+  });
+
+  group('a deleted account', () {
+    test('is left out of both', () async {
+      await service.onAccountDeleted('u2');
+      await service.flush(manual: true);
+      expect([
+        icloud.runs.last,
+        drive.runs.last,
+      ], [
+        {'u2'},
+        {'u2'},
+      ]);
+    });
+
+    test('stays owed until it is out of both', () async {
+      drive.next.addAll([_down, _down, _down]);
+      await service.onAccountDeleted('u2');
+      await service.flush(manual: true);
+      expect(await local.readToken('balsm.backup.pending_purge'), contains('"erased":[]'));
+    });
+
+    test('is confirmed once it is', () async {
+      await service.onAccountDeleted('u2');
+      await service.flush(manual: true);
+      expect(await local.readToken('balsm.backup.pending_purge'), contains('"erased":["u2"]'));
+    });
+  });
+
+  group('stopping the second', () {
+    test('deletes that copy and keeps the key', () async {
+      await service.flush(manual: true);
+      await service.stopSecond(() async {});
+      expect([
+        drive.deleted,
+        icloud.deleted,
+      ], [
+        ['b1 false'],
+        isEmpty,
+      ]);
+    });
+
+    test('is not saved when the copy could not be deleted', () async {
+      await service.flush(manual: true);
+      drive.next.add(_down);
+      var isSaved = false;
+      await expectLater(service.stopSecond(() async => isSaved = true), throwsA(isA<SocketException>()));
+      expect(isSaved, isFalse);
+    });
+
+    test("leaves another phone's copy alone", () async {
+      await service.flush(manual: true);
+      drive.next.add(BackupOwnedElsewhere('iPhone', DateTime(2026, 12)));
+      await service.flush(manual: true);
+      await service.stopSecond(() async {});
+      expect(drive.deleted, isEmpty);
+    });
+  });
+
+  group('the second becoming the only one', () {
+    Future<void> promote() =>
+        service.promoteSecond(() async => settings = const BackupSettings(enabled: true, target: BackupTarget.drive));
+
+    test('keeps the date of its own last backup', () async {
+      await service.flush(manual: true);
+      await promote();
+      expect((status.current.state, status.current.lastSyncedAt), (SyncState.synced, DateTime(2026, 12, 28)));
+    });
+
+    test('never says it is backed up when it was not', () async {
+      drive.next.addAll([const BackupStoreQuotaException(), _down, _down]);
+      await service.flush(manual: true);
+      await promote();
+      expect(status.current.lastSyncedAt, isNull);
+    });
+  });
+
+  group('a copy an older phone left in the second cloud', () {
+    setUp(() async {
+      drive.next.add(BackupOwnedElsewhere('iPhone', DateTime(2026, 12)));
+      await service.flush(manual: true);
+    });
+
+    test('is not touched without asking', () => expect(drive.storedDeletes, 0));
+
+    test('is replaced once agreed', () async {
+      await service.replaceSecond();
+      expect((drive.storedDeletes, second.current.state), (1, SyncState.synced));
+    });
+
+    test('is not deleted while the first has no whole backup', () async {
+      status.set(SyncState.error);
+      await service.replaceSecond();
+      expect(drive.storedDeletes, 0);
+    });
+  });
+
+  group('removing the password', () {
+    setUp(() => service.flush(manual: true));
+
+    test('removes it from both', () async {
+      await service.removePassword('right');
+      expect([
+        drive.passwords,
+        icloud.passwords,
+      ], [
+        [null],
+        ['removed'],
+      ]);
+    });
+
+    test('changes nothing when the second cannot be reached', () async {
+      drive.next.add(_down);
+      await expectLater(service.removePassword('right'), throwsA(isA<SocketException>()));
+      expect(icloud.passwords, isEmpty);
+    });
+
+    test('changes nothing with a wrong one', () async {
+      await expectLater(service.removePassword('wrong'), throwsA(isA<BackupDecryptException>()));
+      expect(drive.passwords, isEmpty);
+    });
+  });
+}

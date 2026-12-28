@@ -87,9 +87,12 @@ BackupStatusView backupStatusView(
   CloudQuota? quota,
   bool canShowSpace = false,
   bool otherCloud = false,
+  String? places,
   DateTime? now,
 }) {
+  // [places]: every cloud with a backup, said while all is well.
   final where = backupTargetName(m, target);
+  final everywhere = places ?? where;
   if (!enabled) {
     return BackupStatusView(
       kind: 'off',
@@ -269,7 +272,7 @@ BackupStatusView backupStatusView(
         tone: BackupTone.ok,
         icon: Icons.check_circle_outline,
         title: m.stOkTitle,
-        body: size.isEmpty ? m.stOkBody(when, where) : m.stOkBodySize(when, where, size),
+        body: size.isEmpty ? m.stOkBody(when, everywhere) : m.stOkBodySize(when, everywhere, size),
       );
   }
 }

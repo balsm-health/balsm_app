@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import '../../data_source/file_store.dart';
 import '../../secure_storage/secure_storage_wrapper.dart';
 import '../backup_exceptions.dart';
+import '../backup_service.dart' show BackupTarget;
 import '../keys/backup_key_vault.dart';
 import '../keys/backup_keys.dart';
 import '../keys/recovery_key.dart';
@@ -102,7 +103,23 @@ class BackupVersion {
     this.createdAt,
     this.deviceModel,
     this.beforeRestore = false,
+    this.cloud,
   });
+
+  /// The same copy, known to be in [cloud].
+  BackupVersion inCloud(BackupTarget cloud) => BackupVersion(
+        generation: generation,
+        sizeBytes: sizeBytes,
+        latest: latest,
+        createdAt: createdAt,
+        deviceModel: deviceModel,
+        beforeRestore: beforeRestore,
+        cloud: cloud,
+      );
+
+  /// Where it is, when that is not the main backup's cloud: each cloud counts
+  /// its generations for itself.
+  final BackupTarget? cloud;
 
   /// Pass to `RestoreEngine.restore` / `merge` to restore this copy.
   final int generation;

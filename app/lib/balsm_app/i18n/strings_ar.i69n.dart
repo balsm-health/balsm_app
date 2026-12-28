@@ -4896,7 +4896,7 @@ class RestoreStrings_ar extends RestoreStrings {
   String get consent_p3_b => "سجّل الدخول واسترجع النسخة في دقائق.";
   String get consent_foot => "يمكنك إيقافه أو حذف النسخة في أي وقت.";
   String get where_title => "أين نحفظ النسخة؟";
-  String get where_body => "تُحفظ في حسابك أنت، ومكان واحد فقط في كل مرة.";
+  String get where_body => "تُحفظ في حسابك أنت.";
   String get where_label => "مكان النسخة الاحتياطية";
   String get where_icloud => "في حساب Apple الخاص بك.";
   String get where_drive => "في حساب Google الخاص بك.";
@@ -7990,7 +7990,7 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get pv_deletion_body =>
       "حذف حسابك يمحو بياناتك من نظامنا ومن هذا الجهاز، ويحذف النسخة المتزامنة من سحابتك.";
   String get where_body =>
-      "تُحفظ نسختك الاحتياطية في حسابك أنت، ومكان واحد فقط في كل مرة. والمزامنة منفصلة عنها.";
+      "تُحفظ نسختك الاحتياطية في حسابك أنت. والمزامنة منفصلة عنها.";
   String get store_whole_journal =>
       "النسخ الاحتياطي ينسخ يومياتك كلها كملف واحد مشفّر. أما المزامنة فتُختار لكل نوع من البيانات.";
   String get eco_share_text =>

@@ -65,6 +65,7 @@ class AppBackupPrefs extends BackupPrefs {
     _prefs = prefs;
     _enabled = await prefs.backupEnabled();
     _target = await prefs.backupTarget();
+    _second = await prefs.backupSecond();
     _cellular = await prefs.backupCellular();
     _frequency = await prefs.backupFrequency();
     _passwordSet = await prefs.backupPasswordSet();
@@ -108,6 +109,8 @@ class AppBackupPrefs extends BackupPrefs {
   Future<void> setEnabled(bool value) async {
     if (_enabled == value) return;
     _enabled = value;
+    // Turned on again it starts with one cloud.
+    if (!value) await setSecond(null);
     // The PDPL consent record: the moment the patient turned backup on.
     final consentAt = value ? DateTime.now() : null;
     if (consentAt != null) _consentAt = consentAt;
@@ -124,8 +127,23 @@ class AppBackupPrefs extends BackupPrefs {
   Future<void> setTarget(BackupTarget value) async {
     if (_target == value) return;
     _target = value;
+    // Moved to the second one: it is the backup now.
+    if (_second == value) await setSecond(null);
     notifyListeners();
     await _prefs?.setBackupTarget(value);
+  }
+
+  BackupTarget? _second;
+
+  @override
+  BackupTarget? get second => _enabled && _second != _target ? _second : null;
+
+  @override
+  Future<void> setSecond(BackupTarget? value) async {
+    if (_second == value) return;
+    _second = value;
+    notifyListeners();
+    await _prefs?.setBackupSecond(value);
   }
 
   /// "Only when I tap Back up now" also stops the daily background task;

@@ -17,7 +17,17 @@ class _Prefs extends BackupPrefs {
     this.passwordSet = false,
     this.hasKeptBackup = false,
     this.consentDeclined = false,
+    this.second,
   });
+
+  @override
+  BackupTarget? second;
+
+  @override
+  Future<void> setSecond(BackupTarget? value) async {
+    second = value;
+    notifyListeners();
+  }
 
   @override
   bool consentDeclined;
@@ -94,6 +104,7 @@ void main() {
 
   setUpAll(() async {
     registerFallbackValue(BackupTarget.drive);
+    registerFallbackValue(() async {});
     await initializeDateFormatting('en');
   });
 
@@ -1280,6 +1291,111 @@ void main() {
           cloud: cloud,
         );
         expect(find.text('profiles and data: ${cloud.target?.name}'), findsOneWidget);
+        debugDefaultTargetPlatformOverride = null;
+      });
+    }
+  });
+
+  group('a second backup', () {
+    final at = DateTime.now();
+
+    Future<ProviderContainer> open(WidgetTester tester, _Prefs prefs, BackupCloud? cloud, {SyncState? state}) async {
+      when(() => service.connect(any())).thenAnswer((_) async => true);
+      when(service.wouldUseMobileData).thenAnswer((_) async => false);
+      when(() => service.flush(manual: any(named: 'manual'))).thenAnswer((_) async {});
+      final container = await pump(tester, prefs, platform: TargetPlatform.iOS);
+      container.read(syncStatusProvider.notifier).set(SyncState.synced, lastSyncedAt: at);
+      if (state != null) container.read(secondBackupStatusProvider.notifier).set(state, lastSyncedAt: at);
+      await tester.pumpAndSettle();
+      if (cloud != null) await openCloud(tester, cloud);
+      return container;
+    }
+
+    _Prefs both() => _Prefs(target: BackupTarget.icloud, second: BackupTarget.drive);
+
+    Future<void> tap(WidgetTester tester, String id) async {
+      await tester.tap(find.bySemanticsIdentifier(id));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('is offered beside moving', (tester) async {
+      final prefs = _Prefs(target: BackupTarget.icloud);
+      await open(tester, prefs, BackupCloud.drive);
+      await tap(tester, 'backup.also');
+      expect(prefs.second, BackupTarget.drive);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('its page has only its own way out', (tester) async {
+      await open(tester, both(), BackupCloud.drive, state: SyncState.synced);
+      expect(find.bySemanticsIdentifier('backup.delete'), findsNothing);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('stopping it asks, then keeps the main one', (tester) async {
+      final prefs = both();
+      when(() => service.stopSecond(any()))
+          .thenAnswer((i) => (i.positionalArguments.first as Future<void> Function())());
+      await open(tester, prefs, BackupCloud.drive, state: SyncState.synced);
+      await tap(tester, 'backup.stopHere');
+      await tap(tester, 'backup.secondConfirm');
+      expect((prefs.second, prefs.enabled), (null, true));
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('a copy that could not be deleted is said', (tester) async {
+      when(() => service.stopSecond(any())).thenThrow(Exception('down'));
+      await open(tester, both(), BackupCloud.drive, state: SyncState.synced);
+      await tap(tester, 'backup.stopHere');
+      await tap(tester, 'backup.secondConfirm');
+      expect(find.text(m().stopHereFailed(m().targetDrive)), findsOneWidget);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('disconnecting the main cloud carries on in the second', (tester) async {
+      final prefs = both();
+      when(() => service.promoteSecond(any()))
+          .thenAnswer((i) => (i.positionalArguments.first as Future<void> Function())());
+      await open(tester, prefs, BackupCloud.icloud, state: SyncState.synced);
+      await tap(tester, 'backup.cloudDisconnect');
+      await tap(tester, 'backup.disconnectConfirm');
+      expect((prefs.target, prefs.enabled), (BackupTarget.drive, true));
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('both clouds are named while both are backed up', (tester) async {
+      await open(tester, both(), null, state: SyncState.synced);
+      expect(find.textContaining(m().bothClouds(m().targetIcloud, m().targetDrive)), findsOneWidget);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('only the good one is named when the second is in trouble', (tester) async {
+      await open(tester, both(), null, state: SyncState.quotaFull);
+      expect(find.textContaining(m().bothClouds(m().targetIcloud, m().targetDrive)), findsNothing);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets("an older phone's copy is replaced only once agreed", (tester) async {
+      when(service.replaceSecond).thenAnswer((_) async {});
+      await open(tester, both(), BackupCloud.drive, state: SyncState.ownedElsewhere);
+      await tester.tap(find.text(m().secondReplace));
+      await tester.pumpAndSettle();
+      verifyNever(service.replaceSecond);
+      await tap(tester, 'backup.secondConfirm');
+      verify(service.replaceSecond).called(1);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    for (final (name, prefs, cloud) in [
+      ('the offer', () => _Prefs(target: BackupTarget.icloud), BackupCloud.drive),
+      ('its page', both, BackupCloud.drive),
+    ]) {
+      testWidgets('$name can be read, tapped and heard', (tester) async {
+        await open(tester, prefs(), cloud, state: SyncState.synced);
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
         debugDefaultTargetPlatformOverride = null;
       });
     }

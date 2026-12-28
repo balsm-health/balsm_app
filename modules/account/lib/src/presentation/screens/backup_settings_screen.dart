@@ -200,7 +200,7 @@ class _CloudList extends ConsumerWidget {
     final space = ref.watch(backupSpaceProvider).value;
     final slots = ref.watch(backupCloudSlotsProvider);
     final balsmSync = slots.balsmCloudSync;
-    final view = backupStatusView(
+    final mainView = backupStatusView(
       m,
       enabled: prefs.enabled,
       status: status,
@@ -209,18 +209,22 @@ class _CloudList extends ConsumerWidget {
       backupBytes: space?.bytes,
       quota: space?.quota,
     );
+    final secondStatus = ref.watch(secondBackupStatusProvider);
+    final secondView = backupStatusView(m, enabled: true, status: secondStatus, target: prefs.second ?? prefs.target);
     final clouds = BackupCloud.forThisPhone();
 
     ({String text, bool alert}) line(BackupCloud c) {
       final target = c.target;
-      final holds = target != null && prefs.enabled && prefs.target == target;
-      final at = status.lastSyncedAt;
+      final isSecond = target != null && prefs.second == target;
+      final holds = target != null && prefs.targets.contains(target);
+      final view = isSecond ? secondView : mainView;
+      final at = (isSecond ? secondStatus : status).lastSyncedAt;
       final synced = target == null ? null : slots.syncLine?.call(context, ref, target, hasBackup: holds);
       final parts = [
         if (holds && view.kind == 'ok')
           [
             m.cloudRowBackup,
-            formatBackupBytes(space?.bytes, m: m),
+            if (!isSecond) formatBackupBytes(space?.bytes, m: m),
             if (at != null) formatBackupDate(m, at),
           ].where((p) => p.isNotEmpty).join(' · ')
         else if (holds)
@@ -253,7 +257,7 @@ class _CloudList extends ConsumerWidget {
             children: clouds.indexed.map((e) {
               final c = e.$2;
               final l = line(c);
-              final holds = c.target != null && prefs.enabled && prefs.target == c.target;
+              final holds = c.target != null && prefs.targets.contains(c.target);
               return _CloudRow(
                 m: m,
                 cloud: c,

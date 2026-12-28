@@ -59,10 +59,12 @@ class BackupCloudScreen extends ConsumerWidget {
     final m = ref.watch(accountStringsProvider);
     final slots = ref.watch(backupCloudSlotsProvider);
     final target = cloud.target;
-    final holds = target != null && prefs.enabled && prefs.target == target;
+    final isSecond = target != null && prefs.second == target;
+    final holds = target != null && prefs.enabled && (prefs.target == target || isSecond);
     final synced = target == null ? null : slots.syncLine?.call(context, ref, target, hasBackup: false);
     final offersSync = target != null && (slots.offersSync?.call(ref, target) ?? false);
-    final signedOut = holds && ref.watch(syncStatusProvider.select(BackupService.signedOut));
+    final signedOut = holds &&
+        ref.watch((isSecond ? secondBackupStatusProvider : syncStatusProvider).select(BackupService.signedOut));
 
     /// Connect, "Move your backup here" and "Back up to <cloud>": moves the
     /// backup here while it is on elsewhere, else starts one here.
@@ -76,7 +78,8 @@ class BackupCloudScreen extends ConsumerWidget {
     }
 
     Future<void> disconnect() async {
-      final done = await BackupActions(context, ref, m).disconnect();
+      final actions = BackupActions(context, ref, m);
+      final done = await (isSecond ? actions.stopSecond() : actions.disconnect());
       if (done && context.mounted) await Navigator.maybePop(context);
     }
 
@@ -105,15 +108,22 @@ class BackupCloudScreen extends ConsumerWidget {
                     onDisconnect: () => unawaited(disconnect()),
                   ),
                   if (holds) ...[
-                    BackupStatusSection(m: m, prefs: prefs, title: m.secBackupHere),
-                    const SizedBox(height: 10),
-                    BackupHealthCard(m: m),
-                    _YourBackup(m: m),
+                    BackupStatusSection(m: m, prefs: prefs, title: m.secBackupHere, isSecond: isSecond),
+                    // The weekly check is of the main backup.
+                    if (!isSecond) ...[const SizedBox(height: 10), BackupHealthCard(m: m)],
+                    _YourBackup(m: m, cloud: isSecond ? target : null),
                     _BackupOptions(m: m, prefs: prefs),
                     if (slots.space case final space?) Builder(builder: (context) => space(context, target)),
-                    _StopSection(m: m, prefs: prefs),
+                    if (isSecond) _StopHere(m: m, prefs: prefs) else _StopSection(m: m, prefs: prefs),
                   ] else
-                    _NotBackup(m: m, cloud: cloud, prefs: prefs, onBringHere: () => unawaited(bringHere())),
+                    _NotBackup(
+                      m: m,
+                      cloud: cloud,
+                      prefs: prefs,
+                      onBringHere: () => unawaited(bringHere()),
+                      onAlso:
+                          target == null ? null : () => unawaited(BackupActions(context, ref, m).alsoBackUpTo(target)),
+                    ),
                   if (slots.profilesData case final data?) Builder(builder: (context) => data(context, target)),
                   if (target != null)
                     if (slots.syncing case final syncing?)
@@ -291,7 +301,16 @@ class _CloudHead extends StatelessWidget {
 /// backup here while it is on elsewhere (one place at a time), else backing
 /// up to it; Balsm Cloud only says that is coming soon.
 class _NotBackup extends StatelessWidget {
-  const _NotBackup({required this.m, required this.cloud, required this.prefs, required this.onBringHere});
+  const _NotBackup({
+    required this.m,
+    required this.cloud,
+    required this.prefs,
+    required this.onBringHere,
+    required this.onAlso,
+  });
+
+  /// "Also back up here".
+  final VoidCallback? onAlso;
 
   final Messages m;
   final BackupCloud cloud;
@@ -310,15 +329,22 @@ class _NotBackup extends StatelessWidget {
         else
           BackupRowCard(
             rows: [
-              if (prefs.enabled)
+              if (prefs.enabled) ...[
+                BackupRowData(
+                  id: 'backup.also',
+                  icon: LucideIcons.copyPlus,
+                  label: m.alsoHere,
+                  sublabel: m.alsoHereSub(backupTargetName(m, prefs.target)),
+                  onTap: onAlso,
+                ),
                 BackupRowData(
                   id: 'backup.move',
                   icon: LucideIcons.arrowLeftRight,
                   label: m.moveHere,
                   sublabel: m.moveHereSub(backupTargetName(m, prefs.target)),
                   onTap: onBringHere,
-                )
-              else
+                ),
+              ] else
                 BackupRowData(
                   id: 'backup.backUpHere',
                   icon: LucideIcons.cloudUpload,
@@ -336,7 +362,9 @@ class _NotBackup extends StatelessWidget {
 /// "Your backup" on the cloud that holds it: its history
 /// ([BackupHistoryScreen]) and what is in it ([BackupActions.showWhatsIn]).
 class _YourBackup extends ConsumerWidget {
-  const _YourBackup({required this.m});
+  const _YourBackup({required this.m, this.cloud});
+
+  final BackupTarget? cloud;
 
   final Messages m;
 
@@ -352,7 +380,7 @@ class _YourBackup extends ConsumerWidget {
                 icon: LucideIcons.history,
                 label: m.historyTitle,
                 sublabel: m.historyRowSub,
-                onTap: () => unawaited(openBackupHistory(context)),
+                onTap: () => unawaited(openBackupHistory(context, cloud: cloud)),
               ),
               BackupRowData(
                 id: 'backup.whatsIn',
@@ -438,7 +466,7 @@ class _StopSection extends ConsumerWidget {
               id: 'backup.delete',
               icon: LucideIcons.trash2,
               label: m.deleteBackup,
-              sublabel: m.deleteRowSub(backupTargetName(m, prefs.target)),
+              sublabel: m.deleteRowSub(actions.backupPlaces),
               danger: true,
               onTap: () => unawaited(actions.deleteBackup()),
             ),
@@ -451,6 +479,33 @@ class _StopSection extends ConsumerWidget {
 
 /// `BkCloudSync`: what syncs to this cloud now, each "Syncing", or a note
 /// when nothing does. With sync, how each kind stands instead.
+/// The second backup's way out: its copy goes, the backup stays.
+class _StopHere extends ConsumerWidget {
+  const _StopHere({required this.m, required this.prefs});
+
+  final Messages m;
+  final BackupPrefs prefs;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          BackupSectionHeader(icon: LucideIcons.triangleAlert, title: m.secStopHere),
+          BackupRowCard(
+            rows: [
+              BackupRowData(
+                id: 'backup.stopHere',
+                icon: LucideIcons.circlePause,
+                label: m.stopHere,
+                sublabel: m.stopHereSub(backupTargetName(m, prefs.target)),
+                onTap: () => unawaited(BackupActions(context, ref, m).stopSecond()),
+              ),
+            ],
+          ),
+        ],
+      );
+}
+
 class _SyncingHere extends StatelessWidget {
   const _SyncingHere({required this.m, required this.items, required this.syncs, required this.lineOf});
 

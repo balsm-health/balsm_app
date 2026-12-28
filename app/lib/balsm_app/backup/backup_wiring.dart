@@ -25,6 +25,7 @@ Future<BackupSettings> loadBackupSettings({required FeatureFlags flags, required
     BackupSettings(
       enabled: cloudBackupAllowed(flags) && await prefs.backupEnabled(),
       target: await prefs.backupTarget(),
+      second: await prefs.backupSecond(),
       cellular: await prefs.backupCellular(),
       frequency: await prefs.backupFrequency(),
     );
