@@ -89,5 +89,13 @@ class OwnSyncPrefs extends ModulePreferences {
   Future<void> _keep(String setId, DateTime? at, {required bool isDue}) =>
       write('synced.$setId', jsonEncode({'at': at?.toUtc().toIso8601String(), 'due': isDue}));
 
-  Future<void> forget(String setId) => remove('synced.$setId');
+  /// The patient was shown what is in the copy [setId].
+  Future<bool> isSeen(String setId) async => await read<bool>('seen.$setId') ?? false;
+  Future<void> setSeen(String setId) => write('seen.$setId', true);
+
+  /// The copy [setId] was made elsewhere, not on this phone.
+  Future<bool> isJoined(String setId) async => await read<bool>('joined.$setId') ?? false;
+  Future<void> setJoined(String setId) => write('joined.$setId', true);
+
+  Future<void> forget(String setId) => Future.forEach(const ['synced', 'seen', 'joined'], (k) => remove('$k.$setId'));
 }

@@ -76,6 +76,7 @@ OwnSync syncing(
   List<SyncReview> reviews = const [],
   List<UnknownProfile> unknownProfiles = const [],
   List<OwnSyncCopy> leftBehind = const [],
+  Set<String> mayDelete = const {},
 }) =>
     OwnSync(
       isAllowed: isAllowed,
@@ -113,6 +114,7 @@ OwnSync syncing(
       reviews: reviews,
       unknownProfiles: unknownProfiles,
       leftBehind: leftBehind,
+      mayDelete: mayDelete,
       runningIn: runningIn,
       progress: progress,
       isStopped: isStopped,
@@ -132,7 +134,7 @@ class RecordingSync extends OwnSyncController {
   final OwnSync _shown;
   final List<String> asked = [];
   bool allowsAccess = true;
-  OwnSyncFound found = (copy: null, isMine: false, hasOthers: false);
+  OwnSyncFound found = (copy: null, isMine: false, hasOthers: false, isUnfinished: false);
   JoinPreview? whatHappens;
   FoundCopy? inUse;
 

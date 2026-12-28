@@ -49,8 +49,22 @@ class SyncApply {
   final ItemStates _states;
 
   /// Runs inside the caller's transaction.
+  ///
+  /// Each write that may be refused is undone alone. Should something else
+  /// fail, the item it is about is looked for by halves and set aside, so the
+  /// rest still goes in.
   Future<void> run(List<Arrival> arrivals) async {
-    if (arrivals.isEmpty) return;
+    if (arrivals.isEmpty || await _tried(() => _putAll(arrivals))) return;
+    if (arrivals.length > 1) {
+      final half = arrivals.length ~/ 2;
+      await run(arrivals.sublist(0, half));
+      return run(arrivals.sublist(half));
+    }
+    final item = arrivals.single;
+    return _states.keep(item.key, item.merged, profile: item.profile, live: null, hold: ItemHold.refused);
+  }
+
+  Future<void> _putAll(List<Arrival> arrivals) async {
     final byEntity = arrivals.groupListsBy((a) => a.key.entity);
     final timesBefore = await _timesOf(byEntity);
     final (:extras, :retimed) = await withoutSyncTracking(_db, () async {
@@ -59,7 +73,7 @@ class SyncApply {
       // Items only a newer app version knows are kept and passed on.
       await Future.forEach(
         arrivals.where((a) => syncEntityNamed(a.key.entity) == null),
-        (a) => _states.keep(a.key, a.merged, profile: a.profile, live: null, isHeld: true),
+        (a) => _states.keep(a.key, a.merged, profile: a.profile, live: null, hold: ItemHold.waiting),
       );
       return (
         extras: byEntity.containsKey('emergency_contact') ? await _extraPrimaryContacts() : const <String>[],
@@ -95,7 +109,7 @@ class SyncApply {
       final localId = ids.itemIn(entity, item.key.itemId);
       final isRemoved =
           localId == null || others.contains(localId) || await _tried(() => _removeRow(entity, localId, item));
-      await _states.keep(item.key, item.merged, profile: item.profile, live: null, isHeld: !isRemoved);
+      await _states.keep(item.key, item.merged, profile: item.profile, live: null, hold: isRemoved ? null : ItemHold.refused);
     });
   }
 
@@ -196,13 +210,16 @@ class SyncApply {
     await Future.forEach(items.indexed.where((i) => placed[i.$1] != _Placed.gone), (i) async {
       final (index, item) = i;
       if (index % SyncWatch.itemsAtOnce == SyncWatch.itemsAtOnce - 1) await _watch?.pause();
-      final row = placed[index] == _Placed.no ? null : live[item.key.itemId];
+      final row = const {_Placed.no, _Placed.refused}.contains(placed[index]) ? null : live[item.key.itemId];
       return _states.keep(
         item.key,
         item.merged,
         profile: item.profile,
         live: row,
-        isHeld: row == null || !_isWhole(entity, item, ids),
+        hold: switch (placed[index]) {
+          _Placed.refused => ItemHold.refused,
+          _ => row == null || !_isWhole(entity, item, ids) ? ItemHold.waiting : null,
+        },
       );
     });
   }
@@ -212,18 +229,28 @@ class SyncApply {
     final profile = isAccounts ? null : ids.profileIn(item.profile);
     final isNewProfile = entity.name == 'profile_card' && profile == null;
     if (isNewProfile) {
-      return _isWelcome(item.profile, ids) && await _tried(() => _addProfile(entity, item, ids))
-          ? _Placed.asNewId
-          : _Placed.no;
+      if (!_isWelcome(item.profile, ids)) return _Placed.no;
+      return await _tried(() => _addProfile(entity, item, ids)) ? _Placed.asNewId : _Placed.refused;
     }
     if (!isAccounts && profile == null || item.merged.values.isEmpty) return _Placed.no;
     final localId = ids.itemIn(entity, item.key.itemId);
     if (localId == null) {
-      return await _tried(() => _addGroup(entity, item, ids)) ? _Placed.asNewId : _Placed.no;
+      return await _tried(() => _addGroup(entity, item, ids)) ? _Placed.asNewId : _Placed.refused;
     }
     if (others.contains(localId)) return _Placed.no;
-    return await _tried(() => _write(entity, item, ids, localId: localId, profile: profile)) ? _Placed.yes : _Placed.no;
+    if (await _tried(() => _write(entity, item, ids, localId: localId, profile: profile))) return _Placed.yes;
+    return await _isParentHere(entity, item) ? _Placed.refused : _Placed.no;
   }
+
+  /// Without what it hangs on, an item only waits.
+  Future<bool> _isParentHere(SyncEntity entity, Arrival item) async {
+    final parent = entity.parent;
+    final id = parent == null ? null : _parentIdOf(entity, item);
+    return id is! String || await _exists(parent!.table, id);
+  }
+
+  static Object? _parentIdOf(SyncEntity entity, Arrival item) =>
+      item.merged.values.values.map((v) => v[entity.parent!.column]).nonNulls.firstOrNull;
 
   bool _isWelcome(String cloudProfile, CloudIds ids) =>
       cloudProfile != SyncPolicy.selfProfile && (addsProfiles || ids.isLinked(cloudProfile));
@@ -344,7 +371,7 @@ class SyncApply {
   Future<RemovalMark?> _markOfMissingParent(SyncEntity entity, Arrival item) async {
     final parent = entity.parent;
     if (parent == null || entity.deletion == DeletionRule.never) return null;
-    final id = item.merged.values.values.map((v) => v[parent.column]).nonNulls.firstOrNull;
+    final id = _parentIdOf(entity, item);
     if (id is! String || await _exists(parent.table, id)) return null;
     final states = await _states.ofEntity(
       kSyncEntities.firstWhere((e) => e.table == parent.table).name,
@@ -436,7 +463,8 @@ class SyncApply {
 
   /// Where the time was edited on one phone and the other half on another,
   /// the halves arrive with two times. The newer edit has the right one,
-  /// whatever the order they came in. Gives the check-ins this was done for.
+  /// whatever the order they came in. A half that is not in its place yet has
+  /// no time here, and says nothing. Gives the check-ins this was done for.
   Future<List<String>> _giveOneTime(Map<String, List<Arrival>> arrivals, Map<String, Object?> before) async {
     final halves = await inTurn(_halves, (entity) async {
       final merge = ItemMerge(entity);
@@ -458,7 +486,7 @@ class SyncApply {
       );
     });
     final differing = before.keys
-        .map((id) => (id: id, halves: halves.map((h) => h[id]).nonNulls.toList()))
+        .map((id) => (id: id, halves: halves.map((h) => h[id]).nonNulls.where((h) => h.time != null).toList()))
         .where((c) => c.halves.map((h) => h.time).toSet().length > 1)
         .toList();
     await Future.forEach(differing, (c) {
@@ -486,14 +514,17 @@ class SyncApply {
   }
 
   /// Whether [write] was accepted. One the database refuses (a parent that is
-  /// not here, an append-only row) is undone whole, and the run goes on.
+  /// not here, an append-only row), or that has a value nobody can make sense
+  /// of, is undone whole, and the run goes on.
   Future<bool> _tried(Future<void> Function() write) async {
     await _db.customStatement('SAVEPOINT own_sync_item');
     try {
       await write();
       await _db.customStatement('RELEASE own_sync_item');
       return true;
-    } on Exception {
+    } on SyncStoppedException {
+      rethrow;
+    } on Object {
       await _db.customStatement('ROLLBACK TO own_sync_item');
       await _db.customStatement('RELEASE own_sync_item');
       return false;
@@ -508,7 +539,12 @@ enum _Placed {
 
   /// Placed as a profile or group this phone did not have.
   asNewId,
+
+  /// It waits: for an answer of the patient, or for what it hangs on.
   no,
+
+  /// This phone could not store it.
+  refused,
 
   /// Removed together with its parent.
   gone,

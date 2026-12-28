@@ -63,6 +63,7 @@ extension OwnSyncWords on PatientAppState {
       OwnSyncState.offline => since(t.st_offline),
       OwnSyncState.waitingForWifi => since(t.st_wifi),
       OwnSyncState.turnedOffElsewhere => t.st_elsewhere,
+      OwnSyncState.someNotStored => t.st_not_stored,
       OwnSyncState.notSyncedYet => t.st_not_yet,
       OwnSyncState.syncing => progress == null ? t.st_syncing : t.st_syncing_n(progress.done, progress.total),
       OwnSyncState.filesUploading => t.st_files,
@@ -86,8 +87,11 @@ extension OwnSyncWords on PatientAppState {
     if (waiting.isNotEmpty) {
       final names = everyone.where((p) => waiting.contains(p.cloudId));
       final others = OwnSyncChoices(sync, profiles: choices.profiles.difference(waiting));
+      if (others.profiles.isEmpty) {
+        return names.length < 3 ? t.st_once(names.names(this), names.length) : t.st_once_n(names.length);
+      }
       return [
-        if (others.profiles.isNotEmpty) kindStateLine(others, kinds, everyone: everyone),
+        kindStateLine(others, kinds, everyone: everyone),
         if (names.length < 3) t.st_waits(names.names(this)) else t.st_waits_n(names.length),
       ].nonNulls.join(' · ');
     }
@@ -136,7 +140,7 @@ extension OwnSyncWords on PatientAppState {
       if (choices.isMixed(kind.syncKind))
         t.not_same(names)
       else
-        placesLine(kind, backup, choices.placesOf([kind.syncKind])),
+        placesLine(kind, backup, choices.syncingPlaces([kind.syncKind])),
       if (state != null) state,
     ].join(' · ');
   }

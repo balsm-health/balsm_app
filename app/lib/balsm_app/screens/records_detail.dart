@@ -704,6 +704,7 @@ class _AddRecordSheetState extends ConsumerState<_AddRecordSheet> {
       type: typeValue,
       takenAt: draft.takenAt,
       tags: draft.tags,
+      since: record,
     );
     if (!mounted) return;
     if (result.isFailure) {

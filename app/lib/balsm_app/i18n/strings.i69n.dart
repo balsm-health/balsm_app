@@ -7033,6 +7033,7 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
       "Device · backup in $backup · syncs to $sync";
   String clouds(int n) => "${_plural(n, one: '1 cloud', other: '$n clouds')}";
   String get st_not_yet => "Not synced yet";
+  String get st_not_stored => "Synced. Some of it couldn’t be saved here";
   String get st_syncing => "Syncing…";
   String st_syncing_n(int n, int m) => "Syncing… ($n of $m)";
   String st_synced(String when) => "Synced $when";
@@ -7055,6 +7056,9 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get st_agreement => "Waiting for their agreement";
   String st_waits(String names) => "Waiting for $names to agree";
   String st_waits_n(int n) => "Waiting for $n adults to agree";
+  String st_once(String names, int n) =>
+      "will sync once ${_plural(n, one: '$names agrees', other: '$names agree')}";
+  String st_once_n(int n) => "will sync once $n adults agree";
   String st_only(String names, String state) => "Only $names: $state";
   String st_only_n(int n, String state) => "Only $n profiles: $state";
   String st_removing(String cloud) => "Waiting to be removed from $cloud";
@@ -7068,8 +7072,10 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String ago_days(int n) =>
       "${_plural(n, one: '1 day ago', other: '$n days ago')}";
   String get kind_not_yet => "Can’t sync yet";
-  String get kind_not_yet_body =>
-      "This kind can’t sync yet. It stays on this device, and in your backup when backup is on.";
+  String kind_not_yet_body(String kind) =>
+      "Balsm can’t sync $kind yet. We add one kind at a time. Nothing is wrong with your iCloud or Google Drive. Until then they stay on this device, and in your backup when backup is on.";
+  String kind_not_ready(String kind) => "Not ready for $kind yet";
+  String get kind_backup_only => "Your backup is here · can’t sync yet";
   String get kind_nothing => "Nothing to sync yet";
   String get kind_files =>
       "Files attached to your care team stay on this device for now. Links sync.";
@@ -7202,6 +7208,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get jo_unread =>
       "Balsm could not read what your other phone chose. It may still be sending. Try again in a moment.";
   String get jo_btn => "Join";
+  String get jo_unfinished =>
+      "Your other phone began to turn on sync here, but did not finish. Finish it there first, then try again here. Or turn on sync on this phone.";
   String get jo_too_new =>
       "Your other phone has a newer Balsm. Update Balsm here first.";
   String er_denied(String cloud) =>
@@ -7288,6 +7296,9 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
       "An old synced copy may still be in $cloud";
   String get at_left_body =>
       "It is from before Balsm was installed again on this phone. Keep it if another phone syncs with it, or if it may have data that you need. Once deleted, it can’t be brought back.";
+  String get at_left_first =>
+      "It is from before Balsm was installed again on this phone, and it may be the only good copy. You can delete it after you join a copy or look at what is in this one.";
+  String get at_left_look => "See what is in it";
   String get at_left_delete => "Delete it";
   String get at_gone_title => "The synced copy is gone";
   String at_gone_body(String cloud) =>
@@ -7324,7 +7335,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String rv_reading(String at) => "The reading of $at";
   String rv_check_in(String at) => "The check-in of $at";
   String rv_measure(String at) => "The measurement of $at";
-  String get rv_photo => "With a photo";
+  String get rv_photo_here => "Photo on this phone";
+  String get rv_photo_there => "Photo on the other phone";
   String rv_temp(String n) => "Temperature $n °C";
   String rv_details(String name) => "$name’s details";
   String get rv_details_own => "Your details";
@@ -7445,6 +7457,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return clouds;
       case 'st_not_yet':
         return st_not_yet;
+      case 'st_not_stored':
+        return st_not_stored;
       case 'st_syncing':
         return st_syncing;
       case 'st_syncing_n':
@@ -7485,6 +7499,10 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return st_waits;
       case 'st_waits_n':
         return st_waits_n;
+      case 'st_once':
+        return st_once;
+      case 'st_once_n':
+        return st_once_n;
       case 'st_only':
         return st_only;
       case 'st_only_n':
@@ -7509,6 +7527,10 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return kind_not_yet;
       case 'kind_not_yet_body':
         return kind_not_yet_body;
+      case 'kind_not_ready':
+        return kind_not_ready;
+      case 'kind_backup_only':
+        return kind_backup_only;
       case 'kind_nothing':
         return kind_nothing;
       case 'kind_files':
@@ -7705,6 +7727,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return jo_unread;
       case 'jo_btn':
         return jo_btn;
+      case 'jo_unfinished':
+        return jo_unfinished;
       case 'jo_too_new':
         return jo_too_new;
       case 'er_denied':
@@ -7825,6 +7849,10 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return at_left_title;
       case 'at_left_body':
         return at_left_body;
+      case 'at_left_first':
+        return at_left_first;
+      case 'at_left_look':
+        return at_left_look;
       case 'at_left_delete':
         return at_left_delete;
       case 'at_gone_title':
@@ -7883,8 +7911,10 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return rv_check_in;
       case 'rv_measure':
         return rv_measure;
-      case 'rv_photo':
-        return rv_photo;
+      case 'rv_photo_here':
+        return rv_photo_here;
+      case 'rv_photo_there':
+        return rv_photo_there;
       case 'rv_temp':
         return rv_temp;
       case 'rv_details':

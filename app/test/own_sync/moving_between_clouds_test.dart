@@ -1,5 +1,6 @@
 import 'package:app/balsm_app/own_sync/own_sync_choices.dart';
 import 'package:app/balsm_app/storage_target.dart';
+import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -55,6 +56,18 @@ void main() {
       await a.controller.syncNow();
       final b = await anotherIPhone();
       expect(await b.providers(), contains('from-android'));
+    });
+
+    test('open screens show what came from one before the other is asked', () async {
+      final android = await SyncPhone.create(inDrive, name: 'c');
+      await android.joinWith();
+      await android.addProvider('from-android');
+      await android.controller.syncNow();
+      final seen = <int>[];
+      final before = a.container.read(dataRevisionProvider);
+      inICloud.onCall = (_, {required done}) => seen.add(a.container.read(dataRevisionProvider));
+      await a.controller.syncNow();
+      expect(seen.first, before + 1);
     });
 
     test('and nothing goes round between them', () async {
@@ -276,8 +289,7 @@ void main() {
         repair(inDrive);
         repair(inICloud);
         final c = await SyncPhone.create(inDrive, icloud: inICloud, name: 'c');
-        await c.joinWith();
-        await c.joinWith('invented-password', icloud);
+        await c.joinAll([drive, icloud]);
         await c.controller.syncNow();
         expect(await c.providers(), ['x']);
       });

@@ -125,7 +125,23 @@ void main() {
 
     testWidgets('no cloud can be ticked for a kind that cannot sync yet', (tester) async {
       await open(tester, syncing(careForAll), kind: 'meds');
-      expect(labelOf(tester, 'storage.in.gdrive'), 'Google Drive, Can’t sync yet');
+      expect(labelOf(tester, 'storage.in.gdrive'), 'Google Drive, Your backup is here · can’t sync yet');
+    });
+
+    testWidgets('a cloud without the backup says which kind it is not ready for', variant: onIPhone, (tester) async {
+      await open(tester, syncing(careForAll), kind: 'meds');
+      expect(labelOf(tester, 'storage.in.icloud'), 'iCloud, Not ready for medicines and doses yet');
+    });
+
+    testWidgets('it says why, and that nothing is wrong', (tester) async {
+      await open(tester, syncing(careForAll), kind: 'meds');
+      expect(
+        find.text(
+          'Balsm can’t sync medicines and doses yet. We add one kind at a time. Nothing is wrong with your iCloud or '
+          'Google Drive. Until then they stay on this device, and in your backup when backup is on.',
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a kind that cannot sync yet has no Save', (tester) async {

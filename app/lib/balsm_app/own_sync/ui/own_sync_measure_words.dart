@@ -25,8 +25,9 @@ extension OwnSyncMeasureWords on PatientAppState {
     ];
   }
 
-  /// "Mood Good", "Pain 3/10", the symptoms, where it hurts and the note.
-  List<String> checkInWords(Map<String, Object?> value) {
+  /// "Mood Good", "Pain 3/10", the symptoms, where it hurts, the note and
+  /// which phone has the photo ([hasPhotoHere] of its record).
+  List<String> checkInWords(Map<String, Object?> value, {required bool Function(Object record) hasPhotoHere}) {
     final p = strings.profile;
     return [
       if (value['mood'] case final int mood when mood > 0) '${p.m_mood} ${moodLabel(this, mood)}',
@@ -34,7 +35,8 @@ extension OwnSyncMeasureWords on PatientAppState {
       ..._rows(value['check_in_symptom']).map(_symptom).nonNulls,
       ..._rows(value['check_in_pain_region']).map(_place).nonNulls,
       if (value['note'] case final String note when note.isNotEmpty) '«$note»',
-      if (value['photo_record_id'] != null) strings.own_sync.rv_photo,
+      if (value['photo_record_id'] case final record?)
+        if (hasPhotoHere(record)) strings.own_sync.rv_photo_here else strings.own_sync.rv_photo_there,
     ];
   }
 

@@ -88,6 +88,11 @@ class OwnSyncChoices {
       .where((c) => kinds.every((k) => inCloud(c, k) == SyncSelection.on || movingTo(c, k) != null))
       .toSet();
 
+  /// The same, without what waits: while all of them still have to agree,
+  /// nothing of theirs is in any cloud.
+  Set<StorageTarget> syncingPlaces(Iterable<SyncKind> kinds) =>
+      profiles.isNotEmpty && waitingFor(kinds).length == profiles.length ? const {} : placesOf(kinds);
+
   /// The clouds [kind] syncs to for every one of them.
   Set<StorageTarget> cloudsOf(SyncKind kind) =>
       _policies.keys.where((cloud) => inCloud(cloud, kind) == SyncSelection.on).toSet();

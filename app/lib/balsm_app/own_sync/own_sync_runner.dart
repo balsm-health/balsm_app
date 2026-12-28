@@ -149,6 +149,7 @@ class OwnSyncRunner {
   static const Set<OwnSyncState> _openedCopy = {
     OwnSyncState.pausedDeletions,
     OwnSyncState.needsAgreement,
+    OwnSyncState.someNotStored,
     OwnSyncState.notSyncedYet,
     OwnSyncState.filesUploading,
     OwnSyncState.synced,

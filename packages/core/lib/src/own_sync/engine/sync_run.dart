@@ -152,7 +152,13 @@ class SyncRun {
     final (:opened, :damaged, :unread) = await _open(toRead);
 
     var isPolicySent = await _fits(() => _writePolicy(policy));
-    final unknown = await _merge(opened);
+    final Set<String> unknown;
+    try {
+      unknown = await _merge(opened);
+    } finally {
+      // Stopped half-way, some of it is there too.
+      if (opened.isNotEmpty) watch.onNews?.call();
+    }
     if (_isFull) {
       // Room first: what was turned off, then the choice that says so.
       await _removeFormer(policy);
@@ -173,6 +179,7 @@ class SyncRun {
 
     final stale = await _staleScopes(tags);
     bool isChoice(SyncScope s) => SyncKind.tryParse(s.kind)?.isChoice ?? true;
+    final refused = await _states.refused();
     final asking = supported
         .where((s) => waiting.contains(s.profile) && isChoice(s))
         .map((s) => _status(s, OwnSyncState.needsAgreement));
@@ -187,7 +194,9 @@ class SyncRun {
                         ? OwnSyncState.notSyncedYet
                         : stale.contains(s)
                             ? (_isFull ? OwnSyncState.cloudFull : OwnSyncState.notSyncedYet)
-                            : OwnSyncState.synced,
+                            : refused.contains((kind: s.kind, profile: s.profile))
+                                ? OwnSyncState.someNotStored
+                                : OwnSyncState.synced,
           ),
         );
     final turnedOff = _turnedOffElsewhere(before, policy);
@@ -196,7 +205,7 @@ class SyncRun {
     final worst = isDamaged && !states.any((s) => s.state.index <= OwnSyncState.failed.index)
         ? OwnSyncState.failed
         : ScopeStatus.mostUrgent([...states, ...asking])?.state ?? OwnSyncState.off;
-    final isSynced = !isDamaged && states.isNotEmpty && states.every((s) => s.state == OwnSyncState.synced);
+    final isSynced = !isDamaged && states.isNotEmpty && states.every((s) => _isDone(s.state));
     return SyncRunResult(
       state: worst,
       scopes: all,
@@ -206,6 +215,9 @@ class SyncRun {
       syncedAt: isSynced ? _correction.apply(now()) : null,
     );
   }
+
+  /// Nothing is left to send or to fetch.
+  static bool _isDone(OwnSyncState state) => state == OwnSyncState.synced || state == OwnSyncState.someNotStored;
 
   /// The time in the cloud. iCloud tells it only by what it stores; when it
   /// is full, the time is this phone's, as far as that was off when it was
@@ -418,7 +430,7 @@ class SyncRun {
       return _db.transaction(() => _mergePart(part, addsProfiles: addsProfiles, isFirst: index == 0));
     });
     final mustRetry = await _accounts.isFullScan();
-    if (mustRetry || opened.isNotEmpty) await _retryHeld(addsProfiles: addsProfiles);
+    if (mustRetry || opened.isNotEmpty || (await _states.refused()).isNotEmpty) await _retryHeld(addsProfiles: addsProfiles);
     return _db.transaction(() async {
       final after = await CloudIds.load(_db, _userId);
       final unknown =
@@ -463,9 +475,12 @@ class SyncRun {
 
   Future<void> _mergePart(List<_Opened> part, {required bool addsProfiles, required bool isFirst}) async {
     await _look(isRepeated: hasLooked || !isFirst);
-    await _apply(part.expand((o) => o.items), addsProfiles: addsProfiles);
+    // That look may have found a list to ask about first: it is left as it is, in the cloud too, until then.
+    final paused = await _capture.paused();
+    final open = part.whereNot((o) => o.items.any((i) => paused.contains((kind: i.kind, profile: i.profile)))).toList();
+    await _apply(open.expand((o) => o.items), addsProfiles: addsProfiles);
     await Future.forEach(
-      part,
+      open,
       (o) => _objects.markMerged(o.object, content: SyncBody.fingerprintOf(o.body)),
     );
   }
@@ -509,7 +524,7 @@ class SyncRun {
             itemId: s.itemId,
             kind: s.kind,
             profile: s.profile,
-            isHeld: s.isHeld,
+            hold: s.hold,
             needsReview: s.needsReview,
             state: ItemStates.withRowValues(s.state, rows[s.itemId]).copyWith(
               carried: rows[s.itemId]?.carried.isNotEmpty ?? false ? rows[s.itemId]!.carried : null,

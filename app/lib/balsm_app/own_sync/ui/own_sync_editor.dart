@@ -210,7 +210,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
           _ when isMixed => t.ed_mixed,
           _ => isOwn ? t.ed_own : t.ed_same,
         };
-        final places = canSync ? choices.placesOf(_syncKinds) : const <StorageTarget>{};
+        final places = canSync ? choices.syncingPlaces(_syncKinds) : const <StorageTarget>{};
         final state = s.kindStateLine(choices, _kinds, everyone: ref.watch(ownSyncPeopleProvider));
         final kindNames = _kinds.map((k) => k.label(s.strings.storage)).join(t.comma);
         final label = scope?.label(s.strings.storage) ?? s.strings.storage.store_all_data;
@@ -248,7 +248,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
                   if (state != null) state,
                 ].join(' · '),
               ),
-              if (!canSync) _Note(s: s, text: scope == DataCategory.appts ? t.kind_nothing : t.kind_not_yet_body),
+              if (!canSync) _Note(s: s, text: scope == DataCategory.appts ? t.kind_nothing : t.kind_not_yet_body(_midSentence(label))),
               if (scope == null) _Note(s: s, text: t.all_only),
               if (scope == DataCategory.care) _Note(s: s, text: t.kind_files),
               if (scope == DataCategory.checkins) _Note(s: s, text: t.kind_files_checkins),
@@ -353,13 +353,20 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
     );
   }
 
+  /// A kind's name within a sentence: "medicines and doses".
+  static String _midSentence(String kind) => kind.toLowerCase();
+
   _Place _placeOf(StorageTarget cloud, OwnSync sync, OwnSyncChoices choices, _View view) {
     final t = s.strings.own_sync;
     final hasBackup = s.backup.active && storageTargetFor(s.backup.target) == cloud;
     _Place grey(String status) => (status: status, isHeldUp: false, tick: null, onTick: null, onConnect: null);
     if (cloud == StorageTarget.balsmCloud) return grey(t.ed_soon);
     if (!ownSyncClouds.contains(cloud)) return grey(t.ed_iphone);
-    if (_kinds.isEmpty) return grey(t.kind_not_yet);
+    if (_kinds.isEmpty) {
+      final kind = _scope;
+      if (kind == null || kind == DataCategory.appts) return grey(t.kind_nothing);
+      return grey(hasBackup ? t.kind_backup_only : t.kind_not_ready(_midSentence(kind.label(s.strings.storage))));
+    }
     final isBusy = view.isBusy || sync.runningIn != null || !sync.isAllowed;
     if (!sync.clouds.containsKey(cloud)) {
       final connect = isBusy ? null : () => unawaited(_connect(cloud));

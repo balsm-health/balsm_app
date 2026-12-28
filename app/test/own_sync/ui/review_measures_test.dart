@@ -3,6 +3,7 @@ import 'package:app/balsm_app/own_sync/ui/own_sync_words.dart';
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -19,6 +20,7 @@ void main() {
     SyncReview review, {
     String? row,
     LanguageCode lang = LanguageCode.en,
+    double textScale = 1,
   }) async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
@@ -31,6 +33,7 @@ void main() {
       syncing(careForAll, reviews: [review]),
       db: db,
       lang: lang,
+      textScale: textScale,
       home: (s) => Scaffold(body: SingleChildScrollView(child: OwnSyncAttention(s: s))),
     );
   }
@@ -68,7 +71,7 @@ void main() {
       ('its mood', {'mood': 4}, 'Mood Good'),
       ('its pain', {'mood': 0, 'pain_level': 3}, 'Pain 3/10'),
       ('its note', {'mood': 0, 'note': 'Invented note'}, '«Invented note»'),
-      ('that it has a photo', {'mood': 0, 'photo_record_id': 'r'}, 'With a photo'),
+      ('that it has a photo', {'mood': 0, 'photo_record_id': 'r'}, 'Photo on the other phone'),
       (
         'its symptoms and what was seen',
         {
@@ -130,6 +133,61 @@ void main() {
         ),
       );
       expect(find.textContaining(RegExp(r'2026, \d+:00 (AM|PM), Oxygen 97%')), findsNWidgets(2));
+    });
+  });
+
+  group('two long versions', () {
+    const same = {'mood': 4, 'pain_level': 3};
+    final review = measureReview(
+      'check_in',
+      {
+        ...same,
+        'note': 'Invented words ${'and more ' * 12}first end',
+      },
+      {
+        ...same,
+        'note': 'Invented words ${'and more ' * 12}second end',
+        'photo_record_id': 'photo',
+      },
+    );
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('are shown to their end at text size $scale', (tester) async {
+        await open(tester, review, textScale: scale);
+        final shown = tester
+            .renderObjectList<RenderParagraph>(find.textContaining(RegExp('(first|second) end'), findRichText: true))
+            .map((p) => p.didExceedMaxLines);
+        expect(shown, [false, false]);
+      });
+
+      testWidgets('take the lines they need at text size $scale', (tester) async {
+        await open(tester, review, textScale: scale);
+        expect(tester.getSize(byId('ownSync.card.review.x.1')).height, greaterThan(80 * scale));
+      });
+    }
+
+    testWidgets('begin with what differs', (tester) async {
+      await open(tester, review);
+      expect(
+        find.textContaining(RegExp(r'^«Invented.*second end», Photo on the other phone, Mood Good, Pain 3/10$')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('say when the photo is on this phone', (tester) async {
+      await open(
+        tester,
+        review,
+        row: 'INSERT INTO health_record (id, user_id, health_profile_id, type, title, tags, source, file_path, '
+            "taken_at, created_at) VALUES ('photo', 'test-user', 'test-self', 'other', 'Invented', '[]', 'check-in', "
+            "'x.enc', '2020-01-01', '2020-01-01')",
+      );
+      expect(find.textContaining('Photo on this phone'), findsOneWidget);
+    });
+
+    testWidgets('in Arabic, an Arabic comma parts them', (tester) async {
+      await open(tester, review, lang: LanguageCode.ar);
+      expect(find.textContaining('، صورة على الهاتف الآخر، '), findsOneWidget);
     });
   });
 

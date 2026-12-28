@@ -75,6 +75,7 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
             heightCm: h,
             now: DateTime.now(),
             profileId: widget.id,
+            since: editing,
           );
     if (!mounted) return;
     setState(() => _saving = false);

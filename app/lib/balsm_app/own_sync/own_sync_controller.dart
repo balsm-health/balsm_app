@@ -26,6 +26,10 @@ typedef OwnSyncFound = ({
 
   /// Another Balsm account syncs in the same cloud.
   bool hasOthers,
+
+  /// Another phone began to set up a copy and broke off: there is nothing to
+  /// join yet.
+  bool isUnfinished,
 });
 
 extension OwnSyncFoundPassword on OwnSyncFound {
@@ -132,6 +136,7 @@ class OwnSyncController extends Notifier<OwnSync> {
     final hasChanges = await engine.hasChanges();
     final owed = (await work.owed.copiesToDelete()).map((c) => c.cloud).toSet();
     final leftBehind = await work.owed.copiesToAskAbout();
+    final mayDelete = await _mayDelete(work, leftBehind, clouds.map((c) => c.value));
     final addsNewProfiles = await work.ports.prefs.addsNewProfiles();
     final moves = await work.moves.all();
     if (!ref.mounted || work.isEnded) return;
@@ -159,6 +164,7 @@ class OwnSyncController extends Notifier<OwnSync> {
       unknownProfiles: unknown,
       owed: owed,
       leftBehind: leftBehind.where((c) => ownSyncClouds.contains(c.cloud)).toList(),
+      mayDelete: mayDelete,
       moves: moves,
       addsNewProfiles: addsNewProfiles,
       hasStopped: hasStopped,
@@ -167,6 +173,22 @@ class OwnSyncController extends Notifier<OwnSync> {
       runningIn: state.runningIn,
       progress: state.progress,
     );
+  }
+
+  /// Which of [left], from before a reinstall, may be deleted: one of them may
+  /// be the only good copy. All of them once this phone has what another copy
+  /// holds; before that, those the patient has looked into.
+  Future<Set<String>> _mayDelete(
+    _Work work,
+    List<OwnSyncCopy> left,
+    Iterable<({String setId, SyncPolicy? policy, ({DateTime? at, bool isDue}) synced})> inUse,
+  ) async {
+    if (left.isEmpty) return const {};
+    final prefs = work.ports.prefs;
+    final joined = await Future.wait(inUse.where((c) => c.synced.at != null).map((c) => prefs.isJoined(c.setId)));
+    if (joined.contains(true)) return left.map((c) => c.setId).toSet();
+    final seen = await Future.wait(left.map((c) async => await prefs.isSeen(c.setId) ? c.setId : null));
+    return seen.nonNulls.toSet();
   }
 
   // Setting up.
@@ -182,10 +204,21 @@ class OwnSyncController extends Notifier<OwnSync> {
     final tag = await backupOwnerTag(work.runner.userId);
     return work.runner.withStore(cloud, (store) async {
       final copies = await findSyncedCopies(store);
-      final mine = await pickSyncedCopy(store, copies.where((c) => c.isOf(tag)));
-      final maybe = mine == null && isDeviceOnly ? copies.where((c) => c.header != null) : const <FoundCopy>[];
-      final copy = mine ?? await pickSyncedCopy(store, maybe);
-      return (copy: copy, isMine: mine != null, hasOthers: copies.any((c) => c != copy && !c.isOf(tag)));
+      // What this phone itself began and is about to delete is nobody else's.
+      final owed = (await work.owed.copiesToDelete()).map((c) => c.setId).toSet();
+      final others = copies.where((c) => !owed.contains(c.setId)).toList();
+      final mine = await pickSyncedCopy(store, others.where((c) => c.isOf(tag)));
+      final maybe = await pickSyncedCopy(
+        store,
+        mine.copy == null && isDeviceOnly ? others.where((c) => c.header != null) : const [],
+      );
+      final copy = mine.copy ?? maybe.copy;
+      return (
+        copy: copy,
+        isMine: mine.copy != null,
+        hasOthers: others.any((c) => c != copy && !c.isOf(tag)),
+        isUnfinished: copy == null && (mine.isUnfinished || maybe.isUnfinished),
+      );
     });
   }
 
@@ -196,12 +229,17 @@ class OwnSyncController extends Notifier<OwnSync> {
     return keys != null && (await copy.header?.isOpenedBy(keys) ?? false) ? keys : null;
   }
 
-  Future<JoinPreview?> preview(StorageTarget cloud, FoundCopy copy, SyncKeys keys) {
+  Future<JoinPreview?> preview(StorageTarget cloud, FoundCopy copy, SyncKeys keys) async {
     final work = _mustWork;
-    return work.runner.withStore(
+    final preview = await work.runner.withStore(
       cloud,
       (store) => work.engine.preview(store: store, setId: copy.setId, keys: keys),
     );
+    if (preview != null) {
+      await work.ports.prefs.setSeen(copy.setId);
+      await refresh();
+    }
+    return preview;
   }
 
   /// Turns sync on with a new, empty copy in [cloud]. The patient has agreed;
@@ -284,6 +322,7 @@ class OwnSyncController extends Notifier<OwnSync> {
       await work.ports.vault.write(copy.setId, keys);
       await work.owed.keepOwner(copy.setId, await backupOwnerTag(work.runner.userId));
       await work.engine.join(cloud: cloud.id, setId: copy.setId, account: copy.account, watch: watch);
+      await work.ports.prefs.setJoined(copy.setId);
     });
     if (!state.isStopped) await _syncChosen();
   }
@@ -351,6 +390,10 @@ class OwnSyncController extends Notifier<OwnSync> {
         onProgress: (progress) {
           if (ref.mounted && !work.isEnded) state = state.working(cloud, progress);
         },
+        // Open screens show it now, not once every cloud is done.
+        onNews: () {
+          if (ref.mounted && !work.isEnded) ref.read(dataRevisionProvider.notifier).dataChanged();
+        },
       );
 
   // Running.
@@ -389,7 +432,6 @@ class OwnSyncController extends Notifier<OwnSync> {
           isStopped: work.isStopped,
           clouds: state.clouds.map((t, c) => MapEntry(t, results?[t] == null ? c : c.withResult(results![t]!))),
         );
-    if (results?.values.any((r) => r.hasNews) ?? false) ref.read(dataRevisionProvider.notifier).dataChanged();
     await refresh();
     return results != null && !work.isStopped && !work.isEnded && ref.mounted;
   }

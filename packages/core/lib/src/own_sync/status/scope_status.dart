@@ -23,6 +23,10 @@ enum OwnSyncState {
   offline,
   waitingForWifi,
   turnedOffElsewhere,
+
+  /// Up to date, but for something that arrived and that this phone could not
+  /// store. It is kept, passed on, and tried again.
+  someNotStored,
   notSyncedYet,
   syncing,
   filesUploading,

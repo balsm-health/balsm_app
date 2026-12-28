@@ -2,7 +2,7 @@ import 'package:core/core.dart';
 import 'package:flutter/foundation.dart' show immutable, listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show NotifierProviderFamily;
-import 'package:profile/profile.dart' show HealthProfile;
+import 'package:profile/profile.dart' show HealthProfile, MedicalSummary;
 
 import '../profile_subscreens.dart' show memberHealthProfileProvider;
 
@@ -26,6 +26,8 @@ class MedicalSummaryDraft {
   final BloodType? blood;
   final List<String> allergies;
   final List<String> conditions;
+
+  MedicalSummary get summary => (bloodType: blood, allergies: allergies, conditions: conditions);
 
   MedicalSummaryDraft withBlood(BloodType? b) =>
       MedicalSummaryDraft(blood: b, allergies: allergies, conditions: conditions);
@@ -61,8 +63,8 @@ class MedicalSummaryDraftNotifier extends Notifier<MedicalSummaryDraft?> {
 
   @override
   MedicalSummaryDraft? build() {
-    final stored = ref.listen(memberHealthProfileProvider(args.id), (_, next) => state ??= _seeded(next));
-    return _seeded(stored.read());
+    final stored = ref.listen(memberHealthProfileProvider(args.id), (_, next) => state ??= _open(next));
+    return _open(stored.read());
   }
 
   static MedicalSummaryDraft? _seeded(AsyncValue<HealthProfile?> profile) => switch (profile) {
@@ -70,6 +72,19 @@ class MedicalSummaryDraftNotifier extends Notifier<MedicalSummaryDraft?> {
         AsyncData() => MedicalSummaryDraft(),
         _ => null,
       };
+
+  /// What the form opened on, or last saved.
+  MedicalSummary? _since;
+  MedicalSummary? get since => _since;
+
+  /// Stored: from here on a change is one since then.
+  void saved(MedicalSummaryDraft draft) => _since = draft.summary;
+
+  MedicalSummaryDraft? _open(AsyncValue<HealthProfile?> profile) {
+    final draft = _seeded(profile);
+    _since ??= draft?.summary;
+    return draft;
+  }
 
   void setBlood(BloodType? b) => _edit((d) => d.withBlood(b));
   void setAllergies(List<String> v) => _edit((d) => d.withAllergies(v));

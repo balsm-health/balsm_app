@@ -73,8 +73,8 @@ const _tables = <String>[
   )''',
   // What is known of each item (`ItemState`): stamps and fingerprints, and
   // values only where the row does not hold them. `content`: more than a mark
-  // that it is gone. `held` marks an item that
-  // cannot be put in its place yet.
+  // that it is gone. `held` marks an item that is not in
+  // its place (`ItemHold`): 1, it waits; 2, this phone could not store it.
   '''
   CREATE TABLE IF NOT EXISTS own_sync_version (
     user_id TEXT NOT NULL,

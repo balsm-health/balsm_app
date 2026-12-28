@@ -57,8 +57,11 @@ class _Failed extends _Step {
 
 /// Nothing there yet: what sync does, and the consent.
 class _TurnOn extends _Step {
-  const _TurnOn({required this.hasOthers});
+  const _TurnOn({required this.hasOthers, this.isUnfinished = false});
   final bool hasOthers;
+
+  /// Another phone began this and did not finish.
+  final bool isUnfinished;
 }
 
 /// Synced data was found; it needs the password.
@@ -148,7 +151,7 @@ class _SetUpSheetState extends ConsumerState<_SetUpSheet> {
       if (!await _controller.connect(_cloud)) return _show(_Failed(s.strings.own_sync.er_denied(s.cloudName(_cloud))));
       final found = await _controller.find(_cloud, isDeviceOnly: s.accountMode == AccountMode.deviceOnly);
       final copy = found.copy;
-      if (copy == null) return _show(_TurnOn(hasOthers: found.hasOthers));
+      if (copy == null) return _show(_TurnOn(hasOthers: found.hasOthers, isUnfinished: found.isUnfinished));
       if (copy.header == null) return _show(_Failed(s.strings.own_sync.jo_too_new));
       final keys = await _controller.keysOf(copy);
       if (keys == null) return _show(_Open(found));
@@ -304,7 +307,9 @@ class _SetUpSheetState extends ConsumerState<_SetUpSheet> {
                 _Looking() => [_Waiting(s: s, text: t.on_looking(s.cloudName(_cloud)))],
                 _Working() => [OwnSyncProgressCard(s: s), _Line(s: s, text: t.on_wait, isSpoken: true)],
                 _Failed(:final message) => [_Line(s: s, text: message, isSpoken: true)],
-                _TurnOn(:final hasOthers) => [
+                _TurnOn(:final hasOthers, :final isUnfinished) => [
+                    if (isUnfinished)
+                      _Line(s: s, text: t.jo_unfinished, icon: LucideIcons.circleAlert, isSpoken: true),
                     _Point(s: s, icon: LucideIcons.smartphone, title: t.on_p1_t, text: t.on_p1_b(s.cloudName(_cloud))),
                     _Point(s: s, icon: LucideIcons.lock, title: t.on_p2_t, text: _whoCannotRead),
                     _Point(s: s, icon: LucideIcons.listChecks, title: t.on_p3_t, text: t.on_p3_b),

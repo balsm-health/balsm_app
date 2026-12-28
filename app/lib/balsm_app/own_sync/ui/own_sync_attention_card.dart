@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app_state.dart';
 import '../../storage_target.dart';
+import 'own_sync_answer_button.dart';
 import 'own_sync_words.dart';
 
 typedef OwnSyncCardAnswer = ({String id, String label, Future<Object?> Function() onTap});
@@ -26,6 +27,7 @@ class OwnSyncAttentionCard extends StatefulWidget {
     this.notes = const {},
     this.picks = const [],
     this.picksTitle,
+    this.wrapsAnswers = false,
   });
 
   final PatientAppState s;
@@ -47,6 +49,9 @@ class OwnSyncAttentionCard extends StatefulWidget {
 
   /// Over [picks]: what they are, and how many.
   final String? picksTitle;
+
+  /// The answers differ in what they say, however long: all of it is shown.
+  final bool wrapsAnswers;
 
   @override
   State<OwnSyncAttentionCard> createState() => _OwnSyncAttentionCardState();
@@ -136,15 +141,22 @@ class _OwnSyncAttentionCardState extends State<OwnSyncAttentionCard> {
                     Semantics(
                       identifier: 'ownSync.card.${widget.id}.${a.id}',
                       container: true,
-                      child: PButton(
-                        a.label,
-                        block: true,
-                        variant: BtnVariant.secondary,
-                        accent: s.accent,
-                        ar: s.rtl,
-                        loading: _view.value.running == a.id,
-                        onTap: _view.value.running == null ? () => unawaited(_answer(a)) : null,
-                      ),
+                      child: widget.wrapsAnswers
+                          ? OwnSyncAnswerButton(
+                              s: s,
+                              label: a.label,
+                              isRunning: _view.value.running == a.id,
+                              onTap: _view.value.running == null ? () => unawaited(_answer(a)) : null,
+                            )
+                          : PButton(
+                              a.label,
+                              block: true,
+                              variant: BtnVariant.secondary,
+                              accent: s.accent,
+                              ar: s.rtl,
+                              loading: _view.value.running == a.id,
+                              onTap: _view.value.running == null ? () => unawaited(_answer(a)) : null,
+                            ),
                     ),
                   ],
                 ),

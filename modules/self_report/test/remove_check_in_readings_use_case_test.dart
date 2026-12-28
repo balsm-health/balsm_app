@@ -6,13 +6,13 @@ import 'package:self_report/self_report.dart';
 void main() {
   late AppDatabase db;
   late DriftCheckInsDataSource ds;
-  late UpdateCheckInUseCase update;
+  late RemoveCheckInReadingsUseCase remove;
   const profile = HealthProfileId.value('hp-1');
 
   setUp(() {
     db = AppDatabase(NativeDatabase.memory());
     ds = DriftCheckInsDataSource(db, () => profile);
-    update = UpdateCheckInUseCase(dao: ds);
+    remove = RemoveCheckInReadingsUseCase(dao: ds);
   });
   tearDown(() => db.close());
 
@@ -31,7 +31,7 @@ void main() {
     final c = entry('chk-1');
     await ds.put(c.id, c);
 
-    expect(await update(c.without(CheckInMetric.bloodPressure)), isTrue);
+    expect((await remove(c.id, [CheckInMetric.bloodPressure]))!.isEmpty, isFalse);
 
     final got = (await ds.find(c.id))!;
     expect(got.vitals.systolic, isNull);
@@ -48,23 +48,67 @@ void main() {
 
   test('a check-in emptied reading by reading is deleted', () async {
     final keep = entry('chk-keep');
-    var c = entry('chk-drop');
+    final c = entry('chk-drop');
     await ds.put(keep.id, keep);
     await ds.put(c.id, c);
-    for (final m in [
+    final left = await remove(c.id, [
       CheckInMetric.mood,
       CheckInMetric.bloodPressure,
       CheckInMetric.glucose,
       CheckInMetric.pain,
       CheckInMetric.symptoms,
-    ]) {
-      c = c.without(m);
-    }
+    ]);
 
-    expect(c.isEmpty, isTrue);
-    expect(await update(c), isFalse);
+    expect(left!.isEmpty, isTrue);
     expect(await ds.find(c.id), isNull);
     expect((await ds.findAll()).map((x) => x.id), [keep.id]);
+  });
+
+  group('changed by another phone since the screen was opened:', () {
+    late CheckIn left;
+    setUp(() async {
+      final c = entry('chk-1');
+      await ds.put(c.id, c);
+      final edit = CheckIn(
+        id: c.id,
+        healthProfileId: profile,
+        recordedAt: c.recordedAt,
+        painLevel: PainLevel.none,
+        painSites: const {},
+        symptoms: const {},
+        vitals: const Vitals(glucoseFasting: 155),
+        note: 'Invented note',
+      );
+      await ds.put(c.id, c.withReading(CheckInMetric.glucose, edit));
+      left = (await remove(c.id, [CheckInMetric.bloodPressure]))!;
+    });
+
+    test('its new reading stays', () => expect(left.vitals.glucoseFasting, 155));
+    test('its note stays', () => expect(left.note, 'Invented note'));
+    test('the deleted reading goes', () => expect(left.vitals.systolic, isNull));
+  });
+
+  test('a check-in that is already gone is not brought back', () async {
+    await remove(const CheckInId.value('chk-gone'), [CheckInMetric.mood]);
+    expect(await ds.findAll(), isEmpty);
+  });
+
+  test('an emptied check-in is still there while its photo is removed', () async {
+    final c = entry('chk-1');
+    await ds.put(c.id, c);
+    final there = <CheckIn?>[];
+    await remove(
+      c.id,
+      [
+        CheckInMetric.mood,
+        CheckInMetric.bloodPressure,
+        CheckInMetric.glucose,
+        CheckInMetric.pain,
+        CheckInMetric.symptoms,
+      ],
+      beforeDelete: (_) async => there.add(await ds.find(c.id)),
+    );
+    expect(there.single, isNotNull);
   });
 
   group('history', () {
@@ -75,9 +119,9 @@ void main() {
     test("removing a reading from a check-in someone else added appends the patient's edit", () async {
       final c = entry('chk-1').withHistory(EntryHistory([addedByFamily]));
       await ds.put(c.id, c);
-      final stamped = UpdateCheckInUseCase(dao: ds, clock: () => DateTime.utc(2026, 7, 25));
+      final stamped = RemoveCheckInReadingsUseCase(dao: ds, clock: () => DateTime.utc(2026, 7, 25));
 
-      expect(await stamped(c.without(CheckInMetric.bloodPressure)), isTrue);
+      await stamped(c.id, [CheckInMetric.bloodPressure]);
 
       final got = (await ds.findAll()).single;
       expect(got.history.events, hasLength(2));
@@ -94,7 +138,7 @@ void main() {
     test("the patient's own check-in stays without history when edited", () async {
       final c = entry('chk-1');
       await ds.put(c.id, c);
-      await update(c.without(CheckInMetric.bloodPressure));
+      await remove(c.id, [CheckInMetric.bloodPressure]);
       expect((await ds.find(c.id))!.history.isEmpty, isTrue);
     });
   });

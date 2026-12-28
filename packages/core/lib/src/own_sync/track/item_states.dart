@@ -8,6 +8,19 @@ import '../merge/item_state.dart';
 import '../model/sync_table_map.dart';
 import 'item_rows.dart';
 
+/// Why an item, or a part of it, is not in its place.
+enum ItemHold {
+  /// For something else: a profile, or what it hangs on.
+  waiting(1),
+
+  /// This phone could not store it. The patient is told, and it is tried
+  /// again at every run.
+  refused(2);
+
+  const ItemHold(this.stored);
+  final int stored;
+}
+
 /// What is known of one item in one kind, as `own_sync_version` keeps it.
 @immutable
 class StoredItem {
@@ -17,7 +30,7 @@ class StoredItem {
     required this.kind,
     required this.profile,
     required this.state,
-    this.isHeld = false,
+    this.hold,
     this.needsReview = false,
   });
 
@@ -28,8 +41,9 @@ class StoredItem {
   final String profile;
   final ItemState state;
 
-  /// It could not be put in its place, or not all of it.
-  final bool isHeld;
+  /// Null when it is in its place, all of it.
+  final ItemHold? hold;
+  bool get isHeld => hold != null;
   final bool needsReview;
 
   ItemKey get key => (entity: entity, itemId: itemId);
@@ -77,7 +91,15 @@ class ItemStates {
         Variable.withInt(index),
       ]);
 
-  Future<List<StoredItem>> held() => _select('held = 1', const []);
+  Future<List<StoredItem>> held() => _select('held > 0', const []);
+
+  /// Where something is that this phone could not store.
+  Future<Set<({String kind, String profile})>> refused() async => (await _db.customSelect(
+        'SELECT DISTINCT kind, profile FROM own_sync_version WHERE user_id = ? AND held = ?',
+        variables: [Variable.withString(_userId), Variable.withInt(ItemHold.refused.stored)],
+      ).get())
+          .map((r) => (kind: r.read<String>('kind'), profile: r.read<String>('profile')))
+          .toSet();
 
   Future<List<StoredItem>> toReview() => _select('needs_review = 1', const []);
 
@@ -93,7 +115,7 @@ class ItemStates {
               kind: r.read<String>('kind'),
               profile: r.read<String>('profile'),
               state: ItemState.fromJson(jsonDecode(r.read<String>('state'))),
-              isHeld: r.read<int>('held') == 1,
+              hold: ItemHold.values.where((h) => h.stored == r.read<int>('held')).firstOrNull,
               needsReview: r.read<int>('needs_review') == 1,
             ),
           )
@@ -139,7 +161,7 @@ class ItemStates {
     MergedItem merged, {
     required String profile,
     required ItemRow? live,
-    bool isHeld = false,
+    ItemHold? hold,
   }) async {
     final entity = syncEntityNamed(key.entity);
     final merge = ItemMerge(entity);
@@ -152,12 +174,12 @@ class ItemStates {
         kind: e.key,
         profile: profile,
         state: withoutRowValues(e.value, merge, live),
-        isHeld: isHere && isHeld,
+        hold: isHere || merged.isDeleted ? hold : null,
         needsReview: isHere && merged.needsReview(entity),
       );
       final old = before[e.key];
       final isSame = old != null && old.profile == next.profile && _text(old.state) == _text(next.state);
-      if (isSame && old.isHeld == next.isHeld && old.needsReview == next.needsReview) return;
+      if (isSame && old.hold == next.hold && old.needsReview == next.needsReview) return;
       await _write(next, isChange: !isSame);
     });
   }
@@ -184,7 +206,7 @@ class ItemStates {
         spread(item.itemId),
         _text(item.state),
         if (item.state.hasContent) 1 else 0,
-        if (item.isHeld) 1 else 0,
+        item.hold?.stored ?? 0,
         if (item.needsReview) 1 else 0,
         _userId,
       ],

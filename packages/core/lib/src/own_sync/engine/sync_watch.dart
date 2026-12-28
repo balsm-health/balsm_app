@@ -33,9 +33,12 @@ class SyncStoppedException implements Exception {
 /// parts, and between two of them the app draws, answers touches and uses
 /// the database.
 class SyncWatch {
-  const SyncWatch({this.onProgress, this.isStopped = _never, this.isEnded = _never});
+  const SyncWatch({this.onProgress, this.onNews, this.isStopped = _never, this.isEnded = _never});
 
   final ValueChanged<SyncProgress>? onProgress;
+
+  /// The cloud's changes are on the phone, before anything is sent.
+  final VoidCallback? onNews;
 
   /// The patient said stop, or sync was switched off.
   final ValueGetter<bool> isStopped;
@@ -45,11 +48,16 @@ class SyncWatch {
   final ValueGetter<bool> isEnded;
 
   /// For work on the phone that sends nothing and has to be finished.
-  SyncWatch get untilEnded => SyncWatch(onProgress: onProgress, isEnded: isEnded);
+  SyncWatch get untilEnded => SyncWatch(onProgress: onProgress, onNews: onNews, isEnded: isEnded);
 
   /// The same, stopped as well when [isOff].
   SyncWatch stoppedToo(ValueGetter<bool> isOff) =>
-      SyncWatch(onProgress: onProgress, isStopped: () => isStopped() || isOff(), isEnded: isEnded);
+      SyncWatch(
+        onProgress: onProgress,
+        onNews: onNews,
+        isStopped: () => isStopped() || isOff(),
+        isEnded: isEnded,
+      );
 
   static bool _never() => false;
 

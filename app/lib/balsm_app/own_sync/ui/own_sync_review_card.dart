@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,6 +28,19 @@ final _itemNameProvider =
     variables: [Variable.withString(key.itemId)],
   ).get();
   return rows.firstOrNull?.readNullable<String>('title');
+});
+
+/// The photo records whose file is on this phone, when it is about a check-in.
+// ignore: specify_nonobvious_property_types, the family's type is not exported
+final _photosHereProvider =
+    FutureProvider.autoDispose.family<Set<String>, ({String entity, String itemId})>((ref, key) async {
+  ref.watch(dataRevisionProvider);
+  if (key.entity != _checkIn) return const {};
+  final rows = await ref
+      .watch(appDatabaseProvider)
+      .customSelect("SELECT id FROM health_record WHERE source = 'check-in' AND file_path IS NOT NULL")
+      .get();
+  return rows.map((r) => r.read<String>('id')).toSet();
 });
 
 /// Where the name or the date of an item is, among the kinds that sync.
@@ -75,6 +89,7 @@ class OwnSyncReviewCard extends ConsumerWidget {
         ],
       );
     }
+    final photosHere = ref.watch(_photosHereProvider(review.key)).value ?? const {};
     // One group at a time: the next question follows its answer.
     final MapEntry(key: group, value: versions) = review.versions.entries.first;
     return OwnSyncAttentionCard(
@@ -82,12 +97,13 @@ class OwnSyncReviewCard extends ConsumerWidget {
       id: id,
       icon: LucideIcons.gitCompare,
       title: t.rv_title,
+      wrapsAnswers: true,
       body: [t.rv_differs(name), if (_fieldOf(group) case final field?) '$field:'].join('\n'),
       answers: versions.indexed
           .map(
             (v) => (
               id: '${v.$1}',
-              label: _describe(context, v.$2, versions),
+              label: _describe(context, v.$2, versions, photosHere),
               onTap: () => controller.answerReview(review, {group: v.$2}),
             ),
           )
@@ -148,19 +164,37 @@ class OwnSyncReviewCard extends ConsumerWidget {
     ].join(' · ');
   }
 
-  String _describe(BuildContext context, ReviewVersion version, List<ReviewVersion> all) {
+  /// What [version] says, with what the others do not say first.
+  String _describe(BuildContext context, ReviewVersion version, List<ReviewVersion> all, Set<String> photosHere) {
+    final said = all.map((v) => _partsOf(context, v, all, photosHere).toSet());
+    final parts = _partsOf(context, version, all, photosHere)
+        .groupListsBy((part) => said.every((words) => words.contains(part)));
+    final words = [...?parts[false], ...?parts[true]];
+    final t = s.strings.own_sync;
+    return words.isEmpty ? t.rv_empty : words.join(t.comma);
+  }
+
+  Iterable<String> _partsOf(
+    BuildContext context,
+    ReviewVersion version,
+    List<ReviewVersion> all,
+    Set<String> photosHere,
+  ) {
     // The time only where it is what differs.
     bool differs(String column) => all.map((v) => v.value[column]).toSet().length > 1;
-    final parts = switch (review.key.entity) {
-      _checkIn || _reading => [
+    return switch (review.key.entity) {
+      _reading => [
           if (differs('recorded_at')) _momentOf(context, version.value['recorded_at']),
-          if (review.key.entity == _reading) ...s.readingWords(version.value) else ...s.checkInWords(version.value),
+          ...s.readingWords(version.value),
+        ].nonNulls,
+      _checkIn => [
+          if (differs('recorded_at')) _momentOf(context, version.value['recorded_at']),
+          ...s.checkInWords(version.value, hasPhotoHere: photosHere.contains),
         ].nonNulls,
       _growth =>
         [if (differs('measured_on')) _day(version.value['measured_on']), ...s.growthWords(version.value)].nonNulls,
       _ => version.value.entries.map(_words).nonNulls,
     };
-    return parts.isEmpty ? s.strings.own_sync.rv_empty : parts.join(', ');
   }
 
   /// A stored value the way the app shows it.

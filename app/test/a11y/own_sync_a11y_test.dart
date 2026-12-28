@@ -57,6 +57,7 @@ void main() {
         copy: FoundCopy(setId: 'set', account: 'account', madeAt: DateTime(2026, 3), header: withoutPassword),
         isMine: true,
         hasOthers: false,
+        isUnfinished: false,
       );
 
   // On an iPhone, where iCloud can be chosen.

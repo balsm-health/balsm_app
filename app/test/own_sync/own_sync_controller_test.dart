@@ -464,6 +464,24 @@ void main() {
         expect(a.sync.leftBehind.map((c) => c.setId), [former]);
       });
 
+      test('it may not go while it may be the only good one', () async {
+        await a.reinstall();
+        expect(a.sync.mayDelete, isEmpty);
+      });
+
+      test('nor when a new one was started beside it', () async {
+        await a.reinstall();
+        await a.turnOn();
+        expect(a.sync.mayDelete, isEmpty);
+      });
+
+      test('it may once the patient was shown what is in it', () async {
+        await a.reinstall();
+        final found = (await a.controller.find(drive, isDeviceOnly: false)).copy!;
+        await a.controller.preview(drive, found, await found.header!.openWithPassword('invented-password'));
+        expect(a.sync.mayDelete, {former});
+      });
+
       test('and it goes when they say so', () async {
         await a.reinstall();
         await a.controller.answerLeftBehind(a.sync.leftBehind.single, deletes: true);
@@ -520,6 +538,20 @@ void main() {
       test('nor is it taken for one of another account', () async {
         expect((await b.controller.find(drive, isDeviceOnly: false)).hasOthers, isFalse);
       });
+    });
+
+    group('only an empty copy, left by another phone that broke off', () {
+      late OwnSyncFound found;
+      setUp(() async {
+        final empty = MemorySyncStore(now: () => DateTime.utc(2026));
+        final header = await SyncSetHeader.create(SyncKeys.generate(), ownerTag: await backupOwnerTag('user'));
+        await empty.putNew('empty', name: 'n', tag: SyncSetHeader.tag, bytes: header.encode());
+        final phone = await SyncPhone.create(empty, name: 'd');
+        found = await phone.controller.find(drive, isDeviceOnly: false);
+      });
+
+      test('is not offered', () => expect(found.copy, isNull));
+      test('is said to be unfinished', () => expect(found.isUnfinished, isTrue));
     });
 
     test('starting again deletes the former copy', () async {

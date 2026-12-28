@@ -119,6 +119,7 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> {
             form.toSave(editing: true, storedBlood: _storedBlood(editing)),
             userId: userId,
             now: now,
+            since: editing,
           );
     if (!mounted) return;
     setState(() => _saving = false);

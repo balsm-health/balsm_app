@@ -86,7 +86,7 @@ class OwnSyncCloud {
           ? (syncedAt == null ? OwnSyncState.notSyncedYet : OwnSyncState.synced)
           : said.where((s) => s.kind == scope.kind && s.profile == scope.profile).firstOrNull?.state ??
               // What stops a whole cloud is not said of each kind.
-              (result!.state.index < OwnSyncState.notSyncedYet.index ? result!.state : OwnSyncState.notSyncedYet);
+              (result!.state.index < OwnSyncState.someNotStored.index ? result!.state : OwnSyncState.notSyncedYet);
       return switch (last) {
         OwnSyncState.synced when isDue || hasChanges => OwnSyncState.notSyncedYet,
         _ => last,
@@ -118,6 +118,7 @@ class OwnSync {
     this.unknownProfiles = const [],
     this.owed = const {},
     this.leftBehind = const [],
+    this.mayDelete = const {},
     this.moves = const [],
     this.addsNewProfiles = true,
     this.hasStopped = false,
@@ -158,6 +159,10 @@ class OwnSync {
   /// Copies that an earlier installation of Balsm was to delete. Whether they
   /// may go is for the patient to say.
   final List<OwnSyncCopy> leftBehind;
+
+  /// The ids of those in [leftBehind] that are not the only good copy as far
+  /// as the patient can tell: they joined one, or looked into this one.
+  final Set<String> mayDelete;
 
   /// Kinds on their way to another cloud: the former one keeps its copy until
   /// the new one has all of it.
@@ -276,6 +281,7 @@ class OwnSync {
         unknownProfiles: unknownProfiles,
         owed: owed,
         leftBehind: leftBehind,
+        mayDelete: mayDelete,
         moves: moves ?? this.moves,
         addsNewProfiles: addsNewProfiles,
         hasStopped: hasStopped,

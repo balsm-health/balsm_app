@@ -169,6 +169,12 @@ class SyncPhone {
     await controller.choose({drive: true}, [SyncKind.care]);
   }
 
+  /// Joins every copy that has anything in it yet.
+  Future<void> joinAll(Iterable<StorageTarget> clouds) => Future.forEach(clouds, (at) async {
+        final copies = [(await controller.find(at, isDeviceOnly: false)).copy].nonNulls;
+        await Future.forEach(copies, (_) => joinWith('invented-password', at));
+      });
+
   /// Joins the copy in the cloud with its password.
   Future<void> joinWith([String password = 'invented-password', StorageTarget at = drive]) async {
     final found = await controller.find(at, isDeviceOnly: false);

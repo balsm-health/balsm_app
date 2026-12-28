@@ -3,6 +3,7 @@ import 'package:app/balsm_app/own_sync/own_sync_ports.dart';
 import 'package:app/balsm_app/own_sync/own_sync_triggers.dart';
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -56,6 +57,25 @@ void main() {
 
   testWidgets('one that waits for an answer is tried again later', (tester) async {
     expect(await runsIn(tester, const Duration(minutes: 5), state: OwnSyncState.pausedDeletions), 3);
+  });
+
+  testWidgets('coming back, open screens read again what the background task brought', (tester) async {
+    final container = ProviderContainer(
+      retry: noProviderRetry,
+      overrides: [
+        ownSyncProvider.overrideWith(() => _Busy(syncing(careForAll))),
+        ownSyncPortsProvider.overrideWithValue(null),
+        ownSyncTriggersProvider.overrideWith((ref) {
+          final triggers = OwnSyncTriggers(ref, online: const Stream.empty());
+          ref.onDispose(triggers.dispose);
+          return triggers;
+        }),
+      ],
+    )..read(ownSyncTriggersProvider);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final revision = container.read(dataRevisionProvider);
+    container.dispose();
+    expect(revision, 1);
   });
 
   testWidgets('a cloud out of reach is tried less and less often', (tester) async {

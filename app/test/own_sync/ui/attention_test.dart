@@ -136,7 +136,30 @@ void main() {
   });
 
   group('a copy that an earlier installation was to delete', () {
-    final left = syncing(careForAll, leftBehind: [(cloud: drive, setId: 'old', account: 'account')]);
+    const OwnSyncCopy old = (cloud: drive, setId: 'old', account: 'account');
+    final left = syncing(careForAll, leftBehind: [old], mayDelete: {'old'});
+    const only = OwnSync(isAllowed: true, isReady: true, leftBehind: [old]);
+
+    testWidgets('may be the only one: it is not offered for deletion', (tester) async {
+      await attention(tester, only);
+      expect(byId('ownSync.card.left.old.delete'), findsNothing);
+    });
+
+    testWidgets('nor when a new, empty one was started', (tester) async {
+      await attention(tester, syncing(careForAll, leftBehind: [old]));
+      expect(byId('ownSync.card.left.old.delete'), findsNothing);
+    });
+
+    testWidgets('it says what comes first', (tester) async {
+      await attention(tester, only);
+      expect(find.textContaining('it may be the only good copy.'), findsOneWidget);
+    });
+
+    testWidgets('and can be looked into', (tester) async {
+      await attention(tester, only);
+      await tapId(tester, 'ownSync.card.left.old.look');
+      expect(find.text('Sync with Google Drive'), findsOneWidget);
+    });
 
     testWidgets('is asked about', (tester) async {
       await attention(tester, left);

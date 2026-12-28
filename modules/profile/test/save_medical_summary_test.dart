@@ -105,4 +105,30 @@ void main() {
     expect(r.isFailure, isTrue);
     expect(r.error, isA<NotFoundFailure>());
   });
+
+  group('added by another phone while the form was open:', () {
+    const opened = (bloodType: null, allergies: ['Pollen'], conditions: ['Invented condition']);
+    late HealthProfile stored;
+    setUp(() async {
+      Future<void> store(BloodType? blood, List<String> allergies, List<String> conditions, {MedicalSummary? since}) =>
+          save.execute(
+            userId: user,
+            profileId: memberId,
+            bloodType: blood,
+            allergies: allergies,
+            conditions: conditions,
+            since: since,
+          );
+      await store(null, opened.allergies, opened.conditions);
+      await store(BloodType.aPositive, ['Pollen', 'Dust'], const []);
+      await store(null, const ['Shellfish'], opened.conditions, since: opened);
+      stored = (await ds.find(memberId))!;
+    });
+
+    test('its allergy stays, with what was added and removed here', () {
+      expect(stored.allergies.map((a) => a.name), unorderedEquals(['Dust', 'Shellfish']));
+    });
+    test('its blood type stays', () => expect(stored.bloodType, BloodType.aPositive));
+    test('what it removed does not come back', () => expect(stored.conditions, isEmpty));
+  });
 }

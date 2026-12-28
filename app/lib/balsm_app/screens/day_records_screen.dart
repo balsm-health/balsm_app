@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:collection/collection.dart';
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -77,7 +78,7 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
   // Kept from the last build: a store still running when the screen closes must
   // not reach for ref. What sync brings in replaces them, and only the current
   // ones tell the screen of a write.
-  late UpdateCheckInUseCase _update;
+  late RemoveCheckInReadingsUseCase _remove;
   late RecordsDataSource _records;
   late DeleteRecordDocumentUseCase _deleteRecord;
 
@@ -90,11 +91,6 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
   /// Stores run one after another, so a later edit never lands first.
   Future<void> _saving = Future.value();
 
-  /// Check-ins a delete is still storing. The screen reads the day from the
-  /// store, which has not shown that delete yet, so a second delete on the same
-  /// check-in starts from this and does not bring the first one back.
-  final _inFlight = <CheckInId, CheckIn>{};
-
   @override
   void initState() {
     super.initState();
@@ -105,15 +101,13 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
 
   /// An emptied check-in loses its photo first, so a failure part-way never
   /// leaves a hidden photo with no check-in pointing at it.
-  Future<void> _persist(CheckIn edited) async {
-    final photoId = RecordDocumentId.fromString(edited.photoRecordId);
+  Future<void> _dropPhoto(CheckIn emptied) async {
+    final photoId = RecordDocumentId.fromString(emptied.photoRecordId);
     final user = _userId;
     final profile = _profileId;
-    if (edited.isEmpty && photoId != null && user != null && profile != null) {
-      final photo = await _records.find(photoId, scope: profile);
-      if (photo != null) await _deleteRecord(photo, scope: user, profile: profile);
-    }
-    await _update(edited);
+    if (photoId == null || user == null || profile == null) return;
+    final photo = await _records.find(photoId, scope: profile);
+    if (photo != null) await _deleteRecord(photo, scope: user, profile: profile);
   }
 
   /// The check-in's photo, decrypted for the edit form; null when there is
@@ -173,20 +167,9 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
         onConfirmed: () {
           if (!mounted) return;
           // One store per check-in touched, however many of its readings went.
-          final gone = readings.fold(<CheckInId, List<CheckInMetric>>{}, (acc, r) {
-            (acc[r.checkIn.id] ??= []).add(r.metric);
-            return acc;
-          });
-          // From the check-ins as stored now, or as an earlier delete is still
-          // storing them, so that delete holds.
-          for (final ci in _dayOf(ref.read(profileCheckInsProvider(_owner)))) {
-            if (gone[ci.id] case final metrics?) {
-              final edited = metrics.fold(_inFlight[ci.id] ?? ci, (x, m) => x.without(m));
-              _inFlight[ci.id] = edited;
-              _saving = _saving.then((_) => _persist(edited)).whenComplete(() {
-                if (identical(_inFlight[ci.id], edited)) _inFlight.remove(ci.id);
-              });
-            }
+          final gone = readings.groupListsBy((r) => r.checkIn.id);
+          for (final MapEntry(key: id, value: of) in gone.entries) {
+            _saving = _saving.then((_) => _remove(id, of.map((r) => r.metric), beforeDelete: _dropPhoto));
           }
         },
       ),
@@ -289,7 +272,7 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    _update = ref.watch(updateCheckInUseCaseProvider);
+    _remove = ref.watch(removeCheckInReadingsUseCaseProvider);
     _records = ref.watch(recordsDataSourceProvider);
     _deleteRecord = ref.watch(deleteRecordDocumentUseCaseProvider);
     _syncs = ref.syncedClouds(SyncKind.checkins, _owner).isNotEmpty;

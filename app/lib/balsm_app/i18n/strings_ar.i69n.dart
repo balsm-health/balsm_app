@@ -7400,6 +7400,7 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String clouds(int n) =>
       "${_plural(n, one: 'سحابة واحدة', two: 'سحابتين', few: '$n سحابات', many: '$n سحابة', other: '$n سحابة')}";
   String get st_not_yet => "لم تتم المزامنة بعد";
+  String get st_not_stored => "تمت المزامنة، لكن تعذّر حفظ بعضها هنا";
   String get st_syncing => "جارٍ المزامنة…";
   String st_syncing_n(int n, int m) => "جارٍ المزامنة… ($n من $m)";
   String st_synced(String when) => "تمت المزامنة $when";
@@ -7420,6 +7421,9 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get st_paused => "متوقفة مؤقتًا. راجع العناصر المحذوفة";
   String get st_account => "متوقفة مؤقتًا. راجع اختياراتك";
   String get st_agreement => "في انتظار الموافقة";
+  String st_once(String names, int n) => "تبدأ المزامنة بعد موافقة $names";
+  String st_once_n(int n) =>
+      "${_plural(n, one: 'تبدأ المزامنة بعد موافقة بالغ واحد', two: 'تبدأ المزامنة بعد موافقة بالغين اثنين', few: 'تبدأ المزامنة بعد موافقة $n بالغين', many: 'تبدأ المزامنة بعد موافقة $n بالغًا', other: 'تبدأ المزامنة بعد موافقة $n بالغ')}";
   String st_waits(String names) => "في انتظار موافقة $names";
   String st_waits_n(int n) =>
       "${_plural(n, one: 'في انتظار موافقة بالغ واحد', two: 'في انتظار موافقة بالغين اثنين', few: 'في انتظار موافقة $n بالغين', many: 'في انتظار موافقة $n بالغًا', other: 'في انتظار موافقة $n بالغ')}";
@@ -7437,8 +7441,10 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String ago_days(int n) =>
       "${_plural(n, one: 'قبل يوم', two: 'قبل يومين', few: 'قبل $n أيام', many: 'قبل $n يومًا', other: 'قبل $n يوم')}";
   String get kind_not_yet => "لا يمكن مزامنته بعد";
-  String get kind_not_yet_body =>
-      "لا يمكن مزامنة هذا النوع بعد. يبقى على هذا الجهاز، وفي نسختك الاحتياطية إن كان النسخ يعمل.";
+  String kind_not_yet_body(String kind) =>
+      "لا يستطيع بلسم مزامنة «$kind» بعد. نضيف نوعًا واحدًا في كل مرة. لا مشكلة في آي كلاود أو Google Drive لديك. حتى ذلك الحين تبقى على هذا الجهاز، وفي نسختك الاحتياطية إن كان النسخ يعمل.";
+  String kind_not_ready(String kind) => "مزامنة «$kind» غير جاهزة بعد";
+  String get kind_backup_only => "نسختك الاحتياطية هنا · لا يمكن المزامنة بعد";
   String get kind_nothing => "لا شيء للمزامنة بعد";
   String get kind_files =>
       "الملفات المرفقة بفريق الرعاية تبقى على هذا الجهاز حاليًا. أما الروابط فتُزامَن.";
@@ -7572,6 +7578,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get jo_unread =>
       "تعذّرت قراءة اختيارات هاتفك الآخر. ربما ما زال يُرسل. يمكنك المحاولة بعد قليل.";
   String get jo_btn => "انضمام";
+  String get jo_unfinished =>
+      "بدأ هاتفك الآخر تشغيل المزامنة هنا ولم يُكمله. يلزم إكماله هناك أولًا ثم المحاولة هنا. ويمكن أيضًا تشغيل المزامنة من هذا الهاتف.";
   String get jo_too_new =>
       "على هاتفك الآخر إصدار أحدث من بلسم. يلزم تحديث بلسم هنا أولًا.";
   String er_denied(String cloud) =>
@@ -7657,6 +7665,9 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
       "ربما ما زالت نسخة متزامنة قديمة في $cloud";
   String get at_left_body =>
       "هي من قبل إعادة تثبيت بلسم على هذا الهاتف. يُفضَّل إبقاؤها إن كان هاتف آخر يستخدمها، أو إن كانت فيها بيانات تحتاجها. لا يمكن استعادتها بعد الحذف.";
+  String get at_left_first =>
+      "هي من قبل إعادة تثبيت بلسم على هذا الهاتف، وقد تكون النسخة السليمة الوحيدة. يمكن حذفها بعد الانضمام إلى نسخة أو رؤية ما فيها.";
+  String get at_left_look => "رؤية ما فيها";
   String get at_left_delete => "حذفها";
   String get at_gone_title => "النسخة المتزامنة لم تعد موجودة";
   String at_gone_body(String cloud) =>
@@ -7693,7 +7704,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String rv_reading(String at) => "قراءة $at";
   String rv_check_in(String at) => "متابعة $at";
   String rv_measure(String at) => "قياس $at";
-  String get rv_photo => "مع صورة";
+  String get rv_photo_here => "صورة على هذا الهاتف";
+  String get rv_photo_there => "صورة على الهاتف الآخر";
   String rv_temp(String n) => "الحرارة $n °م";
   String rv_details(String name) => "بيانات $name";
   String get rv_details_own => "بياناتك";
@@ -7825,6 +7837,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return clouds;
       case 'st_not_yet':
         return st_not_yet;
+      case 'st_not_stored':
+        return st_not_stored;
       case 'st_syncing':
         return st_syncing;
       case 'st_syncing_n':
@@ -7861,6 +7875,10 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return st_account;
       case 'st_agreement':
         return st_agreement;
+      case 'st_once':
+        return st_once;
+      case 'st_once_n':
+        return st_once_n;
       case 'st_waits':
         return st_waits;
       case 'st_waits_n':
@@ -7889,6 +7907,10 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return kind_not_yet;
       case 'kind_not_yet_body':
         return kind_not_yet_body;
+      case 'kind_not_ready':
+        return kind_not_ready;
+      case 'kind_backup_only':
+        return kind_backup_only;
       case 'kind_nothing':
         return kind_nothing;
       case 'kind_files':
@@ -8085,6 +8107,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return jo_unread;
       case 'jo_btn':
         return jo_btn;
+      case 'jo_unfinished':
+        return jo_unfinished;
       case 'jo_too_new':
         return jo_too_new;
       case 'er_denied':
@@ -8205,6 +8229,10 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return at_left_title;
       case 'at_left_body':
         return at_left_body;
+      case 'at_left_first':
+        return at_left_first;
+      case 'at_left_look':
+        return at_left_look;
       case 'at_left_delete':
         return at_left_delete;
       case 'at_gone_title':
@@ -8263,8 +8291,10 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return rv_check_in;
       case 'rv_measure':
         return rv_measure;
-      case 'rv_photo':
-        return rv_photo;
+      case 'rv_photo_here':
+        return rv_photo_here;
+      case 'rv_photo_there':
+        return rv_photo_there;
       case 'rv_temp':
         return rv_temp;
       case 'rv_details':

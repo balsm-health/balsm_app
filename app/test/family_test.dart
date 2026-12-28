@@ -102,6 +102,28 @@ void main() {
   }
 
   group('ProfileFamilyMembers (port → profile module)', () {
+    test('a form saves only what was changed since it opened', () async {
+      final profiles = DriftProfileDataSource(db: db, activeUser: () => user);
+      final save = SaveFamilyMemberUseCase(
+        members: ProfileFamilyMembers(profiles: profiles, activeUser: () => user),
+        groups: DriftMemberGroupsDataSource(db: db, activeUser: () => user),
+      );
+      final now = DateTime(2026, 11, 3);
+      MemberDraft draft(String name, {Sex sex = Sex.male, BloodType? blood}) => MemberDraft(
+            displayName: name,
+            relationship: Relationship.child,
+            dateOfBirth: DateTime(2022, 6),
+            sex: sex,
+            bloodType: blood,
+          );
+      final opened = (await save.add(draft('Test Child'), userId: user, now: now)).value;
+      // Another phone's changes arrive while the form is open.
+      await save.update(opened.id, draft('Test Renamed', blood: BloodType.oPositive), userId: user, now: now);
+      await save.update(opened.id, draft('Test Child', sex: Sex.female), userId: user, now: now, since: opened);
+      final stored = (await profiles.find(opened.id))!;
+      expect((stored.displayName, stored.sex, stored.bloodType), ('Test Renamed', Sex.female, BloodType.oPositive));
+    });
+
     test('creates, edits and closes dependents beside the self profile, live', () async {
       final profiles = DriftProfileDataSource(db: db, activeUser: () => user);
       final port = ProfileFamilyMembers(profiles: profiles, activeUser: () => user);

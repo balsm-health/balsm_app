@@ -70,6 +70,7 @@ void main() {
     (OwnSyncState.failed, 'Couldn’t sync. Trying again · last synced 5 min ago'),
     (OwnSyncState.offline, 'Waiting for the internet · last synced 5 min ago'),
     (OwnSyncState.waitingForWifi, 'Waiting for Wi-Fi · last synced 5 min ago'),
+    (OwnSyncState.someNotStored, 'Synced. Some of it couldn’t be saved here'),
     (OwnSyncState.notSyncedYet, 'Not synced yet'),
     (OwnSyncState.filesUploading, 'Synced. Files still uploading'),
   ]) {
@@ -164,7 +165,29 @@ void main() {
       await tapId(tester, 'ownSync.for.test-adult');
       expect(
         labelOf(tester, 'storage.category.care'),
-        'Care team, Device · backup in Google Drive · Waiting for Testelder to agree',
+        'Care team, Device · backup in Google Drive · will sync once Testelder agrees',
+      );
+    });
+
+    // An adult who agreed on another phone takes part before this one asks.
+    testWidgets('who is waited for is not said to sync', (tester) async {
+      final policy = careForAll.withMember('test-adult', isOn: true, at: DateTime.utc(2026), phone: 'a');
+      await open(tester, syncing(policy, waiting: 'test-adult'));
+      await tapId(tester, 'ownSync.for.test-adult');
+      expect(
+        labelOf(tester, 'storage.category.care'),
+        'Care team, Device · backup in Google Drive · will sync once Testelder agrees',
+      );
+    });
+
+    testWidgets('nor in the editor', (tester) async {
+      final policy = careForAll.withMember('test-adult', isOn: true, at: DateTime.utc(2026), phone: 'a');
+      await open(tester, syncing(policy, waiting: 'test-adult'));
+      await tapId(tester, 'ownSync.for.test-adult');
+      await tapId(tester, 'storage.category.care');
+      expect(
+        find.textContaining('Device · backup in Google Drive · will sync once Testelder agrees'),
+        findsOneWidget,
       );
     });
 

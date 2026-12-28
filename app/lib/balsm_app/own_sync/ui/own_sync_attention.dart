@@ -11,6 +11,7 @@ import '../own_sync_controller.dart';
 import 'own_sync_attention_card.dart';
 import 'own_sync_people.dart';
 import 'own_sync_review_card.dart';
+import 'own_sync_setup_sheet.dart';
 import 'own_sync_unlock_sheet.dart';
 import 'own_sync_words.dart';
 
@@ -128,10 +129,13 @@ class OwnSyncAttention extends ConsumerWidget {
             cloud: copy.cloud,
             id: 'left.${copy.setId}',
             title: t.at_left_title(s.cloudName(copy.cloud)),
-            body: t.at_left_body,
+            body: sync.mayDelete.contains(copy.setId) ? t.at_left_body : t.at_left_first,
             answers: [
+              if (!sync.mayDelete.contains(copy.setId) && !sync.clouds.containsKey(copy.cloud))
+                (id: 'look', label: t.at_left_look, onTap: () => showOwnSyncSetUp(context, s, copy.cloud)),
               (id: 'keep', label: t.ac_rm_keep, onTap: () => controller.answerLeftBehind(copy, deletes: false)),
-              (id: 'delete', label: t.at_left_delete, onTap: () => controller.answerLeftBehind(copy, deletes: true)),
+              if (sync.mayDelete.contains(copy.setId))
+                (id: 'delete', label: t.at_left_delete, onTap: () => controller.answerLeftBehind(copy, deletes: true)),
             ],
           ),
         ),

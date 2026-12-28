@@ -50,7 +50,7 @@ class ProfileLink {
         merge.resolve(joined),
         profile: cloudProfile,
         live: row,
-        isHeld: true,
+        hold: ItemHold.waiting,
       );
     }
     await _states.moveProfile(from: former, to: cloudProfile);

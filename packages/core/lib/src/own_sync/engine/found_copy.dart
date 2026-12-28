@@ -39,14 +39,15 @@ Future<List<FoundCopy>> findSyncedCopies(SyncStore store) async {
 
 /// The one of [copies], newest first, to use: the newest that anything was
 /// written to beside its first object. One that has nothing more is what is
-/// left when turning sync on, or starting again, broke off.
-Future<FoundCopy?> pickSyncedCopy(SyncStore store, Iterable<FoundCopy> copies) async {
-  if (copies.length < 2) return copies.firstOrNull;
+/// left when turning sync on, or starting again, broke off: the phone that
+/// made it deletes it, so it is never given (`isUnfinished`).
+Future<({FoundCopy? copy, bool isUnfinished})> pickSyncedCopy(SyncStore store, Iterable<FoundCopy> copies) async {
   final filled = await inTurn(
     copies,
     (c) async => (await store.changes(c.setId, null)).present.any((o) => o.tag != SyncSetHeader.tag) ? c : null,
   );
-  return filled.nonNulls.firstOrNull ?? copies.first;
+  final copy = filled.nonNulls.firstOrNull;
+  return (copy: copy, isUnfinished: copy == null && copies.isNotEmpty);
 }
 
 FoundCopy? _read(FoundHeader found, String account) {

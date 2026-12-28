@@ -191,7 +191,7 @@ class ChangeCapture {
           change.item,
           profile: row.profile,
           live: row,
-          isHeld: change.isBehind || family.values.any((s) => s.isHeld),
+          hold: family.values.map((s) => s.hold).nonNulls.firstOrNull ?? (change.isBehind ? ItemHold.waiting : null),
         );
         // The row is written when everything is compared.
         if (change.isBehind) await _compareAll();

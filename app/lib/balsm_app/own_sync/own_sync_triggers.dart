@@ -57,6 +57,8 @@ class OwnSyncTriggers with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      // The background task may have brought something, unseen by any open screen.
+      if (_isOn.read()) _ref.read(dataRevisionProvider.notifier).dataChanged();
       _watch(isOn: _isOn.read());
       unawaited(_retryOwed());
     }

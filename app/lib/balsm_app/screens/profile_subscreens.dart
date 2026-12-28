@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:core/core.dart';
+import 'package:core/own_sync.dart' show SyncKind;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
@@ -11,10 +12,12 @@ import 'package:url_launcher/url_launcher.dart';
 import '../app_state.dart';
 import '../auth/account_email.dart';
 import '../kit.dart';
+import '../own_sync/ui/own_sync_deletion.dart';
 import '../responsive.dart';
 import '../shell.dart';
 import '../storage_target.dart';
 import '../widgets/data_loc_pill.dart';
+import '../widgets/delete_kit.dart' show ConfirmDeleteDialog;
 import 'family/family_kit.dart' show BloodTypeGrid;
 
 /// Profile sub-screens ported from `home.jsx`: Medical profile, Care team,
@@ -231,7 +234,8 @@ class _MedicalProfileScreenState extends ConsumerState<MedicalProfileScreen> {
   final height = TextEditingController();
   bool saving = false;
   bool saved = false;
-  bool _measurementsSeeded = false;
+  /// The weight and height the form opened on, or last saved; null before.
+  ({String weight, String height})? _measurementsSince;
 
   /// Keys this screen's "Not sure" answer ([bloodUnsureProvider]).
   final Object _form = Object();
@@ -302,12 +306,25 @@ class _MedicalProfileScreenState extends ConsumerState<MedicalProfileScreen> {
     }
   }
 
-  Future<void> _removeAllergy(AllergyId id) async {
+  /// Whether [name] may be removed: asked only while it would also go from the patient's other phones.
+  Future<bool> _mayRemove(String name) async {
+    final also = ref.alsoDeletedBySync(s, SyncKind.medical, widget.profileId);
+    if (also == null) return true;
+    final isSure = await showDialog<bool>(
+      routeSettings: const RouteSettings(name: 'delete_confirm'),
+      context: context,
+      barrierColor: AppColors.scrim,
+      builder: (_) => ConfirmDeleteDialog(title: s.strings.common.del_title(name), body: also),
+    );
+    return mounted && (isSure ?? false);
+  }
+
+  Future<void> _removeAllergy(Allergy allergy) async {
     final userId = ref.read(currentUserIdProvider);
-    if (userId == null) return;
+    if (userId == null || !await _mayRemove(allergy.name)) return;
     final result = await ref
         .read(removeAllergyUseCaseProvider)
-        .execute(userId: userId, profileId: widget.profileId, allergyId: id);
+        .execute(userId: userId, profileId: widget.profileId, allergyId: allergy.id);
     if (!mounted) return;
     if (result.isSuccess) {
       ref.invalidate(_source);
@@ -335,12 +352,12 @@ class _MedicalProfileScreenState extends ConsumerState<MedicalProfileScreen> {
     }
   }
 
-  Future<void> _removeCondition(ChronicConditionId id) async {
+  Future<void> _removeCondition(ChronicCondition condition) async {
     final userId = ref.read(currentUserIdProvider);
-    if (userId == null) return;
+    if (userId == null || !await _mayRemove(condition.name)) return;
     final result = await ref
         .read(removeChronicConditionUseCaseProvider)
-        .execute(userId: userId, profileId: widget.profileId, conditionId: id);
+        .execute(userId: userId, profileId: widget.profileId, conditionId: condition.id);
     if (!mounted) return;
     if (result.isSuccess) {
       ref.invalidate(_source);
@@ -350,10 +367,10 @@ class _MedicalProfileScreenState extends ConsumerState<MedicalProfileScreen> {
   }
 
   void _seedMeasurements(HealthProfile? profile) {
-    if (_measurementsSeeded || profile == null) return;
-    _measurementsSeeded = true;
+    if (_measurementsSince != null || profile == null) return;
     if (profile.weightKg case final weightKg?) weight.text = _fmtMeasure(weightKg);
     if (profile.heightCm case final heightCm?) height.text = _fmtMeasure(heightCm);
+    _measurementsSince = (weight: weight.text.trim(), height: height.text.trim());
   }
 
   String _fmtMeasure(double v) => v == v.roundToDouble() ? '${v.round()}' : '$v';
@@ -375,17 +392,21 @@ class _MedicalProfileScreenState extends ConsumerState<MedicalProfileScreen> {
       return;
     }
     setState(() => saving = true);
+    // Only what was typed: the other may have come from another phone since.
+    final hasWeight = wText != _measurementsSince?.weight;
+    final hasHeight = hText != _measurementsSince?.height;
     final result = await ref.read(updateHealthProfileUseCaseProvider).execute(
           userId: userId,
           profileId: widget.profileId,
-          weightKg: w,
-          clearWeight: wText.isEmpty,
-          heightCm: h,
-          clearHeight: hText.isEmpty,
+          weightKg: hasWeight ? w : null,
+          clearWeight: hasWeight && wText.isEmpty,
+          heightCm: hasHeight ? h : null,
+          clearHeight: hasHeight && hText.isEmpty,
         );
     if (!mounted) return;
     setState(() => saving = false);
     if (result.isSuccess) {
+      _measurementsSince = (weight: wText, height: hText);
       ref.invalidate(_source);
       setState(() => saved = true);
       Future.delayed(const Duration(seconds: 2), () {
@@ -466,7 +487,7 @@ class _MedicalProfileScreenState extends ConsumerState<MedicalProfileScreen> {
           bg: AppColors.dangerBackground,
           fg: AppColors.danger,
           onAdd: _addAllergy,
-          onRemoveAt: (i) => _removeAllergy(allergyList[i].id),
+          onRemoveAt: (i) => _removeAllergy(allergyList[i]),
         ),
         _SectionHead(LucideIcons.droplet, s.strings.profile.pd_blood, s: s),
         _BloodTypeCard(form: _form, value: selectedBlood, onChanged: _setBloodType),
@@ -788,7 +809,7 @@ class _ConditionEditor extends StatefulWidget {
   final Color bg;
   final Color fg;
   final Future<void> Function(String name, String? icd10Code, int? onsetYear) onAdd;
-  final Future<void> Function(ChronicConditionId id) onRemove;
+  final Future<void> Function(ChronicCondition condition) onRemove;
   @override
   State<_ConditionEditor> createState() => _ConditionEditorState();
 }
@@ -877,7 +898,7 @@ class _ConditionEditorState extends State<_ConditionEditor> {
       bg: widget.bg,
       fg: widget.fg,
       removeLabel: s.strings.common.a11y_remove(c.name),
-      onRemove: () => widget.onRemove(c.id),
+      onRemove: () => widget.onRemove(c),
       children: [
         Text(
           c.name,

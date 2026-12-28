@@ -82,6 +82,7 @@ export 'src/dev/server_selector_screen.dart' if (dart.library.io) 'src/dev/serve
 export 'src/dev/server_url.dart' show normalizeServerUrl;
 export 'src/domain/app_failure.dart';
 export 'src/domain/app_result.dart';
+export 'src/domain/edited_since.dart';
 export 'src/domain/email_format.dart';
 export 'src/domain/events/app_event.dart';
 // Cross-module domain events (published by modules, consumed via the bus).

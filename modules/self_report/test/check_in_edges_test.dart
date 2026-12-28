@@ -119,7 +119,7 @@ void main() {
       expect(await c.read(listCheckInsUseCaseProvider)(), hasLength(1));
     });
 
-    test('editing and updating go through the same store', () async {
+    test('editing and removing go through the same store', () async {
       final c = container();
       final original = entry(a);
       await c.read(saveCheckInUseCaseProvider)(original);
@@ -130,8 +130,8 @@ void main() {
         entry(a, vitals: const Vitals(heartRate: 80)),
       );
       expect(edited.vitals.heartRate, 80);
-      final kept = await c.read(updateCheckInUseCaseProvider)(edited.without(CheckInMetric.heartRate));
-      expect(kept, isFalse, reason: 'an emptied check-in is deleted');
+      final left = await c.read(removeCheckInReadingsUseCaseProvider)(edited.id, [CheckInMetric.heartRate]);
+      expect(left!.isEmpty, isTrue, reason: 'an emptied check-in is deleted');
       expect(await c.read(listCheckInsUseCaseProvider)(), isEmpty);
     });
 
