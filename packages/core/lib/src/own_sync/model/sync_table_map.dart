@@ -361,6 +361,11 @@ const _vitals = [
   'glucose_random',
 ];
 
+extension SyncEntityRow on SyncEntity {
+  /// The other items that are part of the same row.
+  Iterable<SyncEntity> get others => kSyncEntities.where((e) => e.table == table && e.name != name);
+}
+
 /// `check_in.mood` is NOT NULL; 0 is the app's "no mood reported".
 const _emptyReport = <String, Object?>{'mood': 0, 'pain_level': 0};
 

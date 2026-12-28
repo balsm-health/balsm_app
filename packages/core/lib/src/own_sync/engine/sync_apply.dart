@@ -32,8 +32,14 @@ class Arrival {
 /// An item that cannot be placed yet is kept and tried again later; it never
 /// stops the others.
 class SyncApply {
-  SyncApply(this._db, this._userId, {required this.now, required this.addsProfiles, SyncWatch? watch})
-      : _watch = watch,
+  SyncApply(
+    this._db,
+    this._userId, {
+    required this.now,
+    required this.addsProfiles,
+    SyncWatch? watch,
+    this.staying = const {},
+  })  : _watch = watch,
         _rows = ItemRows(_db, _userId),
         _states = ItemStates(_db, _userId);
 
@@ -45,6 +51,10 @@ class SyncApply {
   /// asking whether it is one it has.
   final bool addsProfiles;
   final SyncWatch? _watch;
+
+  /// Items deleted elsewhere whose part of a row stays all the same, and goes
+  /// back to the other phones.
+  final Set<ItemKey> staying;
   final ItemRows _rows;
   final ItemStates _states;
 
@@ -80,6 +90,14 @@ class SyncApply {
         retimed: await _giveOneTime(byEntity, timesBefore),
       );
     });
+    // As if the patient had added it again.
+    await Future.forEach(
+      arrivals.where((a) => a.merged.isDeleted && staying.contains(a.key)),
+      (a) => _db.customStatement(
+        'INSERT OR REPLACE INTO own_sync_dirty (tbl, item_id, at) VALUES (?, ?, ?)',
+        [syncEntityNamed(a.key.entity)!.table, a.key.itemId, now.millisecondsSinceEpoch],
+      ),
+    );
     // A change of this phone's, so the others hear of it.
     await Future.forEach(
       extras,
@@ -107,9 +125,17 @@ class SyncApply {
     final others = await _rows.othersOf(entity, items.map((a) => a.key.itemId));
     await Future.forEach(items, (item) async {
       final localId = ids.itemIn(entity, item.key.itemId);
-      final isRemoved =
-          localId == null || others.contains(localId) || await _tried(() => _removeRow(entity, localId, item));
-      await _states.keep(item.key, item.merged, profile: item.profile, live: null, hold: isRemoved ? null : ItemHold.refused);
+      final isRemoved = localId == null ||
+          staying.contains(item.key) ||
+          others.contains(localId) ||
+          await _tried(() => _removeRow(entity, localId, item));
+      await _states.keep(
+        item.key,
+        item.merged,
+        profile: item.profile,
+        live: null,
+        hold: isRemoved ? null : ItemHold.refused,
+      );
     });
   }
 
@@ -133,7 +159,7 @@ class SyncApply {
   Future<void> _clearPart(SyncEntity entity, String localId) async {
     final ids = await CloudIds.load(_db, _userId);
     final others = await inTurn(
-      kSyncEntities.where((e) => e.table == entity.table && e.name != entity.name),
+      entity.others,
       (e) => _rows.read(e, ids, localIds: [localId]),
     );
     if (others.every((rows) => rows.isEmpty)) {

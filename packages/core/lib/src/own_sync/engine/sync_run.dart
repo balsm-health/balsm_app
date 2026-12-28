@@ -76,6 +76,9 @@ class SyncRun {
   late ClockCorrection _correction;
   late String _phone;
 
+  /// What this run read of the items that are part of a row.
+  Map<ItemKey, List<StoredItem>> _halves = const {};
+
   /// Set when something changed under the run: there is more to do.
   bool _isBehind = false;
 
@@ -414,6 +417,10 @@ class SyncRun {
   /// time, each part in one transaction. Gives the cloud's profiles that are
   /// not known here.
   Future<Set<String>> _merge(List<_Opened> opened) async {
+    _halves = opened
+        .expand((o) => o.items)
+        .where((i) => syncEntityNamed(i.entity)?.sharesRow ?? false)
+        .groupListsBy((i) => i.key);
     final ids = await CloudIds.load(_db, _userId);
     final addsProfiles = await _accounts.isJoined(cloud) || ids.profiles.length <= 1;
     final parts = _partsOf(opened);
@@ -430,7 +437,9 @@ class SyncRun {
       return _db.transaction(() => _mergePart(part, addsProfiles: addsProfiles, isFirst: index == 0));
     });
     final mustRetry = await _accounts.isFullScan();
-    if (mustRetry || opened.isNotEmpty || (await _states.refused()).isNotEmpty) await _retryHeld(addsProfiles: addsProfiles);
+    if (mustRetry || opened.isNotEmpty || (await _states.refused()).isNotEmpty) {
+      await _retryHeld(addsProfiles: addsProfiles);
+    }
     return _db.transaction(() async {
       final after = await CloudIds.load(_db, _userId);
       final unknown =
@@ -496,7 +505,39 @@ class SyncRun {
     final known = await _known(all);
     final arrivals =
         all.map((key) => _joined(key, incoming[key] ?? const [], known[key] ?? const {})).nonNulls.toList();
-    await SyncApply(_db, _userId, now: now(), addsProfiles: addsProfiles, watch: watch).run(arrivals);
+    await SyncApply(
+      _db,
+      _userId,
+      now: now(),
+      addsProfiles: addsProfiles,
+      watch: watch,
+      staying: await _staying(arrivals),
+    ).run(arrivals);
+  }
+
+  /// The halves of rows that were deleted whole on one phone while the other
+  /// half was edited here or elsewhere: that edit brings back both.
+  Future<Set<ItemKey>> _staying(List<Arrival> arrivals) async {
+    final gone = arrivals.where((a) => a.merged.isDeleted && (syncEntityNamed(a.key.entity)?.sharesRow ?? false));
+    Iterable<ItemKey> othersOf(ItemKey key) =>
+        syncEntityNamed(key.entity)!.others.map((e) => (entity: e.name, itemId: key.itemId));
+    final known = await _known(gone.expand((a) => othersOf(a.key)).toSet());
+    bool isEdited(Arrival half) => othersOf(half.key).any((key) {
+          final ItemMerge(:join, :resolve) = ItemMerge(syncEntityNamed(key.entity));
+          final states = known[key]?.map((kind, s) => MapEntry(kind, s.state)) ?? const <String, ItemState>{};
+          final other = resolve(
+            (_halves[key] ?? const <StoredItem>[]).fold(
+              states,
+              (all, i) => {...all, i.kind: all[i.kind] == null ? i.state : join(all[i.kind]!, i.state)},
+            ),
+          );
+          final mark = other.states[other.kind]?.deleted?.stamp;
+          return half.merged.states.values
+              .map((s) => s.deleted?.stamp)
+              .nonNulls
+              .any((s) => s.ms == mark?.ms && s.phone == mark?.phone);
+        });
+    return gone.where(isEdited).map((a) => a.key).toSet();
   }
 
   /// The states of [keys] with their values, by item and kind.

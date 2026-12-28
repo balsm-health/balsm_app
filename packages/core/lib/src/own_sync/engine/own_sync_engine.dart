@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:collection/collection.dart';
 import 'package:drift/drift.dart';
 
 import '../../backup/keys/recovery_key.dart';
@@ -9,6 +10,7 @@ import '../crypto/sync_keys.dart';
 import '../crypto/sync_set_header.dart';
 import '../merge/item_merge.dart';
 import '../merge/item_state.dart';
+import '../model/sync_entity.dart';
 import '../model/sync_kind.dart';
 import '../model/sync_table_map.dart';
 import '../policy/sync_policy.dart';
@@ -484,7 +486,14 @@ class OwnSyncEngine {
 
   // "Changed on two phones"
 
-  Future<List<SyncReview>> reviews() async => (await inTurn(await _states.toReview(), _reviewOf)).nonNulls.toList();
+  Future<List<SyncReview>> reviews() async {
+    final all = (await inTurn(await _states.toReview(), _reviewOf)).nonNulls.toList();
+    // A row deleted whole is asked about once, whichever halves were edited.
+    final asked = all.where((r) => r.deletedAt != null).groupListsBy(
+          (r) => (table: syncEntityNamed(r.key.entity)!.table, id: r.key.itemId),
+        );
+    return all.whereNot((r) => asked.values.any((same) => same.skip(1).contains(r))).toList();
+  }
 
   Future<SyncReview?> _reviewOf(StoredItem item) async {
     final entity = syncEntityNamed(item.entity);
@@ -537,6 +546,7 @@ class OwnSyncEngine {
   /// For an item deleted on one phone and edited on the other.
   Future<void> answerDeletion(SyncReview review, {required bool keep}) => _decide(
         review,
+        isWholeRow: true,
         (state, stamp) => keep
             ? state.copyWith(
                 // Its values were not changed by the answer: they have now seen
@@ -566,24 +576,42 @@ class OwnSyncEngine {
         ),
       );
 
-  Future<void> _decide(SyncReview review, ItemState Function(ItemState state, SyncStamp stamp) decide) => _alone(
+  /// [isWholeRow]: what the patient sees as one item is decided as one.
+  Future<void> _decide(
+    SyncReview review,
+    ItemState Function(ItemState state, SyncStamp stamp) decide, {
+    bool isWholeRow = false,
+  }) =>
+      _alone(
         () => _db.transaction(() async {
           // What the patient changed since goes first.
           await _look();
-          final family = await _states.ofEntity(review.key.entity, itemIds: [review.key.itemId]);
-          final item = family.where((s) => s.state.hasContent).firstOrNull;
-          if (item == null) return;
-          final state = ItemStates.withRowValues(item.state, await _rowOf(item));
-          final stamp =
-              SyncStamp.next(await _accounts.cloudTime(_now()), await _accounts.phoneId(), after: state.allSeen.stamps);
-          final merged = ItemMerge(syncEntityNamed(item.entity)).resolve({
-            ...Map.fromEntries(family.map((s) => MapEntry(s.kind, s.state))),
-            item.kind: decide(state, stamp),
-          });
-          await SyncApply(_db, _userId, now: _now(), addsProfiles: false)
-              .run([Arrival(key: item.key, profile: item.profile, merged: merged)]);
+          final entity = syncEntityNamed(review.key.entity)!;
+          final decided = await inTurn(
+            [entity, if (isWholeRow) ...entity.others],
+            (e) => _decided(e, review.key.itemId, decide),
+          );
+          await SyncApply(_db, _userId, now: _now(), addsProfiles: false).run(decided.nonNulls.toList());
         }),
       );
+
+  Future<Arrival?> _decided(
+    SyncEntity entity,
+    String itemId,
+    ItemState Function(ItemState state, SyncStamp stamp) decide,
+  ) async {
+    final family = await _states.ofEntity(entity.name, itemIds: [itemId]);
+    final item = family.where((s) => s.state.hasContent).firstOrNull;
+    if (item == null) return null;
+    final state = ItemStates.withRowValues(item.state, await _rowOf(item));
+    final stamp =
+        SyncStamp.next(await _accounts.cloudTime(_now()), await _accounts.phoneId(), after: state.allSeen.stamps);
+    final merged = ItemMerge(entity).resolve({
+      ...Map.fromEntries(family.map((s) => MapEntry(s.kind, s.state))),
+      item.kind: decide(state, stamp),
+    });
+    return Arrival(key: item.key, profile: item.profile, merged: merged);
+  }
 
   static String _newId() => SyncStamp.newObjectName();
 }

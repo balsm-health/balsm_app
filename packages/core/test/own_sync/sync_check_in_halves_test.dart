@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:core/src/own_sync/model/sync_kind.dart';
 import 'package:core/src/own_sync/store/memory_sync_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -282,6 +283,84 @@ void main() {
       await pair.settle();
       expect(await pair.b.rows(_entry), [
         {'id': 'c', 'recorded_at': _later, 'mood': 4, 'note': null, 'heart_rate': 60},
+      ]);
+    });
+  });
+
+  group('deleted on one phone, later edited on the other:', () {
+    const edits = {
+      'the mood': ('UPDATE check_in SET mood = 2', {'mood': 2, 'heart_rate': 60}),
+      'the reading': ('UPDATE check_in SET heart_rate = 88', {'mood': 4, 'heart_rate': 88}),
+      'both': ('UPDATE check_in SET mood = 2, heart_rate = 88', {'mood': 2, 'heart_rate': 88}),
+    };
+    const shown = 'SELECT mood, heart_rate FROM check_in';
+    for (final MapEntry(key: what, value: (edit, left)) in edits.entries) {
+      Future<SimPair> edited({bool isEditedFirst = false}) async {
+        final pair = await pairWith(both);
+        await pair.a.addCheckIn('c', mood: 4, heartRate: 60);
+        await pair.settle();
+        final changes = [(pair.a, 'DELETE FROM check_in'), (pair.b, edit)];
+        await Future.forEach(isEditedFirst ? changes.reversed : changes, (c) => c.$1.write(c.$2));
+        await pair.settle();
+        await pair.settle();
+        return pair;
+      }
+
+      test('$what: the whole entry comes back where it was deleted', () async {
+        expect(await (await edited()).a.rows(shown), [left]);
+      });
+
+      test('$what: the whole entry stays where it was edited', () async {
+        expect(await (await edited()).b.rows(shown), [left]);
+      });
+
+      test('$what: the patient is asked once, on either phone', () async {
+        final pair = await edited();
+        final asked = [...await pair.a.engine.reviews(), ...await pair.b.engine.reviews()];
+        expect(asked.map((r) => r.deletedAt != null), [true, true]);
+      });
+
+      test('$what: "Delete it" takes the whole entry off both', () async {
+        final pair = await edited();
+        await pair.a.engine.answerDeletion((await pair.a.engine.reviews()).single, keep: false);
+        await pair.settle();
+        expect([...await pair.a.rows(shown), ...await pair.b.rows(shown)], isEmpty);
+      });
+
+      test('$what: "Keep it" is the end of it', () async {
+        final pair = await edited();
+        await pair.a.engine.answerDeletion((await pair.a.engine.reviews()).single, keep: true);
+        await pair.settle();
+        expect([...await pair.b.engine.reviews(), ...await pair.b.rows(shown)], [left]);
+      });
+
+      test('$what: nothing is sent for ever', () async {
+        final pair = await edited();
+        List<String> names() =>
+            pair.drive.infosOf(world.copies[pair.drive]!.setId).map((i) => i.name).sorted((a, b) => a.compareTo(b));
+        final before = names();
+        await pair.settle();
+        expect(names(), before);
+      });
+
+      test('$what, edited before it was deleted: it is gone', () async {
+        final pair = await edited(isEditedFirst: true);
+        expect([...await pair.a.rows(shown), ...await pair.b.rows(shown)], isEmpty);
+      });
+    }
+
+    test('a reading taken off earlier does not come back with the mood', () async {
+      final pair = await pairWith(both);
+      await pair.a.addCheckIn('c', mood: 4, heartRate: 60);
+      await pair.settle();
+      await pair.a.write('UPDATE check_in SET heart_rate = NULL');
+      await pair.a.sync(pair.drive);
+      await pair.a.write('DELETE FROM check_in');
+      await pair.b.write('UPDATE check_in SET mood = 2');
+      await pair.settle();
+      await pair.settle();
+      expect(await pair.b.rows(shown), [
+        {'mood': 2, 'heart_rate': null},
       ]);
     });
   });

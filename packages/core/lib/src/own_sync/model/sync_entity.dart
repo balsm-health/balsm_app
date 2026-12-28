@@ -134,5 +134,9 @@ class SyncEntity {
 
   Set<String> get columns => groups.expand((g) => g.columns).toSet();
 
+  /// Whether another item is part of the same row (a check-in's report and its
+  /// readings). For the patient the two are one thing.
+  bool get sharesRow => removal == RowRemoval.clearColumns;
+
   static bool _always(Map<String, Object?> row) => true;
 }
