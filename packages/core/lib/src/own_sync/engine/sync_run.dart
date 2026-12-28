@@ -97,6 +97,7 @@ class SyncRun {
           SyncOfflineException() => OwnSyncState.offline,
           SyncSignedOutException() => OwnSyncState.signedOut,
           SyncOtherAccountException() => OwnSyncState.otherAccount,
+          SyncNotAnsweringException() => OwnSyncState.notAnswering,
           SyncStoreFullException() => OwnSyncState.cloudFull,
           SyncStoreFailedException() => OwnSyncState.failed,
         },

@@ -7043,6 +7043,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String st_signed_out(String cloud) => "Signed out of $cloud. Not syncing";
   String st_other_account(String cloud) =>
       "Signed in to another $cloud account. Not syncing";
+  String st_not_answering(String cloud) =>
+      "$cloud isn’t answering. Not syncing";
   String st_full(String cloud) => "$cloud is full. Not syncing";
   String get st_failed => "Couldn’t sync. Trying again";
   String get st_password => "Enter your password to sync";
@@ -7193,6 +7195,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
       "You’re signed out of $cloud. Connect again.";
   String get er_icloud_out =>
       "This iPhone is signed out of iCloud, or iCloud is off for Balsm. Check it in Settings, then try again.";
+  String get er_icloud_silent =>
+      "iCloud isn’t answering. The iPhone may want the password of your Apple Account. Open its Settings, sign in if it asks, then try again.";
   String er_other_account(String cloud) =>
       "This phone is signed in to another $cloud account. Nothing was changed.";
   String er_full(String cloud) =>
@@ -7419,6 +7423,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return st_signed_out;
       case 'st_other_account':
         return st_other_account;
+      case 'st_not_answering':
+        return st_not_answering;
       case 'st_full':
         return st_full;
       case 'st_failed':
@@ -7647,6 +7653,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return er_signed_out;
       case 'er_icloud_out':
         return er_icloud_out;
+      case 'er_icloud_silent':
+        return er_icloud_silent;
       case 'er_other_account':
         return er_other_account;
       case 'er_full':

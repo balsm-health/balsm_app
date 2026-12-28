@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -24,6 +26,10 @@ class FakeCloudKit {
   /// Thrown after the next saves were stored: the answer is lost.
   final List<PlatformException> lostAnswers = [];
   final Set<String> unreadable = {};
+
+  /// Calls, by name, that are done and then never answered: iOS waits for the
+  /// password of the Apple Account.
+  final Set<String> silent = {};
 
   /// More changes than this in one request are too many.
   int limit = 400;
@@ -147,6 +153,16 @@ class FakeCloudKitChannel {
   }
 
   Future<Object?> _handle(MethodCall call) async {
+    if (!_cloud.silent.contains(call.method)) return _answerTo(call);
+    try {
+      _answerTo(call);
+    } on PlatformException {
+      // Not said either.
+    }
+    return Completer<Object?>().future;
+  }
+
+  Object? _answerTo(MethodCall call) {
     if (call.method == 'account') {
       _cloud.calls.add(call);
       _cloud.fail();

@@ -7411,6 +7411,7 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
       "تم تسجيل الخروج من $cloud. المزامنة متوقفة";
   String st_other_account(String cloud) =>
       "الهاتف على حساب $cloud آخر. المزامنة متوقفة";
+  String st_not_answering(String cloud) => "لا يستجيب $cloud. المزامنة متوقفة";
   String st_full(String cloud) => "مساحة $cloud ممتلئة. المزامنة متوقفة";
   String get st_failed => "تعذّرت المزامنة. ستُعاد المحاولة";
   String get st_password => "المزامنة تحتاج كلمة المرور";
@@ -7563,6 +7564,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
       "تم تسجيل الخروج من $cloud. يلزم الربط مرة أخرى.";
   String get er_icloud_out =>
       "هذا الآيفون غير متصل بحساب آي كلاود، أو آي كلاود متوقف لبلسم. تلزم مراجعة الإعدادات ثم المحاولة مرة أخرى.";
+  String get er_icloud_silent =>
+      "لا يستجيب آي كلاود. ربما يطلب الآيفون كلمة مرور حساب Apple. يلزم فتح الإعدادات وتسجيل الدخول إن طُلب ذلك، ثم المحاولة مرة أخرى.";
   String er_other_account(String cloud) =>
       "الهاتف على حساب $cloud آخر. لم يتغيّر شيء.";
   String er_full(String cloud) =>
@@ -7800,6 +7803,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return st_signed_out;
       case 'st_other_account':
         return st_other_account;
+      case 'st_not_answering':
+        return st_not_answering;
       case 'st_full':
         return st_full;
       case 'st_failed':
@@ -8028,6 +8033,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return er_signed_out;
       case 'er_icloud_out':
         return er_icloud_out;
+      case 'er_icloud_silent':
+        return er_icloud_silent;
       case 'er_other_account':
         return er_other_account;
       case 'er_full':

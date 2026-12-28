@@ -80,6 +80,22 @@ void main() {
       expect(find.textContaining('Check it in Settings, then try again.'), findsOneWidget);
     });
 
+    testWidgets('not answering, it says that iOS may want a password', variant: onIPhone, (tester) async {
+      await attention(tester, icloudOnly(OwnSyncState.notAnswering));
+      expect(find.textContaining('may want the password of your Apple Account.'), findsOneWidget);
+    });
+
+    testWidgets('and does not say that the copy is gone', variant: onIPhone, (tester) async {
+      await attention(tester, icloudOnly(OwnSyncState.notAnswering));
+      expect(find.textContaining('gone'), findsNothing);
+    });
+
+    testWidgets('and can be tried again', variant: onIPhone, (tester) async {
+      final screen = await attention(tester, icloudOnly(OwnSyncState.notAnswering));
+      await tapId(tester, 'ownSync.card.notAnswering.retry');
+      expect(screen.sync.asked, ['sync now']);
+    });
+
     testWidgets('in another account, too', variant: onIPhone, (tester) async {
       await attention(tester, icloudOnly(OwnSyncState.otherAccount));
       expect(find.textContaining('until you switch back in the iPhone’s Settings.'), findsOneWidget);

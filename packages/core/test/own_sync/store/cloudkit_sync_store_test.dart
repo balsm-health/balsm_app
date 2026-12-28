@@ -222,6 +222,7 @@ void main() {
       ('quota', 'full', isA<SyncStoreFullException>()),
       ('noAccount', 'signed out', isA<SyncSignedOutException>()),
       ('network', 'offline', isA<SyncOfflineException>()),
+      ('silent', 'not answering', isA<SyncNotAnsweringException>()),
       ('cloudkit', 'any other error', isA<SyncStoreFailedException>()),
       ('accountChanged', 'another account', isA<SyncStoreFailedException>()),
     ]) {
@@ -257,6 +258,79 @@ void main() {
         });
       });
     }
+
+    group('when iOS waits for a password and nothing is ever answered,', () {
+      /// What the store says once every limit has passed.
+      Future<Object?> outcomeOf(WidgetTester tester, Future<Object?> Function() call) async {
+        final outcome = call().then<Object?>((_) => 'answered', onError: (Object e) => e);
+        await tester.pump(const Duration(minutes: 30));
+        return outcome;
+      }
+
+      for (final (method, call) in <(String, Future<Object?> Function())>[
+        ('account', () => store.accountId()),
+        ('changes', () => store.changes('s', null)),
+        ('get', () => store.get('s', 'x')),
+        ('put', put),
+        ('put', () => replace(['x'])),
+        ('delete', () => store.delete('s', 'x')),
+        ('time', () => store.serverTime()),
+        ('createZone', put),
+      ]) {
+        testWidgets('"$method" ends, and says so', (tester) async {
+          cloud.silent.add(method);
+          expect(await outcomeOf(tester, call), isA<SyncNotAnsweringException>());
+        });
+      }
+
+      testWidgets('asking whose account it is takes under a minute', (tester) async {
+        cloud.silent.add('account');
+        final outcome = store.accountId().then<Object?>((id) => id, onError: (Object e) => e);
+        await tester.pump(const Duration(minutes: 1));
+        expect(await outcome, isA<SyncNotAnsweringException>());
+      });
+
+      testWidgets('it is not asked again and again', (tester) async {
+        cloud.silent.add('time');
+        await outcomeOf(tester, store.serverTime);
+        expect(called('time'), hasLength(1));
+      });
+
+      testWidgets('an upload that did arrive is there once, by its name', (tester) async {
+        await put();
+        final name = await store.newName();
+        cloud.silent.add('put');
+        await outcomeOf(tester, () => store.putNew('s', name: name, tag: 'tag', bytes: bytes));
+        cloud.silent.clear();
+        await store.putNew('s', name: name, tag: 'tag', bytes: bytes);
+        expect((await names()).where((n) => n == name), hasLength(1));
+      });
+    });
+
+    group('the plugin is told', () {
+      Map<Object?, Object?> argumentsOf(String method) => called(method).last.arguments as Map<Object?, Object?>;
+
+      for (final method in ['changes', 'get', 'put', 'delete', 'time']) {
+        test('how long "$method" may go without a sign of life', () async {
+          final x = await put();
+          await store.changes('s', null);
+          await store.get('s', x.name);
+          await store.serverTime();
+          await store.delete('s', x.name);
+          expect(argumentsOf(method)['quiet'], inInclusiveRange(30, 180));
+        });
+      }
+
+      test('to give a large file as long as a slow network needs', () async {
+        await put(content: Uint8List(8 * 1024 * 1024));
+        expect(argumentsOf('put')['atMost'], greaterThan(15 * 60));
+      });
+
+      test('to wait for what goes up without a sign of life', () async {
+        await put(content: Uint8List(700 * 1024));
+        expect(argumentsOf('put')['quiet'], greaterThan(120));
+      });
+    });
 
     test('signed out, it cannot say which account it is', () async {
       cloud.failures.add(FakeCloudKit.error('noAccount'));

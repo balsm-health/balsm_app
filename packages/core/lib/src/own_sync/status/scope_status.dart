@@ -12,6 +12,7 @@ enum OwnSyncState {
   needsAgreement,
   signedOut,
   otherAccount,
+  notAnswering,
   cloudFull,
   failed,
   waitingToRemove,

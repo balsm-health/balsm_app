@@ -105,6 +105,13 @@ class SyncSignedOutException extends SyncStoreException {
   const SyncSignedOutException();
 }
 
+/// The cloud did not answer in time. On an iPhone that is how it looks when
+/// iOS wants the password of the Apple Account again. Whether a change
+/// arrived is not known.
+class SyncNotAnsweringException extends SyncStoreException {
+  const SyncNotAnsweringException();
+}
+
 /// The phone is signed in to an account of the provider that does not have
 /// the copy.
 class SyncOtherAccountException extends SyncStoreException {

@@ -50,6 +50,7 @@ extension OwnSyncWords on PatientAppState {
       OwnSyncState.pausedAccount => t.st_account,
       OwnSyncState.signedOut => t.st_signed_out(where),
       OwnSyncState.otherAccount => t.st_other_account(where),
+      OwnSyncState.notAnswering => since(t.st_not_answering(where)),
       OwnSyncState.needsAgreement => t.st_agreement,
       OwnSyncState.cloudFull => t.st_full(where),
       OwnSyncState.failed => since(t.st_failed),
@@ -163,6 +164,7 @@ extension OwnSyncWords on PatientAppState {
       // On an iPhone that is done in its Settings.
       SyncSignedOutException() when cloud == StorageTarget.icloud => t.er_icloud_out,
       SyncSignedOutException() => t.er_signed_out(cloudName(cloud)),
+      SyncNotAnsweringException() when cloud == StorageTarget.icloud => t.er_icloud_silent,
       SyncOtherAccountException() => t.er_other_account(cloudName(cloud)),
       SyncStoreFullException() => t.er_full(cloudName(cloud)),
       _ => t.er_failed(cloudName(cloud)),

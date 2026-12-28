@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -37,6 +38,30 @@ class CloudKitSyncStore implements ReplacingSyncStore {
   /// A longer wait than this is left to the next run.
   static const _longestWait = Duration(seconds: 30);
 
+  /// How long the plugin may wait for iCloud. While iOS wants the password of
+  /// the Apple Account a call is never answered, and sync holds up a restore.
+  static const _accountLimit = (quiet: Duration(seconds: 30), atMost: Duration(seconds: 30));
+  static const _limit = (quiet: Duration(minutes: 1), atMost: Duration(minutes: 2));
+  static const _listingLimit = (quiet: Duration(minutes: 1), atMost: Duration(minutes: 10));
+
+  /// Bytes kept in the record itself come and go without a sign of life.
+  static final _Limit _readingLimit = (
+    quiet: _limit.quiet + _timeFor(maxInRecord),
+    atMost: const Duration(minutes: 20),
+  );
+
+  static _Limit _writingLimit(int bytes, {required bool isAsset}) => (
+        quiet: _limit.quiet + (isAsset ? Duration.zero : _timeFor(bytes)),
+        atMost: _limit.atMost + _timeFor(bytes),
+      );
+
+  /// On a slow mobile network.
+  static Duration _timeFor(int bytes) => Duration(seconds: bytes ~/ (8 * 1024));
+
+  /// The plugin keeps the limits itself. When not even it answers, this much
+  /// later the call is over all the same.
+  static const _grace = Duration(seconds: 15);
+
   /// The cursor of a cloud that has never had anything.
   static const _fromStart = 'start';
 
@@ -75,9 +100,12 @@ class CloudKitSyncStore implements ReplacingSyncStore {
   Future<_Listing> _read(String? cursor) async {
     final isFromStart = cursor == null || cursor == _fromStart;
     try {
-      final answer = await _call<Map<Object?, Object?>>('changes', {
-        if (!isFromStart) 'cursor': base64Decode(cursor),
-      });
+      final answer = await _call<Map<Object?, Object?>>(
+          'changes',
+          {
+            if (!isFromStart) 'cursor': base64Decode(cursor),
+          },
+          _listingLimit);
       return (
         present: (answer['present']! as List<Object?>).map((o) => _storedOf(o! as Map<Object?, Object?>)).toList(),
         // From the start there is nothing it could have been removed from.
@@ -99,7 +127,7 @@ class CloudKitSyncStore implements ReplacingSyncStore {
   @override
   Future<Uint8List?> get(String setId, String name) async {
     try {
-      return await _call<Uint8List?>('get', {'name': '$setId/$name'});
+      return await _call<Uint8List?>('get', {'name': '$setId/$name'}, _readingLimit);
     } on _Refused catch (e) {
       return e.isNoZone || e.code == 'missing' ? null : throw e.failure;
     }
@@ -147,13 +175,16 @@ class CloudKitSyncStore implements ReplacingSyncStore {
   }) async {
     final isAsset = asAsset ?? bytes.length > maxInRecord;
     try {
-      final at = await _call<int>('put', {
-        'name': '$setId/$name',
-        'tag': tag,
-        'bytes': bytes,
-        'asAsset': isAsset,
-        'removing': removing.map((n) => '$setId/$n').toList(),
-      });
+      final at = await _call<int>(
+          'put',
+          {
+            'name': '$setId/$name',
+            'tag': tag,
+            'bytes': bytes,
+            'asAsset': isAsset,
+            'removing': removing.map((n) => '$setId/$n').toList(),
+          },
+          _writingLimit(bytes.length, isAsset: isAsset));
       return SyncObjectInfo(name: name, tag: tag, createdAt: _time(at));
     } on _Refused catch (e) {
       switch (e.code) {
@@ -258,7 +289,7 @@ class CloudKitSyncStore implements ReplacingSyncStore {
 
   Future<_Account> _askWho() async {
     try {
-      final answer = await _trying<Map<Object?, Object?>>('account', const {});
+      final answer = await _trying<Map<Object?, Object?>>('account', const {}, _accountLimit);
       return (id: answer['id']! as String, session: answer['session']! as int);
     } on _Refused catch (e) {
       throw e.failure;
@@ -267,14 +298,22 @@ class CloudKitSyncStore implements ReplacingSyncStore {
 
   /// Every call names the account it is for: after a change of account the
   /// plugin refuses it, and this store is of no more use.
-  Future<T> _call<T>(String method, [Map<String, Object?> args = const {}]) async =>
-      _trying(method, {...args, 'session': (await _open()).session});
+  Future<T> _call<T>(String method, [Map<String, Object?> args = const {}, _Limit limit = _limit]) async =>
+      _trying(method, {...args, 'session': (await _open()).session}, limit);
 
-  /// Waits and tries again when iCloud is busy, as long as it asks for.
-  Future<T> _trying<T>(String method, Map<String, Object?> args, {int attempt = 1}) async {
+  /// Waits and tries again when iCloud is busy, as long as it asks for. What
+  /// it did not answer is not tried again: it may have arrived.
+  Future<T> _trying<T>(String method, Map<String, Object?> args, _Limit limit, {int attempt = 1}) async {
     final Duration wait;
     try {
-      return await _channel.invokeMethod<T>(method, args) as T;
+      final answer = _channel.invokeMethod<T>(method, {
+        ...args,
+        'quiet': limit.quiet.inSeconds,
+        'atMost': limit.atMost.inSeconds,
+      });
+      return await answer.timeout(limit.atMost + _grace) as T;
+    } on TimeoutException {
+      throw const _Refused('silent', null);
     } on PlatformException catch (e) {
       final asked = e.details;
       wait = e.code == 'busy' && asked is num
@@ -285,10 +324,12 @@ class CloudKitSyncStore implements ReplacingSyncStore {
       throw const SyncStoreFailedException();
     }
     await _delay(wait + Duration(milliseconds: _random.nextInt(1000)));
-    return _trying(method, args, attempt: attempt + 1);
+    return _trying(method, args, limit, attempt: attempt + 1);
   }
 }
 
+/// Without a sign of life, and in all.
+typedef _Limit = ({Duration quiet, Duration atMost});
 typedef _Account = ({String id, int session});
 typedef _RecordName = ({String setId, String name});
 typedef _Listing = ({List<_Stored> present, List<_RecordName> removed, String cursor});
@@ -307,6 +348,7 @@ class _Refused implements Exception {
         'quota' => const SyncStoreFullException(),
         'noAccount' => const SyncSignedOutException(),
         'network' => const SyncOfflineException(),
+        'silent' => const SyncNotAnsweringException(),
         _ => const SyncStoreFailedException(),
       };
 }

@@ -349,6 +349,7 @@ void main() {
     final refusals = <OwnSyncState, SyncStoreException>{
       OwnSyncState.offline: const SyncOfflineException(),
       OwnSyncState.signedOut: const SyncSignedOutException(),
+      OwnSyncState.notAnswering: const SyncNotAnsweringException(),
       OwnSyncState.cloudFull: const SyncStoreFullException(),
       OwnSyncState.failed: const SyncStoreFailedException(),
     };

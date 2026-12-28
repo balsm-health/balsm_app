@@ -59,6 +59,16 @@ class OwnSyncAttention extends ConsumerWidget {
             ],
           ),
         ),
+        ...having(OwnSyncState.notAnswering).map(
+          (cloud) => OwnSyncAttentionCard(
+            s: s,
+            cloud: cloud,
+            id: 'notAnswering',
+            title: t.st_not_answering(s.cloudName(cloud)),
+            body: s.cloudError(const SyncNotAnsweringException(), cloud),
+            answers: [(id: 'retry', label: t.er_retry, onTap: controller.syncNow)],
+          ),
+        ),
         ...having(OwnSyncState.otherAccount).map(
           (cloud) => OwnSyncAttentionCard(
             s: s,

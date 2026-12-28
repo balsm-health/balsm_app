@@ -79,7 +79,7 @@ void main() {
       expect((await b.run('icloud')).state, OwnSyncState.synced);
     });
 
-    for (final code in ['network', 'quota', 'noAccount', 'busy', 'accountChanged', 'cloudkit']) {
+    for (final code in ['network', 'quota', 'noAccount', 'busy', 'accountChanged', 'silent', 'cloudkit']) {
       test('"$code" at any call never takes data from the phone', () async {
         icloud.expiredBefore = 999;
         for (var call = 0; call < 12; call++) {
@@ -91,6 +91,34 @@ void main() {
         expect(await b.providers(), ['x']);
       });
     }
+
+    group('when iCloud does not answer,', () {
+      test('that is what it says, and not that the copy is gone', () async {
+        icloud.failures.add(FakeCloudKit.error('silent'));
+        expect((await b.run('icloud')).state, OwnSyncState.notAnswering);
+      });
+
+      group('a change that arrived without an answer', () {
+        setUp(() async {
+          icloud.lostAnswers.add(FakeCloudKit.error('silent'));
+          await a.rename('x');
+          await a.run('icloud');
+        });
+
+        test('is known at the next run', () async => expect((await a.run('icloud')).state, OwnSyncState.synced));
+
+        test('is not stored twice', () async {
+          final before = icloud.records.length;
+          await a.run('icloud');
+          expect(icloud.records, hasLength(before));
+        });
+
+        test('reaches the other phone', () async {
+          await b.run('icloud');
+          expect((await b.row('x'))['name'], 'Invented Other Clinic');
+        });
+      });
+    });
 
     group('when Balsm is deleted in the iPhone settings', () {
       setUp(() {

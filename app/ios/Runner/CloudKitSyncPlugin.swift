@@ -8,7 +8,8 @@ import Foundation
 /// backup. `tag` is a keyed hash; the bytes are in `data`, or in `asset` when
 /// they are large. A second zone holds one record with a random value, saved
 /// to learn the time in iCloud. Nothing is decided here: every error goes to
-/// Dart by its kind, and no name, tag or byte is ever logged.
+/// Dart by its kind, and no name, tag or byte is ever logged. Every call has
+/// limits, given by Dart (`CloudKitWait`).
 final class CloudKitSyncPlugin {
   private static let recordType = "SyncObject"
   private static let containerId = "iCloud.app.balsm.health"
@@ -33,77 +34,80 @@ final class CloudKitSyncPlugin {
   }
 
   private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
-    if call.method == "account" { return account(result: result) }
-    guard let args = call.arguments as? [String: Any], let started = args["session"] as? Int else {
-      return result(Self.badArguments)
-    }
+    guard let args = call.arguments as? [String: Any], let quiet = args["quiet"] as? Int,
+      let atMost = args["atMost"] as? Int
+    else { return result(Self.badArguments) }
+    let started = args["session"] as? Int ?? session
     guard started == session else { return result(Self.accountChanged) }
     // An answer that comes after the account changed is not one of this account.
-    let reply: Reply = { [weak self] outcome in
-      DispatchQueue.main.async {
-        guard self?.session == started else { return result(Self.accountChanged) }
-        switch outcome {
-        case .success(let value): result(value)
-        case .failure(let error): result(Self.flutterError(for: error))
-        }
+    let wait = CloudKitWait(quiet: TimeInterval(quiet), atMost: TimeInterval(atMost)) { [weak self] outcome in
+      guard self?.session == started else { return result(Self.accountChanged) }
+      switch outcome {
+      case .success(let value): result(value)
+      case .failure(let error): result(Self.flutterError(for: error))
       }
     }
+    if call.method == "account" { return account(session: started, wait: wait) }
+    guard args["session"] != nil else { return wait.end(.failure(CKError(.invalidArguments))) }
     let name = args["name"] as? String
     switch call.method {
     case "createZone":
-      createZone((args["isClock"] as? Bool ?? false) ? Self.clock : Self.objects, reply: reply)
+      createZone((args["isClock"] as? Bool ?? false) ? Self.clock : Self.objects, wait: wait)
     case "changes":
-      changes(since: (args["cursor"] as? FlutterStandardTypedData)?.data, reply: reply)
+      changes(since: (args["cursor"] as? FlutterStandardTypedData)?.data, wait: wait)
     case "get":
-      guard let name else { return result(Self.badArguments) }
-      get(name: name, reply: reply)
+      guard let name else { return wait.end(.failure(CKError(.invalidArguments))) }
+      get(name: name, wait: wait)
     case "put":
       guard let name, let tag = args["tag"] as? String, let bytes = args["bytes"] as? FlutterStandardTypedData else {
-        return result(Self.badArguments)
+        return wait.end(.failure(CKError(.invalidArguments)))
       }
       put(
         name: name, tag: tag, data: bytes.data, asAsset: args["asAsset"] as? Bool ?? false,
-        removing: args["removing"] as? [String] ?? [], reply: reply)
+        removing: args["removing"] as? [String] ?? [], wait: wait)
     case "delete":
-      guard let names = args["names"] as? [String] else { return result(Self.badArguments) }
-      delete(names: names, reply: reply)
+      guard let names = args["names"] as? [String] else { return wait.end(.failure(CKError(.invalidArguments))) }
+      delete(names: names, wait: wait)
     case "time":
-      time(reply: reply)
+      time(wait: wait)
     default:
-      result(FlutterMethodNotImplemented)
+      wait.end(.failure(CKError(.invalidArguments)))
     }
   }
 
-  private typealias Reply = (Result<Any?, Error>) -> Void
-
   // MARK: Operations
 
-  /// The account's id in this container: it says nothing else about it.
-  private func account(result: @escaping FlutterResult) {
-    let started = session
-    container.fetchUserRecordID { [weak self] id, error in
-      DispatchQueue.main.async {
-        guard self?.session == started else { return result(Self.accountChanged) }
-        guard let id else { return result(Self.flutterError(for: error ?? CKError(.internalError))) }
-        result(["id": id.recordName, "session": started])
+  /// The account's id in this container: it says nothing else about it. The
+  /// status is asked first: it can tell that iOS wants the password again,
+  /// where asking for the id may never be answered. Neither call can be
+  /// cancelled; an answer after the limit is dropped.
+  private func account(session: Int, wait: CloudKitWait) {
+    container.accountStatus { [container] status, _ in
+      switch status {
+      case .noAccount, .restricted: return wait.end(.failure(CKError(.notAuthenticated)))
+      case .temporarilyUnavailable: return wait.end(.failure(CloudKitWait.Silent()))
+      default: break
+      }
+      container.fetchUserRecordID { id, error in
+        guard let id else { return wait.end(.failure(error ?? CKError(.internalError))) }
+        wait.end(.success(["id": id.recordName, "session": session]))
       }
     }
   }
 
-  private func createZone(_ id: CKRecordZone.ID, reply: @escaping Reply) {
+  private func createZone(_ id: CKRecordZone.ID, wait: CloudKitWait) {
     let operation = CKModifyRecordZonesOperation(recordZonesToSave: [CKRecordZone(zoneID: id)], recordZoneIDsToDelete: nil)
-    operation.qualityOfService = .userInitiated
-    operation.modifyRecordZonesResultBlock = { outcome in reply(outcome.map { _ -> Any? in nil }) }
-    database.add(operation)
+    operation.modifyRecordZonesResultBlock = { outcome in wait.end(outcome.map { _ -> Any? in nil }) }
+    wait.run(operation, in: database)
   }
 
   /// Everything that changed in the zone since a token, all pages. One record
   /// that cannot be read fails it all: the new token would skip it for good.
-  private func changes(since cursor: Data?, reply: @escaping Reply) {
+  private func changes(since cursor: Data?, wait: CloudKitWait) {
     var token: CKServerChangeToken?
     if let cursor {
       token = try? NSKeyedUnarchiver.unarchivedObject(ofClass: CKServerChangeToken.self, from: cursor)
-      guard token != nil else { return reply(.failure(CKError(.changeTokenExpired))) }
+      guard token != nil else { return wait.end(.failure(CKError(.changeTokenExpired))) }
     }
     let configuration = CKFetchRecordZoneChangesOperation.ZoneConfiguration()
     configuration.previousServerChangeToken = token
@@ -111,12 +115,12 @@ final class CloudKitSyncPlugin {
     let operation = CKFetchRecordZoneChangesOperation(
       recordZoneIDs: [Self.objects], configurationsByRecordZoneID: [Self.objects: configuration])
     operation.fetchAllChanges = true
-    operation.qualityOfService = .userInitiated
     var present: [String: [String: Any]] = [:]
     var removed = Set<String>()
     var next: CKServerChangeToken?
     var failure: Error?
     operation.recordWasChangedBlock = { id, outcome in
+      wait.isAlive()
       switch outcome {
       case .failure(let error): failure = failure ?? error
       case .success(let record):
@@ -127,6 +131,7 @@ final class CloudKitSyncPlugin {
       }
     }
     operation.recordWithIDWasDeletedBlock = { id, _ in
+      wait.isAlive()
       present[id.recordName] = nil
       removed.insert(id.recordName)
     }
@@ -137,34 +142,43 @@ final class CloudKitSyncPlugin {
       }
     }
     operation.fetchRecordZoneChangesResultBlock = { outcome in
-      if let failure { return reply(.failure(failure)) }
-      if case .failure(let error) = outcome { return reply(.failure(error)) }
+      if let failure { return wait.end(.failure(failure)) }
+      if case .failure(let error) = outcome { return wait.end(.failure(error)) }
       guard let next, let data = try? NSKeyedArchiver.archivedData(withRootObject: next, requiringSecureCoding: true)
-      else { return reply(.failure(CKError(.internalError))) }
-      reply(
+      else { return wait.end(.failure(CKError(.internalError))) }
+      wait.end(
         .success([
           "present": Array(present.values), "removed": Array(removed), "cursor": FlutterStandardTypedData(bytes: data),
         ]))
     }
-    database.add(operation)
+    wait.run(operation, in: database)
   }
 
   /// Nil: the record is there, but its bytes cannot be read now. One that is
   /// not there is the error `missing`.
-  private func get(name: String, reply: @escaping Reply) {
-    database.fetch(withRecordID: CKRecord.ID(recordName: name, zoneID: Self.objects)) { record, error in
-      guard let record else { return reply(.failure(error ?? CKError(.internalError))) }
-      let stored = record["data"] as? Data
-      let file = (record["asset"] as? CKAsset)?.fileURL
-      let data = stored ?? file.flatMap { try? Data(contentsOf: $0) }
-      reply(.success(data.map { FlutterStandardTypedData(bytes: $0) } as Any?))
+  private func get(name: String, wait: CloudKitWait) {
+    let operation = CKFetchRecordsOperation(recordIDs: [CKRecord.ID(recordName: name, zoneID: Self.objects)])
+    var found: Result<CKRecord, Error>?
+    operation.perRecordProgressBlock = { _, _ in wait.isAlive() }
+    operation.perRecordResultBlock = { _, outcome in found = outcome }
+    operation.fetchRecordsResultBlock = { outcome in
+      switch (found, outcome) {
+      case (.success(let record)?, _):
+        let stored = record["data"] as? Data
+        let file = (record["asset"] as? CKAsset)?.fileURL
+        let data = stored ?? file.flatMap { try? Data(contentsOf: $0) }
+        wait.end(.success(data.map { FlutterStandardTypedData(bytes: $0) } as Any?))
+      case (.failure(let error)?, _), (nil, .failure(let error)): wait.end(.failure(error))
+      case (nil, .success): wait.end(.failure(CKError(.internalError)))
+      }
     }
+    wait.run(operation, in: database)
   }
 
   /// Saves a new record and removes others, all or nothing. A name that is
   /// taken is the error `exists`: a record is never written over.
   private func put(
-    name: String, tag: String, data: Data, asAsset: Bool, removing: [String], reply: @escaping Reply
+    name: String, tag: String, data: Data, asAsset: Bool, removing: [String], wait: CloudKitWait
   ) {
     let record = CKRecord(recordType: Self.recordType, recordID: CKRecord.ID(recordName: name, zoneID: Self.objects))
     record["tag"] = tag
@@ -174,29 +188,29 @@ final class CloudKitSyncPlugin {
       do {
         try data.write(to: url, options: .atomic)
       } catch {
-        return reply(.failure(error))
+        return wait.end(.failure(error))
       }
       record["asset"] = CKAsset(fileURL: url)
       staged = url
     } else {
       record["data"] = data
     }
-    save(record, removing: removing, policy: .ifServerRecordUnchanged) { outcome in
+    save(record, removing: removing, policy: .ifServerRecordUnchanged, wait: wait) { outcome in
       if let staged { try? FileManager.default.removeItem(at: staged) }
-      reply(outcome.map { Self.milliseconds($0.creationDate) as Any? })
+      wait.end(outcome.map { Self.milliseconds($0.creationDate) as Any? })
     }
   }
 
   private func save(
     _ record: CKRecord, removing: [String], policy: CKModifyRecordsOperation.RecordSavePolicy,
-    completion: @escaping (Result<CKRecord, Error>) -> Void
+    wait: CloudKitWait, completion: @escaping (Result<CKRecord, Error>) -> Void
   ) {
     let operation = CKModifyRecordsOperation(
       recordsToSave: [record],
       recordIDsToDelete: removing.map { CKRecord.ID(recordName: $0, zoneID: Self.objects) })
     operation.savePolicy = policy
     operation.isAtomic = true
-    operation.qualityOfService = .userInitiated
+    operation.perRecordProgressBlock = { _, _ in wait.isAlive() }
     var saved: CKRecord?
     operation.perRecordSaveBlock = { _, outcome in saved = try? outcome.get() }
     operation.modifyRecordsResultBlock = { outcome in
@@ -204,37 +218,36 @@ final class CloudKitSyncPlugin {
       guard let saved else { return completion(.failure(CKError(.internalError))) }
       completion(.success(saved))
     }
-    database.add(operation)
+    wait.run(operation, in: database)
   }
 
-  private func delete(names: [String], reply: @escaping Reply) {
+  private func delete(names: [String], wait: CloudKitWait) {
     let operation = CKModifyRecordsOperation(
       recordsToSave: nil, recordIDsToDelete: names.map { CKRecord.ID(recordName: $0, zoneID: Self.objects) })
     operation.isAtomic = false
-    operation.qualityOfService = .userInitiated
     // A record that is gone already is fine; any other failure must surface.
     var failure: Error?
     operation.perRecordDeleteBlock = { _, outcome in
       if case .failure(let error) = outcome, (error as? CKError)?.code != .unknownItem { failure = failure ?? error }
     }
     operation.modifyRecordsResultBlock = { outcome in
-      if let failure { return reply(.failure(failure)) }
+      if let failure { return wait.end(.failure(failure)) }
       if case .failure(let error) = outcome, Self.cause(of: error)?.code != .unknownItem {
-        return reply(.failure(error))
+        return wait.end(.failure(error))
       }
-      reply(.success(nil))
+      wait.end(.success(nil))
     }
-    database.add(operation)
+    wait.run(operation, in: database)
   }
 
   /// The time iCloud gives a record that is saved now.
-  private func time(reply: @escaping Reply) {
+  private func time(wait: CloudKitWait) {
     let record = CKRecord(
       recordType: Self.recordType, recordID: CKRecord.ID(recordName: "clock", zoneID: Self.clock))
     // Something new, or iCloud may see nothing to store.
     record["tag"] = UUID().uuidString
-    save(record, removing: [], policy: .allKeys) { outcome in
-      reply(outcome.map { Self.milliseconds($0.modificationDate) as Any? })
+    save(record, removing: [], policy: .allKeys, wait: wait) { outcome in
+      wait.end(outcome.map { Self.milliseconds($0.modificationDate) as Any? })
     }
   }
 
@@ -258,12 +271,15 @@ final class CloudKitSyncPlugin {
 
   /// Only the kind of error, and how long to wait: no text of CloudKit's.
   private static func flutterError(for error: Error) -> FlutterError {
+    if error is CloudKitWait.Silent { return FlutterError(code: "silent", message: nil, details: nil) }
     let cause = Self.cause(of: error)
     let code: String
     var details: Any?
     switch cause?.code {
     case .quotaExceeded: code = "quota"
-    case .notAuthenticated, .accountTemporarilyUnavailable, .managedAccountRestricted: code = "noAccount"
+    case .notAuthenticated, .managedAccountRestricted: code = "noAccount"
+    // iOS wants the password of the Apple Account again.
+    case .accountTemporarilyUnavailable: code = "silent"
     case .networkUnavailable, .networkFailure: code = "network"
     case .requestRateLimited, .serviceUnavailable, .zoneBusy, .serverResponseLost:
       code = "busy"
@@ -279,5 +295,80 @@ final class CloudKitSyncPlugin {
     default: code = "cloudkit"
     }
     return FlutterError(code: code, message: nil, details: details)
+  }
+}
+
+/// The wait for one answer of iCloud. While iOS wants the password of the
+/// Apple Account an operation is never answered, so the wait ends by itself:
+/// after `quiet` seconds without a sign of life, or `atMost` in all. The
+/// operation is cancelled then, and what still comes of it is dropped.
+private final class CloudKitWait {
+  struct Silent: Error {}
+
+  private let quiet: TimeInterval
+  private let atMost: TimeInterval
+  private let last: DispatchTime
+  private let lock = NSLock()
+  private var signOfLife = DispatchTime.now()
+
+  // Main thread only.
+  private var answer: ((Result<Any?, Error>) -> Void)?
+  private var operation: CKDatabaseOperation?
+  private var timer: DispatchWorkItem?
+
+  /// `answer` is called once, on the main thread. Made there, too.
+  init(quiet: TimeInterval, atMost: TimeInterval, answer: @escaping (Result<Any?, Error>) -> Void) {
+    self.quiet = quiet
+    self.atMost = atMost
+    self.answer = answer
+    last = .now() + atMost
+    look()
+  }
+
+  /// Main thread. The limits are iCloud's own ones as well: those end a slow
+  /// connection, but not a wait for a password.
+  func run(_ operation: CKDatabaseOperation, in database: CKDatabase) {
+    let configuration = CKOperation.Configuration()
+    configuration.qualityOfService = .userInitiated
+    configuration.timeoutIntervalForRequest = quiet
+    configuration.timeoutIntervalForResource = atMost
+    operation.configuration = configuration
+    self.operation = operation
+    database.add(operation)
+  }
+
+  /// Something moved. Any thread.
+  func isAlive() {
+    lock.lock()
+    signOfLife = .now()
+    lock.unlock()
+  }
+
+  /// Any thread. Only the first counts.
+  func end(_ outcome: Result<Any?, Error>) {
+    DispatchQueue.main.async { [self] in
+      guard let answer else { return }
+      self.answer = nil
+      operation = nil
+      timer?.cancel()
+      timer = nil
+      answer(outcome)
+    }
+  }
+
+  private func look() {
+    lock.lock()
+    let due = min(signOfLife + quiet, last)
+    lock.unlock()
+    guard due > .now() else {
+      let silent = operation
+      end(.failure(Silent()))
+      silent?.cancel()
+      return
+    }
+    // Holds on to this until it is over.
+    let next = DispatchWorkItem { [self] in look() }
+    timer = next
+    DispatchQueue.main.asyncAfter(deadline: due, execute: next)
   }
 }

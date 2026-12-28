@@ -100,6 +100,7 @@ class OwnSyncTriggers with WidgetsBindingObserver {
         OwnSyncState.cloudFull,
         OwnSyncState.signedOut,
         OwnSyncState.otherAccount,
+        OwnSyncState.notAnswering,
       }.contains(cloud.result?.state);
 
   /// 2, 4, 8… minutes.
