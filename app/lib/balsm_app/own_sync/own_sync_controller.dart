@@ -107,10 +107,12 @@ class OwnSyncController extends Notifier<OwnSync> {
   /// For work nobody waits for. Says what kind of error it was, never more: a
   /// database error quotes the values it was given.
   Future<void> _quietly(Future<void> Function() body) async {
+    // Read first: the account may be gone when it fails.
+    final logger = ref.read(analyticsLoggerProvider);
     try {
       await body();
     } on Object catch (e) {
-      ref.read(analyticsLoggerProvider).log(
+      logger.log(
         'Own-cloud sync failed',
         level: LogLevel.warning,
         props: {'error': '${e.runtimeType}'},
@@ -434,7 +436,9 @@ class OwnSyncController extends Notifier<OwnSync> {
       );
       if (former == null) return;
       final now = (await work.runner.copies())[cloud]!.setId;
-      await work.moves.keep((await work.moves.all()).map((m) => m.renaming(former.setId, now)));
+      await _inTurn(
+        () async => work.moves.keep((await work.moves.all()).map((m) => m.renaming(former.setId, now))),
+      );
       await work.owed.forget(former.setId, everywhere: true);
     });
     if (!state.isStopped) await syncOnWifi();
@@ -615,6 +619,7 @@ class OwnSyncController extends Notifier<OwnSync> {
     Set<String> profiles = const {},
   }) async {
     final work = _mustWork;
+    _mustHaveRead(clouds.keys);
     final on = clouds.keys.where((cloud) => clouds[cloud]!).toSet();
     final off = clouds.keys.toSet().difference(on);
     Map<StorageTarget, String> copies(Set<StorageTarget> of) => {
@@ -633,6 +638,14 @@ class OwnSyncController extends Notifier<OwnSync> {
       if (!isMove) await _choosing(off, kinds, profiles, isOn: false);
     });
     await syncOnWifi();
+  }
+
+  /// Until a copy that was joined is read, what is chosen in it is not known,
+  /// and a choice would be lost without a word.
+  void _mustHaveRead(Iterable<StorageTarget> clouds) {
+    if (clouds.map((c) => state.clouds[c]).nonNulls.any((c) => c.policy == null)) {
+      throw StateError('the choices were not read yet');
+    }
   }
 
   /// The moves under way, without what is chosen again.
@@ -660,6 +673,7 @@ class OwnSyncController extends Notifier<OwnSync> {
   /// "Use the same as all profiles", in every cloud.
   Future<void> followAll(Iterable<SyncKind> kinds, Set<String> profiles) async {
     final work = _mustWork;
+    _mustHaveRead(state.clouds.keys);
     final mayTakePart = await _mayTakePart(work);
     final isChanged = await _inTurn(() async {
       await work.moves.keep(await _movesWithout(kinds, profiles, state.clouds.keys));
@@ -795,6 +809,7 @@ class OwnSyncController extends Notifier<OwnSync> {
     if (!losesFiles && state.clouds[cloud]?.result?.state != OwnSyncState.copyGone) await _checkFiles(cloud);
     final work = _mustWork..isStopped = true;
     final setId = state.clouds[cloud]?.setId;
+    await _dropMovesTo(cloud);
     await _alone(() => work.engine.stopHere(cloud.id));
     if (setId != null) await work.owed.leave(setId);
     await _ended(work);
@@ -806,6 +821,8 @@ class OwnSyncController extends Notifier<OwnSync> {
     final work = _mustWork;
     final setId = state.clouds[cloud]?.setId;
     if (setId == null) return;
+    // Before anything is waited for: a sync under way would end the move.
+    await _dropMovesTo(cloud);
     if (!losesFiles) await _bringHere(cloud);
     await _working(cloud, (work, _) async {
       await work.runner.withStore(cloud, (store) => work.engine.deleteCopy(cloud: cloud.id, store: store));
@@ -813,6 +830,13 @@ class OwnSyncController extends Notifier<OwnSync> {
     });
     await _ended(work);
   }
+
+  /// What was on its way to [cloud] stays where it was, too: that cloud is
+  /// about to go.
+  Future<void> _dropMovesTo(StorageTarget cloud) => _inTurn(() async {
+        final moves = _mustWork.moves;
+        await moves.keep((await moves.all()).where((m) => !m.to.containsKey(cloud)));
+      });
 
   Future<void> _ended(_Work work) async {
     work.isStopped = false;

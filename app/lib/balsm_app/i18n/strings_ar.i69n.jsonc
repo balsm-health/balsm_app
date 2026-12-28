@@ -2285,7 +2285,7 @@
     "ed_gone": "تُحذف عند الحفظ",
     "ed_gone_sync": "تُحذف نسخة المزامنة عند الحفظ",
     "ed_phones_first": "تلزم مزامنة هواتفك أولًا",
-    "ed_failed(String kind)": "لم يُحفظ: $kind",
+    "ed_failed(String kind)": "لم يكتمل: $kind",
     "ed_who(String names)": "لـ $names",
     "ed_differ": "اختياراتهم مختلفة. تحديد سحابة يجعلها واحدة فيها.",
     "ed_save": "حفظ ومزامنة",

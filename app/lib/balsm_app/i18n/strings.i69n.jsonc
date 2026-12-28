@@ -2331,7 +2331,7 @@
     "ed_gone": "Deleted on save",
     "ed_gone_sync": "Sync copy deleted on save",
     "ed_phones_first": "Sync all phones first",
-    "ed_failed(String kind)": "Not saved: $kind",
+    "ed_failed(String kind)": "Not finished: $kind",
     "ed_who(String names)": "for $names",
     "ed_differ": "Their choices differ. Tick a cloud to make them the same there.",
     "ed_save": "Save & sync",

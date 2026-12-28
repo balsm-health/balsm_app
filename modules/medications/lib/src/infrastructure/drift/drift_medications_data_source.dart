@@ -149,11 +149,13 @@ class DriftMedicationsDataSource extends MedicationsDataSource {
   Future<void> delete(MedicationId key, {HealthProfileId? scope}) async {
     final profile = _require(scope);
     final yesterday = DateTime.now().subtract(const Duration(days: 1));
+    const isRunning = '(end_date IS NULL OR end_date > ?1)';
     await _db.customUpdate(
       'UPDATE $_kMedicationsTable SET '
-      // One that the patient stopped before keeps its last day.
-      'end_date = CASE WHEN stopped_knowing IS NULL THEN ?1 ELSE end_date END, '
-      'end_date_before = $_kOwnEnd, replaced_by = NULL, '
+      // One that the patient stopped before keeps its last day, if it is over:
+      // an older Balsm starts it again without a word about the stop.
+      'end_date = CASE WHEN stopped_knowing IS NULL OR $isRunning THEN ?1 ELSE end_date END, '
+      'end_date_before = CASE WHEN $isRunning THEN end_date ELSE $_kOwnEnd END, replaced_by = NULL, '
       'stopped_knowing = (SELECT json_group_array(id) FROM '
       '(WITH RECURSIVE for_it(id) AS (SELECT id FROM $_kMedicationsTable WHERE replaced_by = ?2 '
       'UNION SELECT m.id FROM $_kMedicationsTable m JOIN for_it ON m.replaced_by = for_it.id) '

@@ -50,6 +50,20 @@ void main() {
       expect(labelOf(tester, 'storage.in.gdrive'), 'Google Drive, Syncing here');
     });
 
+    group('a copy that was joined and not read yet', () {
+      final joined = syncing(emptyPolicy).copyWith(clouds: {drive: const OwnSyncCloud(setId: 'set')});
+
+      testWidgets('says so', (tester) async {
+        await open(tester, joined);
+        expect(labelOf(tester, 'storage.in.gdrive'), 'Google Drive, Not synced yet');
+      });
+
+      testWidgets('cannot be ticked', (tester) async {
+        await open(tester, joined);
+        expect(tester.getSemantics(byId('storage.in.gdrive')), isSemantics(hasTapAction: false));
+      });
+    });
+
     group('a cloud that cannot sync', () {
       for (final (state, words) in [
         (OwnSyncState.signedOut, 'Signed out of Google Drive. Not syncing'),
@@ -523,7 +537,7 @@ void main() {
       screen.sync.fails = const SyncOfflineException();
       holds.complete();
       await SyncScreen.settle(tester);
-      expect(find.text('Not saved: Care team'), findsOneWidget);
+      expect(find.text('Not finished: Care team'), findsOneWidget);
     });
 
     testWidgets('with the reason', (tester) async {

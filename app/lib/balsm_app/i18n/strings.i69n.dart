@@ -7228,7 +7228,7 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get ed_gone => "Deleted on save";
   String get ed_gone_sync => "Sync copy deleted on save";
   String get ed_phones_first => "Sync all phones first";
-  String ed_failed(String kind) => "Not saved: $kind";
+  String ed_failed(String kind) => "Not finished: $kind";
   String ed_who(String names) => "for $names";
   String get ed_differ =>
       "Their choices differ. Tick a cloud to make them the same there.";

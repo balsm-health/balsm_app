@@ -292,6 +292,38 @@ void main() {
     }
   });
 
+  group('the new cloud left while it is being checked', () {
+    for (final (name, leave) in <(String, Future<void> Function())>[
+      ('its copy deleted', () => a.controller.deleteCopy(icloud)),
+      ('sync stopped with it', () => a.controller.stopHere(icloud)),
+    ]) {
+      for (final look in [1, 2]) {
+        test('$name: the former one keeps the data, at look $look', () async {
+          var looks = 0;
+          Future<void>? leaving;
+          inICloud.onCall = (call, {required done}) {
+            looks += call == 'changes' && !done ? 1 : 0;
+            leaving ??= looks == look ? leave() : null;
+            return looks == look ? Future<void>.delayed(const Duration(milliseconds: 60)) : null;
+          };
+          await move();
+          await leaving!;
+          repair(inICloud);
+          await a.controller.syncNow();
+          expect(isChosenIn(drive), isTrue);
+        });
+      }
+    }
+  });
+
+  test('a choice in a copy that was joined and not read yet is refused, not lost', () async {
+    final b = await SyncPhone.create(inDrive, icloud: inICloud, name: 'b');
+    final found = await b.controller.find(drive, isDeviceOnly: false);
+    final keys = await found.copy!.header!.openWithPassword('invented-password');
+    await b.controller.join(drive, found.copy!, keys, waits: false);
+    await expectLater(b.controller.choose({drive: false}, [SyncKind.care]), throwsStateError);
+  });
+
   group('killed at any point', () {
     // From here on the phone does nothing any more.
     void killAfter(int calls) {

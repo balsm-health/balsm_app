@@ -261,8 +261,10 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
         final label = scope?.label(s.strings.storage) ?? s.strings.storage.store_all_data;
         return PopScope(
           canPop: widget.onBack == null && (view.draft.isEmpty || view.isBusy),
-          onPopInvokedWithResult: (didPop, result) =>
-              didPop ? null : unawaited(_back(closes: result == OwnSyncEditor.closesSheet)),
+          onPopInvokedWithResult: (didPop, result) {
+            if (didPop) _hasLeft = true;
+            if (!didPop) unawaited(_back(closes: result == OwnSyncEditor.closesSheet));
+          },
           child: widget.sheet(
             OwnSyncNeverShorter(
               child: Column(
@@ -434,6 +436,17 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
     final next = _syncKinds.map((k) => choices.movingTo(cloud, k)).nonNulls.firstOrNull;
     final holdUp = sync.holdUpOf(cloud, _syncKinds, _profiles);
     final stop = holdUp == null ? null : s.syncStateLine(holdUp, cloud: cloud);
+    if (sync.clouds[cloud]!.policy == null) {
+      // Joined, and what is chosen there is not read yet.
+      return (
+        status: stop ?? t.st_not_yet,
+        others: const [],
+        isHeldUp: stop != null,
+        tick: OwnSyncTick.none,
+        onTick: null,
+        onConnect: null,
+      );
+    }
     final error = view.failedIn.contains(cloud) ? view.error : null;
     // With people picked, it says for whom.
     String will(String what) => _people.isEmpty ? what : '$what ${t.ed_who(_people.names(s))}';

@@ -233,6 +233,20 @@ void main() {
     expect(await askedIfNone(), isEmpty);
   });
 
+  test('one that an older Balsm started again can be stopped', () async {
+    await DeleteMedicationUseCase(dao: source)(x.id);
+    await db.customStatement("UPDATE medications SET end_date = NULL WHERE id = 'x'");
+    await DeleteMedicationUseCase(dao: source)(x.id);
+    expect(await running(), ['y', 'z']);
+  });
+
+  test('stopping it twice keeps its last day', () async {
+    await DeleteMedicationUseCase(dao: source)(x.id);
+    await db.customStatement("UPDATE medications SET end_date = '2026-01-01T00:00:00.000' WHERE id = 'x'");
+    await DeleteMedicationUseCase(dao: source)(x.id);
+    expect((await source.find(x.id))!.endDate, DateTime(2026));
+  });
+
   group('equal plans', () {
     final twin = testMed('twin', name: ' testamol ', dose: '5 mg');
     setUp(() => source.put(twin.id, twin));
