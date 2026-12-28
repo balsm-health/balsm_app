@@ -80,6 +80,9 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
   late UpdateCheckInUseCase _update;
   late RecordsDataSource _records;
   late DeleteRecordDocumentUseCase _deleteRecord;
+
+  /// Whether check-ins of this person reach the patient's other phones.
+  bool _syncs = false;
   late final UserFileStore _files;
   late final UserId? _userId;
   late final HealthProfileId? _profileId;
@@ -122,7 +125,7 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
     final profile = _profileId;
     if (id == null || profile == null) return none;
     final record = await _records.find(id, scope: profile);
-    if (record == null) return none;
+    if (record == null) return (bytes: null, isElsewhere: _syncs);
     final path = record.filePath;
     if (path == null) return (bytes: null, isElsewhere: true);
     try {
@@ -289,6 +292,7 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
     _update = ref.watch(updateCheckInUseCaseProvider);
     _records = ref.watch(recordsDataSourceProvider);
     _deleteRecord = ref.watch(deleteRecordDocumentUseCaseProvider);
+    _syncs = ref.syncedClouds(SyncKind.checkins, _owner).isNotEmpty;
     final shown = _dayOf(ref.watch(profileCheckInsProvider(_owner)));
     final c = s.strings.checkin;
     final day = _dayLabel();
@@ -586,9 +590,8 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
                                   recordId: photoRecordId,
                                   height: 160,
                                   elsewhere: OwnSyncPhotoNote(s: s, text: s.strings.own_sync.photo_elsewhere),
-                                  note: ref.syncedClouds(SyncKind.checkins, _owner).isEmpty
-                                      ? null
-                                      : OwnSyncPhotoNote(s: s, text: s.strings.own_sync.photo_stays),
+                                  mayBeElsewhere: _syncs,
+                                  note: _syncs ? OwnSyncPhotoNote(s: s, text: s.strings.own_sync.photo_stays) : null,
                                 ),
                               ),
                           ],

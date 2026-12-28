@@ -212,14 +212,22 @@ class VaultAttachmentThumb extends ConsumerWidget {
 /// Resolves a records-vault document by id and renders its attachment thumb.
 /// Renders nothing while loading, when the record is gone, or when it carries
 /// no file — a missing back-reference must never break the host screen.
-/// [elsewhere] stands in for a file that is only on another phone; [note] goes
-/// under one that is here.
+/// [elsewhere] stands in for a file that is only on another phone, and with
+/// [mayBeElsewhere] for a record that is; [note] goes under a file that is here.
 class RecordAttachmentThumb extends ConsumerWidget {
-  const RecordAttachmentThumb({required this.recordId, super.key, this.height = 140, this.elsewhere, this.note});
+  const RecordAttachmentThumb({
+    required this.recordId,
+    super.key,
+    this.height = 140,
+    this.elsewhere,
+    this.mayBeElsewhere = false,
+    this.note,
+  });
 
   final String recordId;
   final double height;
   final Widget? elsewhere;
+  final bool mayBeElsewhere;
   final Widget? note;
 
   @override
@@ -228,8 +236,10 @@ class RecordAttachmentThumb extends ConsumerWidget {
     final records = ref.watch(_allRecordsProvider).value;
     final record = records?.where((r) => r.id.value == recordId).firstOrNull;
     final path = record?.filePath;
-    if (record == null) return const SizedBox.shrink();
-    if (path == null) return elsewhere ?? const SizedBox.shrink();
+    if (record == null || path == null) {
+      final isAway = record != null || (records != null && mayBeElsewhere);
+      return (isAway ? elsewhere : null) ?? const SizedBox.shrink();
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

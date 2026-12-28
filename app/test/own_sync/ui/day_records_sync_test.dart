@@ -92,6 +92,26 @@ void main() {
     });
   });
 
+  // A photo of an early version is filed as a scan, and scans do not sync yet.
+  group('a photo whose record has not come', () {
+    testWidgets('is said to be elsewhere', (tester) async {
+      await open(tester, both, checkIn(hasPhoto: true));
+      expect(find.text('This check-in has a photo. It is on the phone it was added on.'), findsWidgets);
+    });
+
+    testWidgets('and so says the edit form', (tester) async {
+      await open(tester, both, checkIn(hasPhoto: true));
+      await tester.tap(find.text('Oxygen'));
+      await SyncScreen.settle(tester);
+      expect(find.textContaining('A photo you add here replaces it.'), findsOneWidget);
+    });
+
+    testWidgets('but not where check-ins do not sync: it was deleted here', (tester) async {
+      await open(tester, notSetUp, checkIn(hasPhoto: true));
+      expect(find.textContaining('has a photo'), findsNothing);
+    });
+  });
+
   group('a photo on this phone', () {
     setUp(() => addPhoto(file: 'invented.enc'));
     const stays = 'This photo stays on this phone for now. Photos don’t sync yet.';
