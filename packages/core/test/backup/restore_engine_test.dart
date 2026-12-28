@@ -518,13 +518,14 @@ void main() {
       'sync_outbox': <String>[],
       'sync_cursor': <String>[],
     });
-    // The last five say which phone this is to own-cloud sync.
+    // The last six say which phone this is to own-cloud sync.
     expect(db.clearTablesCalls.single, [
       'sync_outbox',
       'sync_cursor',
       'own_sync_installation',
       'own_sync_object',
       'own_sync_suspended',
+      'own_sync_attempt',
       'own_sync_upload',
       'own_sync_waiting',
     ]);
