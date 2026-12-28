@@ -75,7 +75,7 @@ Use invented pages only, never a real result.
 | 66 | A: change the lab test's type to Report, with Reports off | It leaves B and the cloud, with its file, and stays on A | |
 | 67 | A: attach the same picture to two care-team people. Delete it from one. Sync both | The other still has it on both phones | |
 | 68 | With the cloud almost full, add a file that does not fit | "Google Drive is full", nothing is lost, and what is there is still read | |
-| 69 | TalkBack and VoiceOver on a record whose file is uploading, and on one whose file is not here, in English and Arabic | The state is read with the file's name; nothing says "button" where there is nothing to open | |
+| 69 | TalkBack and VoiceOver on a record whose file is uploading, and on one whose file is not here, in English and Arabic | The state is read, with the file's name on the record; "View document" is dimmed where there is nothing to open | |
 | 70 | 60 to 63 between two iPhones on iCloud | The same, but a file that broke off starts again | |
 
 ## iCloud: two iPhones

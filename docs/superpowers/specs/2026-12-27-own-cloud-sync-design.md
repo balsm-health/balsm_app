@@ -381,8 +381,8 @@ Every store must keep these apart; `test/own_sync/store/sync_store_contract.dart
 - **Up:** the data that names no unsent file first, then the files, then the items that name them. So no phone hears of
   a file that is not there. Before every file the phone asks again whether it may use the network.
 - **Down:** after the data, to the app's cache folder, encrypted as it came. It is opened, checked by size and hash, and
-  only then stored in the encrypted vault. One that is missing or damaged is said to be so and tried again after an
-  hour, or at once with "Sync now".
+  only then stored in the encrypted vault. One that is missing or damaged is said to be so and tried again, a
+  damaged one after an hour at the earliest.
 - **Broken off:** Google Drive goes on where it stopped, in both directions (parts of 2 MB, for files of 5 MB and more on
   the way up). iCloud's API has no way to go on with a file, so that file starts again; finished ones are never sent
   again.
