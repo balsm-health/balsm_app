@@ -207,7 +207,8 @@ enum _CloudLink { none, connected, signedOut }
 /// `BkCloudHead`: the cloud's mark, whether it is connected, and Disconnect
 /// or Connect. Signed out of the account it says so, and the same button turns
 /// backup off (there is nothing to disconnect from). Balsm Cloud says "Coming soon" and offers neither. The account
-/// is shown where the cloud says whose it is: Google Drive, not iCloud.
+/// is Google Drive's email; Apple tells no app the iCloud one, so there it is
+/// "The Apple account on this device".
 class _CloudHead extends StatelessWidget {
   const _CloudHead({
     required this.m,
@@ -234,6 +235,7 @@ class _CloudHead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final linked = link != _CloudLink.none;
+    final account = cloud == BackupCloud.icloud ? m.cloudAppleAccount : email;
     final name = Row(
       children: [
         BackupCloudMark(cloud: cloud, size: 44),
@@ -255,13 +257,13 @@ class _CloudHead extends StatelessWidget {
                     color: AppColors.textPrimary,
                   ),
                 ),
-                if (email case final email? when link == _CloudLink.connected)
+                if (account case final account? when link == _CloudLink.connected)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(top: 2),
                     child: Text(
-                      email,
+                      account,
                       // An address reads left to right in Arabic too.
-                      textDirection: TextDirection.ltr,
+                      textDirection: email == null ? null : TextDirection.ltr,
                       style: const TextStyle(fontSize: FontSizes.meta, color: AppColors.textTertiary),
                     ),
                   ),

@@ -1324,6 +1324,24 @@ void main() {
       expect(find.bySemanticsLabel('${m().cloudConnected}\nsomeone@example.com'), findsOneWidget);
     });
 
+    testWidgets("is this device's Apple account on iCloud, read with it", (tester) async {
+      await pump(tester, _Prefs(target: BackupTarget.icloud), platform: TargetPlatform.iOS, cloud: BackupCloud.icloud);
+      expect(find.bySemanticsLabel('${m().cloudConnected}\n${m().cloudAppleAccount}'), findsOneWidget);
+    });
+
+    testWidgets('is not named on iCloud where nothing is connected', (tester) async {
+      await pump(tester, _Prefs(enabled: false), platform: TargetPlatform.iOS, cloud: BackupCloud.icloud);
+      expect(find.text(m().cloudAppleAccount), findsNothing);
+    });
+
+    testWidgets('leaves the iCloud page as clear and easy to tap', (tester) async {
+      await pump(tester, _Prefs(target: BackupTarget.icloud), platform: TargetPlatform.iOS, cloud: BackupCloud.icloud);
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    });
+
     testWidgets('is not asked for where nothing is connected', (tester) async {
       await pump(tester, _Prefs(enabled: false), cloud: BackupCloud.drive);
       verifyNever(() => service.accountEmail(any()));

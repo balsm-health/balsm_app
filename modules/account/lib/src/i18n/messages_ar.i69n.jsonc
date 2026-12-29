@@ -196,6 +196,7 @@
   "cloudSyncsOne": "مزامنة فئة واحدة",
   "cloudSyncsMany(String n)": "مزامنة $n فئات",
   "cloudConnected": "مربوط",
+  "cloudAppleAccount": "حساب Apple على هذا الجهاز",
   "cloudNotConnected": "غير مربوط",
   "cloudSignedOut": "غير مسجّل الدخول",
   "cloudBalsmSoon": "النسخ قريبًا",

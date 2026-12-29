@@ -196,6 +196,7 @@
   "cloudSyncsOne": "Syncs 1 category",
   "cloudSyncsMany(String n)": "Syncs $n categories",
   "cloudConnected": "Connected",
+  "cloudAppleAccount": "The Apple account on this device",
   "cloudNotConnected": "Not connected",
   "cloudSignedOut": "Signed out",
   "cloudBalsmSoon": "Backup coming soon",

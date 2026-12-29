@@ -205,6 +205,7 @@ class Messages_ar extends Messages {
   String get cloudSyncsOne => "مزامنة فئة واحدة";
   String cloudSyncsMany(String n) => "مزامنة $n فئات";
   String get cloudConnected => "مربوط";
+  String get cloudAppleAccount => "حساب Apple على هذا الجهاز";
   String get cloudNotConnected => "غير مربوط";
   String get cloudSignedOut => "غير مسجّل الدخول";
   String get cloudBalsmSoon => "النسخ قريبًا";
@@ -773,6 +774,8 @@ class Messages_ar extends Messages {
         return cloudSyncsMany;
       case 'cloudConnected':
         return cloudConnected;
+      case 'cloudAppleAccount':
+        return cloudAppleAccount;
       case 'cloudNotConnected':
         return cloudNotConnected;
       case 'cloudSignedOut':

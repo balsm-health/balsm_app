@@ -213,6 +213,7 @@ class Messages implements i69n.I69nMessageBundle {
   String get cloudSyncsOne => "Syncs 1 category";
   String cloudSyncsMany(String n) => "Syncs $n categories";
   String get cloudConnected => "Connected";
+  String get cloudAppleAccount => "The Apple account on this device";
   String get cloudNotConnected => "Not connected";
   String get cloudSignedOut => "Signed out";
   String get cloudBalsmSoon => "Backup coming soon";
@@ -794,6 +795,8 @@ class Messages implements i69n.I69nMessageBundle {
         return cloudSyncsMany;
       case 'cloudConnected':
         return cloudConnected;
+      case 'cloudAppleAccount':
+        return cloudAppleAccount;
       case 'cloudNotConnected':
         return cloudNotConnected;
       case 'cloudSignedOut':
