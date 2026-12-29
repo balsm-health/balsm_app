@@ -120,6 +120,7 @@ void main() {
     when(() => service.flush(manual: any(named: 'manual'))).thenAnswer((_) async {});
     when(() => service.lastBackupBytes()).thenAnswer((_) async => null);
     when(() => service.quota()).thenAnswer((_) async => null);
+    when(() => service.accountEmail(any())).thenAnswer((_) async => null);
     when(() => service.deleteBackup()).thenAnswer((_) async {});
     when(() => service.backUpSeparately()).thenAnswer((_) async {});
     when(() => service.keySyncs()).thenAnswer((_) async => true);
@@ -1308,6 +1309,33 @@ void main() {
         debugDefaultTargetPlatformOverride = null;
       });
     }
+  });
+
+  group("a cloud's account", () {
+    setUp(() => when(() => service.accountEmail(BackupTarget.drive)).thenAnswer((_) async => 'someone@example.com'));
+
+    testWidgets('is named under "Connected"', (tester) async {
+      await pump(tester, _Prefs(), cloud: BackupCloud.drive);
+      expect(find.text('someone@example.com'), findsOneWidget);
+    });
+
+    testWidgets('is read with it', (tester) async {
+      await pump(tester, _Prefs(), cloud: BackupCloud.drive);
+      expect(find.bySemanticsLabel('${m().cloudConnected}\nsomeone@example.com'), findsOneWidget);
+    });
+
+    testWidgets('is not asked for where nothing is connected', (tester) async {
+      await pump(tester, _Prefs(enabled: false), cloud: BackupCloud.drive);
+      verifyNever(() => service.accountEmail(any()));
+    });
+
+    testWidgets('leaves the page as clear and easy to tap', (tester) async {
+      await pump(tester, _Prefs(), cloud: BackupCloud.drive);
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    });
   });
 
   group('a second backup', () {

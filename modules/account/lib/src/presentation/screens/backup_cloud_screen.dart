@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -102,6 +103,7 @@ class BackupCloudScreen extends ConsumerWidget {
                   _CloudHead(
                     m: m,
                     cloud: cloud,
+                    email: target == null || !(holds || synced != null) ? null : ref.watch(_accountEmail(target)).value,
                     trouble: target == null ? null : slots.syncTrouble?.call(context, ref, target),
                     link: switch (holds) {
                       true when signedOut => _CloudLink.signedOut,
@@ -192,6 +194,12 @@ class BackupBadge extends StatelessWidget {
   }
 }
 
+/// Asked each time the page opens, as the account can be changed.
+final FutureProviderFamily<String?, BackupTarget> _accountEmail =
+    FutureProvider.autoDispose.family<String?, BackupTarget>(
+  (ref, target) => ref.watch(backupServiceProvider).accountEmail(target),
+);
+
 /// Whether this device is linked to the cloud: not at all, holding the backup,
 /// or holding it while signed out of the account ([BackupService.signedOut]).
 enum _CloudLink { none, connected, signedOut }
@@ -199,14 +207,14 @@ enum _CloudLink { none, connected, signedOut }
 /// `BkCloudHead`: the cloud's mark, whether it is connected, and Disconnect
 /// or Connect. Signed out of the account it says so, and the same button turns
 /// backup off (there is nothing to disconnect from). Balsm Cloud says "Coming soon" and offers neither. The account
-/// the cloud is connected as is not shown: the backup service does not expose
-/// it.
+/// is shown where the cloud says whose it is: Google Drive, not iCloud.
 class _CloudHead extends StatelessWidget {
   const _CloudHead({
     required this.m,
     required this.cloud,
     required this.link,
     required this.trouble,
+    required this.email,
     required this.onConnect,
     required this.onDisconnect,
   });
@@ -214,6 +222,9 @@ class _CloudHead extends StatelessWidget {
   final Messages m;
   final BackupCloud cloud;
   final _CloudLink link;
+
+  /// Whose account it is, where the cloud says.
+  final String? email;
 
   /// Why nothing syncs there although it should: not called connected then.
   final String? trouble;
@@ -228,16 +239,33 @@ class _CloudHead extends StatelessWidget {
         BackupCloudMark(cloud: cloud, size: 44),
         const SizedBox(width: 14),
         Expanded(
-          child: Text(
-            switch (link) {
-              _CloudLink.none => m.cloudNotConnected,
-              _CloudLink.connected => trouble ?? m.cloudConnected,
-              _CloudLink.signedOut => m.cloudSignedOut,
-            },
-            style: const TextStyle(
-              fontSize: FontSizes.body,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+          child: MergeSemantics(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  switch (link) {
+                    _CloudLink.none => m.cloudNotConnected,
+                    _CloudLink.connected => trouble ?? m.cloudConnected,
+                    _CloudLink.signedOut => m.cloudSignedOut,
+                  },
+                  style: const TextStyle(
+                    fontSize: FontSizes.body,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                if (email case final email? when link == _CloudLink.connected)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(top: 2),
+                    child: Text(
+                      email,
+                      // An address reads left to right in Arabic too.
+                      textDirection: TextDirection.ltr,
+                      style: const TextStyle(fontSize: FontSizes.meta, color: AppColors.textTertiary),
+                    ),
+                  ),
+              ],
             ),
           ),
         ),

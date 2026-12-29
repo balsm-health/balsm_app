@@ -187,6 +187,7 @@ void main() {
         localOwners: () async => owners,
         hasCloudCopy: () async => hasCopy,
         driveQuota: () async => quotaFails ? throw const SocketException('down') : driveQuota,
+        driveEmail: () async => quotaFails ? throw const SocketException('down') : 'someone@example.com',
         onlineStream: online.stream,
         onProgress: progress.add,
         now: () => clock,
@@ -1278,6 +1279,19 @@ void main() {
       drive().storedThrows = true;
       expect(await svc.lastBackupBytes(), isNull);
       svc.dispose();
+    });
+
+    test("Drive's account is named", () async {
+      expect(await build().accountEmail(BackupTarget.drive), 'someone@example.com');
+    });
+
+    test("iCloud's is not: Apple does not say", () async {
+      expect(await build().accountEmail(BackupTarget.icloud), isNull);
+    });
+
+    test('a Drive that cannot be asked names nobody', () async {
+      quotaFails = true;
+      expect(await build().accountEmail(BackupTarget.drive), isNull);
     });
 
     test("quota is Drive's; null on iCloud, and null when Drive fails", () async {

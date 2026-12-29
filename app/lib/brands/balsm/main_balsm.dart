@@ -469,6 +469,14 @@ Future<void> bootstrap({
               await drive.close();
             }
           },
+          driveEmail: () async {
+            final drive = DriveBackupStore(clientFactory: driveAppDataClient);
+            try {
+              return await drive.accountEmail();
+            } finally {
+              await drive.close();
+            }
+          },
           // Whether the device is signed in to iCloud, asked before backup is
           // turned on there.
           icloudAccountStatus: () => CloudKitBackupStore().accountStatus(),

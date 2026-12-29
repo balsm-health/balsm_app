@@ -134,6 +134,7 @@ class BackupService {
     Future<void Function()> Function()? extraTime,
     Future<bool> Function()? hasCloudCopy,
     Future<CloudQuota?> Function()? driveQuota,
+    Future<String?> Function()? driveEmail,
     Future<bool> Function()? connectDrive,
     Future<String> Function()? icloudAccountStatus,
     Future<bool> Function()? restorePending,
@@ -160,6 +161,7 @@ class BackupService {
         _localOwners = localOwners,
         _hasCloudCopy = hasCloudCopy ?? (() async => false),
         _driveQuota = driveQuota,
+        _driveEmail = driveEmail,
         _onProgress = onProgress {
     _flushSub = bus.events.where((e) => e.eventName == 'backup_flush_requested').listen((_) => _inBackground(flush()));
     _onlineSub = onlineStream?.listen((online) {
@@ -233,6 +235,7 @@ class BackupService {
   /// backup is off (the user kept it when turning backup off).
   final Future<bool> Function() _hasCloudCopy;
   final Future<CloudQuota?> Function()? _driveQuota;
+  final Future<String?> Function()? _driveEmail;
 
   /// Asks the user to let Balsm use Google Drive (the `drive.appdata` scope,
   /// with the account picker); true once granted. Null where no prompt can
@@ -1140,6 +1143,16 @@ class BackupService {
   Future<CloudQuota?> quota({BackupTarget? target}) async {
     try {
       return (target ?? (await _settings()).target) == BackupTarget.drive ? await _driveQuota?.call() : null;
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Whose account [target] is; null for iCloud (Apple does not say) or when
+  /// Drive cannot be asked. Never kept, logged or thrown about.
+  Future<String?> accountEmail(BackupTarget target) async {
+    try {
+      return target == BackupTarget.drive ? await _driveEmail?.call() : null;
     } on Object {
       return null;
     }

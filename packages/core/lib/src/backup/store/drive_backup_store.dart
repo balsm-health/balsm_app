@@ -156,6 +156,11 @@ class DriveBackupStore implements BackupStore {
         return CloudQuota(usedBytes: used, limitBytes: int.tryParse(q?.limit ?? ''));
       });
 
+  /// The email address of the Google account the backup is in, as Drive itself
+  /// says; the permission for the app's own folder covers it.
+  Future<String?> accountEmail() =>
+      _withApi((api) async => (await api.about.get($fields: 'user(emailAddress)')).user?.emailAddress);
+
   Future<String?> _findId(drive.DriveApi api, String path) async {
     final list = await api.files.list(
       q: "name = '${_escape(path)}' and '$_folder' in parents",

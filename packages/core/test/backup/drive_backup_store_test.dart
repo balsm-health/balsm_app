@@ -69,7 +69,11 @@ class _FakeDrive {
       return http.Response('', 204);
     }
     if (path.endsWith('/about')) {
-      return http.Response(jsonEncode({if (storageQuota != null) 'storageQuota': storageQuota}), 200, headers: json);
+      final about = {
+        if (storageQuota != null) 'storageQuota': storageQuota,
+        if (r.url.queryParameters['fields'] == 'user(emailAddress)') 'user': {'emailAddress': 'someone@example.com'},
+      };
+      return http.Response(jsonEncode(about), 200, headers: json);
     }
     if (path.endsWith('/files')) {
       final q = r.url.queryParameters['q']!;
@@ -234,6 +238,10 @@ void main() {
     expect(fake.updates, 1);
     expect(fake.files.values.single.name, 'backup/a/manifest');
     expect(utf8.decode((await store.get('backup/a/manifest'))!), 'two');
+  });
+
+  test('the account is the one Drive names', () async {
+    expect(await store.accountEmail(), 'someone@example.com');
   });
 
   test('quota maps the Drive usage and limit', () async {
