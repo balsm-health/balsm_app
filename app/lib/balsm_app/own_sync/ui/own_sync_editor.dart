@@ -113,11 +113,10 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
 
   /// [draft] with [cloud] ticked; where there can be one only, the others go.
   Map<StorageTarget, bool> _ticked(OwnSyncChoices choices, Map<StorageTarget, bool> draft, StorageTarget cloud) => {
-        if (_isOne)
-          for (final other in _clouds.where((c) => c != cloud && _saved(choices, c) != false)) other: false
-        else
-          ...draft,
+        if (!_isOne) ...draft,
         cloud: true,
+        if (_isOne)
+          for (final other in _clouds.where((c) => c != cloud && _saved(choices, c) != false)) other: false,
       };
 
   @override
