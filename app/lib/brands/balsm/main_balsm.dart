@@ -33,7 +33,6 @@ import '../../balsm_app/deletion_reauth.dart';
 import '../../balsm_app/family/profile_family_members.dart';
 import '../../balsm_app/family/profile_own_emergency_card.dart';
 import '../../balsm_app/flags.dart';
-import '../../balsm_app/own_sync/own_sync_choices.dart';
 import '../../balsm_app/own_sync/own_sync_controller.dart';
 import '../../balsm_app/own_sync/own_sync_ports.dart';
 import '../../balsm_app/own_sync/own_sync_push.dart';
@@ -54,7 +53,7 @@ import '../../balsm_app/storage_target.dart';
 import '../../balsm_app/vault/bind_file_store.dart';
 import '../../balsm_app/widgets/lost_data_screen.dart';
 import '../../balsm_app/widgets/profiles_data.dart' show CloudSyncSection;
-import '../../balsm_app/widgets/storage_locations.dart' show balsmCloudSyncAvailable, syncedTo;
+import '../../balsm_app/widgets/storage_locations.dart' show balsmCloudSyncAvailable;
 import '../../balsm_app/widgets/storage_overview.dart' show StorageCloudSpace, StorageSyncSection;
 import 'install_source.dart';
 
@@ -316,12 +315,6 @@ Future<void> bootstrap({
         BackupCloudSlots(
           space: (_, target) => StorageCloudSpace(cloud: target),
           profilesData: (_, target) => CloudSyncSection(target),
-          syncing: (context, ref, target) => syncedTo(
-            target,
-            AppScope.of(context),
-            ref.watch(syncStatusProvider),
-            alsoSynced: ref.watch(ownSyncProvider).kindsIn(storageTargetFor(target)),
-          ),
           offersSync: (ref, target) => ref.watch(ownSyncProvider).offers(storageTargetFor(target)),
           syncLine: (context, ref, target, {required hasBackup}) => AppScope.of(context).cloudSyncLine(
             ref.watch(ownSyncProvider),
@@ -332,8 +325,6 @@ Future<void> bootstrap({
               AppScope.of(context).cloudSyncTrouble(ref.watch(ownSyncProvider), storageTargetFor(target)),
           connectSync: (context, target) => showOwnSyncSetUp(context, AppScope.of(context), storageTargetFor(target)),
           disconnectSync: disconnectSyncFromPage,
-          syncedKindLine: (context, ref, target, id) =>
-              AppScope.of(context).syncedKindLine(ref, storageTargetFor(target), id),
           startBackup: startBackupConsent,
           balsmCloudSync: (context) => balsmCloudSyncAvailable(AppScope.of(context)),
           // Backup history: an older copy of this phone's own backup.

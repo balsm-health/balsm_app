@@ -2466,7 +2466,7 @@
     "cl_connect_hint": "Connect a cloud to sync to it.",
     "cl_connected_n(int n)": "Connected · ${_plural(n, one:'1 category', other:'$n categories')}",
     "cl_connected_none": "Connected · nothing synced yet",
-    "cl_syncs_n(int n)": "syncs ${_plural(n, one:'1 category', other:'$n categories')}",
+    "cl_syncs_n(int n)": "Syncs ${_plural(n, one:'1 category', other:'$n categories')}",
     "cl_backup(String how)": "Backup: $how",
     "cl_sync(String how)": "Sync: $how",
     "cl_disconnect_a11y(String cloud)": "Disconnect sync from $cloud",

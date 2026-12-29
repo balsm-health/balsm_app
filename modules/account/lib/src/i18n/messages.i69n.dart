@@ -207,7 +207,7 @@ class Messages implements i69n.I69nMessageBundle {
   String get pwSaveNew => "Save new password";
   String get targetBalsmCloud => "Balsm Cloud";
   String get secClouds => "Your clouds";
-  String get cloudsHint => "Tap a cloud to see its backup, its space and what’s backed up there, or to disconnect it.";
+  String get cloudsHint => "Tap a cloud to see its backup and space, or to disconnect it.";
   String get cloudBadge => "Backup";
   String get cloudRowBackup => "Backup";
   String get cloudSyncsOne => "Syncs 1 category";
@@ -253,12 +253,6 @@ class Messages implements i69n.I69nMessageBundle {
   String backUpTo(String target) => "Back up to $target";
   String get backUpToSub => "A locked copy of everything on this device";
   String get balsmSoonNote => "Backing up to Balsm Cloud is coming soon, locked the same way.";
-  String get secSyncingHere => "What’s backed up here";
-  String get secSyncedHere => "Syncing here";
-  String get kindSyncing => "Syncing";
-  String get syncingRow => "Included in your backup";
-  String get syncedNone => "Nothing syncs here yet. Choose what to sync in Storage & cloud › Profiles and data.";
-  String get syncingNone => "Nothing is backed up here yet. See “What’s backed up” in Storage & cloud.";
   String disconnectTitle(String target) => "Disconnect $target?";
   String disconnectLineBackup(String target) =>
       "Backup stops. Your last backup stays in $target, and you can still restore it or delete it later.";
@@ -872,18 +866,6 @@ class Messages implements i69n.I69nMessageBundle {
         return backUpToSub;
       case 'balsmSoonNote':
         return balsmSoonNote;
-      case 'secSyncingHere':
-        return secSyncingHere;
-      case 'secSyncedHere':
-        return secSyncedHere;
-      case 'kindSyncing':
-        return kindSyncing;
-      case 'syncingRow':
-        return syncingRow;
-      case 'syncedNone':
-        return syncedNone;
-      case 'syncingNone':
-        return syncingNone;
       case 'disconnectTitle':
         return disconnectTitle;
       case 'disconnectLineBackup':

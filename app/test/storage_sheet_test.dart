@@ -434,7 +434,6 @@ void main() {
         expect(locSummary(st(s), syncTargetsFor(c, s, other)), st(s).store_device_only_sum, reason: c.id);
       }
       expect(syncTargetsFor(DataCategory.care, s, other), isEmpty);
-      expect(syncedTo(BackupTarget.drive, s, other), isEmpty);
     });
 
     testWidgets('another phone holds the backup: Only on this phone, and the sheet says why', (tester) async {
@@ -490,7 +489,6 @@ void main() {
         await s.backup.setTarget(BackupTarget.icloud);
         await s.backup.setEnabled(true);
         expect(syncTargetsFor(DataCategory.meds, s, status).contains(StorageTarget.icloud), inCloud);
-        expect(syncedTo(BackupTarget.icloud, s, status).isNotEmpty, inCloud, reason: 'the cloud page agrees');
         expect(dataLocFor(s, status), loc);
       });
     }
@@ -1194,12 +1192,6 @@ void main() {
       expect(find.text(t.store_backed_here), findsNothing);
     });
 
-    test('paused: nothing syncs to the backup cloud', () async {
-      final s = stateWith();
-      await backedUp(s, BackupTarget.drive);
-      expect(syncedTo(BackupTarget.drive, s, const SyncStatus(state: SyncState.paused)), isEmpty);
-    });
-
     testWidgets('fills the Storage & sync screen slot with the Profiles and data row and the phone part',
         (tester) async {
       usage = measured({UsageCategory.scans: mb});
@@ -1248,17 +1240,6 @@ void main() {
       await frames(tester);
       expect(find.text(st(s).ov_icloud_note), findsOneWidget);
       expect(find.textContaining(' GB'), findsNothing);
-    });
-
-    test('syncs to the backup cloud: every kind while it holds the backup, none elsewhere', () async {
-      final s = stateWith();
-      expect(syncedTo(BackupTarget.drive, s, const SyncStatus()), isEmpty);
-      await backedUp(s, BackupTarget.drive);
-      expect(
-        syncedTo(BackupTarget.drive, s, const SyncStatus()).map((c) => c.id),
-        DataCategory.values.map((c) => c.id),
-      );
-      expect(syncedTo(BackupTarget.icloud, s, const SyncStatus()), isEmpty);
     });
 
     test('sizes: KB under a megabyte, MB under a gigabyte, else GB', () {

@@ -21,11 +21,6 @@ import 'package:material_ui/material_ui.dart';
 /// it, and is only offered when a builder is set.
 final backupStorageSectionProvider = Provider<WidgetBuilder?>((ref) => null);
 
-/// One kind of data that syncs to a cloud, for a cloud's "What's backed up here" list:
-/// `id` is the category's stable key (`backup.syncing.<id>`), `label` is in
-/// the app's language.
-typedef BackupSyncedCategory = ({String id, IconData icon, String label});
-
 /// The parts of a cloud's own screen (`backup.jsx` BkSettings `view=<cloud>`)
 /// that only the app can draw, and the app's way to start a backup. Each is
 /// optional: what is missing is left out.
@@ -33,7 +28,6 @@ class BackupCloudSlots {
   const BackupCloudSlots({
     this.space,
     this.profilesData,
-    this.syncing,
     this.startBackup,
     this.balsmCloudSync,
     this.restoreVersion,
@@ -42,7 +36,6 @@ class BackupCloudSlots {
     this.syncTrouble,
     this.connectSync,
     this.disconnectSync,
-    this.syncedKindLine,
   });
 
   /// Backup history's "Restore the copy from `<date>`?" Continue (`BkHistory`
@@ -62,11 +55,6 @@ class BackupCloudSlots {
   /// cloud, null for Balsm Cloud, so the row can name the cloud the backup is
   /// really in. It brings its own section header.
   final Widget Function(BuildContext context, BackupTarget? target)? profilesData;
-
-  /// The kinds of data that really sync to `target` now (`BkCloudSync`):
-  /// none while backups are paused. `ref` lets it watch the backup's status,
-  /// so the list follows a pause or resume.
-  final List<BackupSyncedCategory> Function(BuildContext context, WidgetRef ref, BackupTarget target)? syncing;
 
   /// Why nothing gets to `target` although it syncs there; null when it does.
   final String? Function(BuildContext context, WidgetRef ref, BackupTarget target)? syncTrouble;
@@ -97,9 +85,6 @@ class BackupCloudSlots {
   /// its page; `hasBackup`: beside the backup's own line. Null when the phone
   /// does not sync there.
   final String? Function(BuildContext context, WidgetRef ref, BackupTarget target, {required bool hasBackup})? syncLine;
-
-  /// How the kind of data `id` syncs to `target`; null when it does not.
-  final String? Function(BuildContext context, WidgetRef ref, BackupTarget target, String id)? syncedKindLine;
 }
 
 /// The app fills this in its root `ProviderScope`; the default draws none of

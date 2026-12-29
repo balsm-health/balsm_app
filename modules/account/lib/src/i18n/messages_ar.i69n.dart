@@ -199,7 +199,7 @@ class Messages_ar extends Messages {
   String get pwSaveNew => "حفظ كلمة المرور الجديدة";
   String get targetBalsmCloud => "بلسم كلاود";
   String get secClouds => "السحابات";
-  String get cloudsHint => "اضغط على سحابة لترى النسخة والمساحة وما يُنسخ فيها، أو لفصلها.";
+  String get cloudsHint => "اضغط على سحابة لترى نسختها ومساحتها، أو لفصلها.";
   String get cloudBadge => "النسخ الاحتياطي";
   String get cloudRowBackup => "النسخة";
   String get cloudSyncsOne => "مزامنة فئة واحدة";
@@ -243,12 +243,6 @@ class Messages_ar extends Messages {
   String backUpTo(String target) => "النسخ الاحتياطي إلى $target";
   String get backUpToSub => "نسخة مقفلة من كل شيء على هذا الجهاز";
   String get balsmSoonNote => "النسخ إلى بلسم كلاود قريبًا، مقفل بالطريقة نفسها.";
-  String get secSyncingHere => "ما يُنسخ هنا";
-  String get secSyncedHere => "ما يُزامَن هنا";
-  String get kindSyncing => "يُزامَن";
-  String get syncingRow => "ضمن نسختك الاحتياطية";
-  String get syncedNone => "لا يُزامَن شيء هنا بعد. اختر ما تريد مزامنته من التخزين والسحابة › الملفات والبيانات.";
-  String get syncingNone => "لا يُنسخ شيء هنا بعد. راجع «ما يُنسخ احتياطيًا» في التخزين والسحابة.";
   String disconnectTitle(String target) => "فصل $target؟";
   String disconnectLineBackup(String target) =>
       "يتوقف النسخ الاحتياطي. تبقى آخر نسخة في $target ويمكنك الاسترجاع منها أو حذفها لاحقًا.";
@@ -851,18 +845,6 @@ class Messages_ar extends Messages {
         return backUpToSub;
       case 'balsmSoonNote':
         return balsmSoonNote;
-      case 'secSyncingHere':
-        return secSyncingHere;
-      case 'secSyncedHere':
-        return secSyncedHere;
-      case 'kindSyncing':
-        return kindSyncing;
-      case 'syncingRow':
-        return syncingRow;
-      case 'syncedNone':
-        return syncedNone;
-      case 'syncingNone':
-        return syncingNone;
       case 'disconnectTitle':
         return disconnectTitle;
       case 'disconnectLineBackup':

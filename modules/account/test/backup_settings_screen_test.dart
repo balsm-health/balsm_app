@@ -1075,20 +1075,12 @@ void main() {
       expect(top('gdrive'), lessThan(top('balsm-cloud')));
     });
 
-    testWidgets('the backup cloud: badge, size and date when up to date, and what syncs there', (tester) async {
+    testWidgets('the backup cloud: badge, size and date when up to date', (tester) async {
       when(() => service.lastBackupBytes()).thenAnswer((_) async => 340 << 20);
       final at = DateTime.now();
       final container = await pump(
         tester,
         _Prefs(),
-        slots: BackupCloudSlots(
-          syncing: (_, __, t) => [
-            if (t == BackupTarget.drive) ...[
-              (id: 'records', icon: Icons.folder, label: 'Records'),
-              (id: 'meds', icon: Icons.medication, label: 'Medications'),
-            ],
-          ],
-        ),
       );
       container.read(syncStatusProvider.notifier).set(SyncState.synced, lastSyncedAt: at);
       await tester.pumpAndSettle();
@@ -1108,14 +1100,12 @@ void main() {
 
     group('with sync', () {
       final slots = BackupCloudSlots(
-        syncing: (_, __, ___) => [(id: 'care', icon: Icons.people, label: 'Care')],
         syncLine: (_, __, ___, {required hasBackup}) => hasBackup ? 'syncs one' : 'Connected, syncs one',
-        syncedKindLine: (_, __, ___, id) => 'synced $id',
       );
 
       testWidgets('a cloud that only syncs is not called unconnected', (tester) async {
         await pump(tester, _Prefs(enabled: false), slots: slots);
-        expect(find.text('Connected, syncs one'), findsOneWidget);
+        expect(find.text('syncs one'), findsOneWidget);
       });
 
       testWidgets('the backup cloud also says what syncs', (tester) async {
@@ -1131,24 +1121,6 @@ void main() {
       testWidgets('and offers no second Connect', (tester) async {
         await pump(tester, _Prefs(enabled: false), slots: slots, cloud: BackupCloud.drive);
         expect(find.bySemanticsIdentifier('backup.cloudConnect'), findsNothing);
-      });
-
-      testWidgets('its list says how a kind stands', (tester) async {
-        await pump(tester, _Prefs(enabled: false), slots: slots, cloud: BackupCloud.drive);
-        expect(find.text('synced care'), findsOneWidget);
-      });
-
-      testWidgets('lists only what syncs', (tester) async {
-        final some = BackupCloudSlots(
-          syncing: (_, __, ___) => [
-            (id: 'care', icon: Icons.people, label: 'Care'),
-            (id: 'labs', icon: Icons.science, label: 'Labs'),
-          ],
-          syncLine: slots.syncLine,
-          syncedKindLine: (_, __, ___, id) => {'care': 'Syncing'}[id],
-        );
-        await pump(tester, _Prefs(), slots: some, cloud: BackupCloud.drive);
-        expect(find.bySemanticsIdentifier('backup.syncing.labs'), findsNothing);
       });
 
       testWidgets('what keeps it from syncing is said instead of "Connected"', (tester) async {
@@ -1315,19 +1287,6 @@ void main() {
       expect(find.byType(BackupCloudScreen), findsNothing);
       expect(find.text(m().secClouds), findsOneWidget);
     });
-
-    testWidgets("What's backed up here lists what the backup holds", (tester) async {
-      await pump(
-        tester,
-        _Prefs(),
-        slots: BackupCloudSlots(syncing: (_, __, ___) => [(id: 'records', icon: Icons.folder, label: 'Records')]),
-        cloud: BackupCloud.drive,
-      );
-      expect(find.text(m().secSyncingHere), findsOneWidget);
-      expect(find.text('Records'), findsOneWidget);
-      expect(find.text(m().syncingRow), findsOneWidget);
-      expect(find.bySemanticsIdentifier('backup.syncing.records'), findsOneWidget);
-    });
   });
 
   group('Profiles and data', () {
@@ -1465,14 +1424,12 @@ void main() {
         platform: TargetPlatform.iOS,
         slots: BackupCloudSlots(
           startBackup: (_, __, t) async => started = t,
-          syncing: (_, __, ___) => const [],
         ),
         cloud: BackupCloud.drive,
       );
       expect(find.text(m().cloudNotConnected), findsOneWidget);
       expect(find.text(m().secStop), findsNothing);
       expect(find.text(m().secLock), findsNothing);
-      expect(find.text(m().syncingNone), findsOneWidget);
       await tester.tap(find.bySemanticsIdentifier('backup.backUpHere'));
       await tester.pumpAndSettle();
       expect(started, BackupTarget.drive);
@@ -1514,7 +1471,6 @@ void main() {
       await pump(
         tester,
         _Prefs(),
-        slots: BackupCloudSlots(syncing: (_, __, ___) => [(id: 'care', icon: Icons.people, label: 'Care team')]),
         cloud: BackupCloud.balsmCloud,
       );
       expect(find.text(m().comingSoon), findsOneWidget);
@@ -1522,8 +1478,6 @@ void main() {
       for (final id in ['backup.cloudConnect', 'backup.cloudDisconnect', 'backup.backUpHere', 'backup.move']) {
         expect(find.bySemanticsIdentifier(id), findsNothing, reason: id);
       }
-      expect(find.text(m().secSyncingHere), findsNothing);
-      expect(find.text('Care team'), findsNothing);
     });
   });
 

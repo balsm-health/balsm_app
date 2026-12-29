@@ -7074,7 +7074,7 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get cl_connect_hint => "Connect a cloud to sync to it.";
   String cl_connected_n(int n) => "Connected · ${_plural(n, one: '1 category', other: '$n categories')}";
   String get cl_connected_none => "Connected · nothing synced yet";
-  String cl_syncs_n(int n) => "syncs ${_plural(n, one: '1 category', other: '$n categories')}";
+  String cl_syncs_n(int n) => "Syncs ${_plural(n, one: '1 category', other: '$n categories')}";
   String cl_backup(String how) => "Backup: $how";
   String cl_sync(String how) => "Sync: $how";
   String cl_disconnect_a11y(String cloud) => "Disconnect sync from $cloud";

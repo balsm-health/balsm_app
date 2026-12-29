@@ -40,9 +40,9 @@ Future<void> openBackupCloud(BuildContext context, BackupCloud cloud) => Navigat
 /// * for Balsm Cloud: only that backing up there is coming soon. It has no
 ///   backup and nothing here claims it holds or syncs anything.
 ///
-/// Then its own sync ([BackupCloudSlots.profilesData]) and "Syncing
-/// here": the kinds of data that really sync to it now
-/// ([BackupCloudSlots.syncing]).
+/// Then what needs attention in sync ([BackupCloudSlots.profilesData]). What
+/// syncs is not listed here (the design's "Syncing here", removed on
+/// 2026-12-29): that is in Storage & cloud.
 ///
 /// A cloud is connected while it holds the backup: the backup is the only
 /// thing this phone sends to iCloud or Google Drive, so Disconnect stops it
@@ -63,7 +63,6 @@ class BackupCloudScreen extends ConsumerWidget {
     final holds = target != null && prefs.enabled && (prefs.target == target || isSecond);
     final synced = target == null ? null : slots.syncLine?.call(context, ref, target, hasBackup: false);
     final offersSync = target != null && (slots.offersSync?.call(ref, target) ?? false);
-    final syncs = synced != null || offersSync;
     final signedOut = holds &&
         ref.watch((isSecond ? secondBackupStatusProvider : syncStatusProvider).select(BackupService.signedOut));
 
@@ -132,17 +131,6 @@ class BackupCloudScreen extends ConsumerWidget {
                           target == null ? null : () => unawaited(BackupActions(context, ref, m).alsoBackUpTo(target)),
                     ),
                   if (slots.profilesData case final data?) Builder(builder: (context) => data(context, target)),
-                  if (target != null)
-                    if (slots.syncing case final syncing?)
-                      _SyncingHere(
-                        m: m,
-                        // With sync, what syncs; what the backup holds is said by it.
-                        items: syncing(context, ref, target)
-                            .where((c) => !syncs || slots.syncedKindLine?.call(context, ref, target, c.id) != null)
-                            .toList(),
-                        syncs: syncs,
-                        lineOf: (id) => slots.syncedKindLine?.call(context, ref, target, id),
-                      ),
                 ],
               ),
             ),
@@ -502,40 +490,6 @@ class _StopHere extends ConsumerWidget {
               ),
             ],
           ),
-        ],
-      );
-}
-
-class _SyncingHere extends StatelessWidget {
-  const _SyncingHere({required this.m, required this.items, required this.syncs, required this.lineOf});
-
-  final Messages m;
-  final List<BackupSyncedCategory> items;
-  final bool syncs;
-
-  /// How a kind that syncs stands.
-  final String? Function(String id) lineOf;
-
-  @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          BackupSectionHeader(icon: LucideIcons.refreshCw, title: syncs ? m.secSyncedHere : m.secSyncingHere),
-          if (items.isEmpty)
-            BackupNote(body: syncs ? m.syncedNone : m.syncingNone)
-          else
-            BackupRowCard(
-              rows: items
-                  .map(
-                    (c) => BackupRowData(
-                      id: 'backup.syncing.${c.id}',
-                      icon: c.icon,
-                      label: c.label,
-                      sublabel: lineOf(c.id) ?? m.syncingRow,
-                    ),
-                  )
-                  .toList(),
-            ),
         ],
       );
 }

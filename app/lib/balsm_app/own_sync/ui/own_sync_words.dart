@@ -1,14 +1,12 @@
 import 'package:account/account.dart' show accountMessagesOf, formatBackupDay;
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app_state.dart';
 import '../../storage_target.dart';
 import '../../widgets/storage_locations.dart';
 import '../own_sync.dart';
 import '../own_sync_choices.dart';
-import '../own_sync_controller.dart';
 import '../own_sync_runner.dart';
 import 'own_sync_people.dart';
 
@@ -196,18 +194,6 @@ extension OwnSyncWords on PatientAppState {
       progress: sync.progress,
     );
     return [line, how].nonNulls.join(' · ');
-  }
-
-  /// How the kind of data [id] stands in [cloud], on the cloud's own page, with the backup
-  /// when that is there too; null when it does not sync there.
-  String? syncedKindLine(WidgetRef ref, StorageTarget cloud, String id) {
-    final sync = ref.watch(ownSyncProvider);
-    final kind = sync.kindsIn(cloud).where((k) => k.id == id).firstOrNull;
-    if (kind == null) return null;
-    if (!sync.cloudState(cloud).isHeldUp && !sync.stateOf(kind.syncKind).state.isHeldUp) {
-      return accountMessagesOf(lang.value).kindSyncing;
-    }
-    return kindStateLine(OwnSyncChoices(sync), [kind], everyone: ref.watch(ownSyncPeopleProvider));
   }
 
   /// Why nothing gets to [cloud]; null while it syncs, or is not to.

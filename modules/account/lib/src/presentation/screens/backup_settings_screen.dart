@@ -219,7 +219,11 @@ class _CloudList extends ConsumerWidget {
       final holds = target != null && prefs.targets.contains(target);
       final view = isSecond ? secondView : mainView;
       final at = (isSecond ? secondStatus : status).lastSyncedAt;
-      final synced = target == null ? null : slots.syncLine?.call(context, ref, target, hasBackup: holds);
+      // "Syncs 3 categories", as beside a backup; without any, that it is linked.
+      final synced = target == null
+          ? null
+          : slots.syncLine?.call(context, ref, target, hasBackup: true) ??
+              slots.syncLine?.call(context, ref, target, hasBackup: holds);
       final parts = [
         if (holds && view.kind == 'ok')
           [
