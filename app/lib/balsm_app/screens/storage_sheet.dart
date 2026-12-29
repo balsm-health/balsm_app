@@ -410,7 +410,7 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
     final synced = s.cloudLine(sync, t);
     final isHeldUp = sync.cloudState(t).isHeldUp;
     if (!active) return [(text: synced ?? st.store_not_connected, warn: synced != null && isHeldUp)];
-    final target = backupTargetName(_m, s.backup.target);
+    final target = backupTargetName(_m, t.toBackupTarget() ?? s.backup.target);
     final backup = backupStatusText(_m, status, targetName: target, progress: progress);
     final warn = _needsAttention(status);
     final o = s.strings.own_sync;
@@ -487,6 +487,7 @@ class _AccountRow extends StatelessWidget {
           s: s,
           id: 'storage.disconnect',
           label: st.store_disconnect,
+          cloud: target.label(st),
           variant: BtnVariant.ghost,
           onTap: onTap,
         ),
@@ -494,6 +495,7 @@ class _AccountRow extends StatelessWidget {
           s: s,
           id: connectsSync ? 'ownSync.connect.${target.id}' : 'storage.connect.${target.id}',
           label: st.store_connect,
+          cloud: target.label(st),
           variant: BtnVariant.secondary,
           onTap: onTap,
         ),
@@ -586,12 +588,16 @@ class _RowButton extends StatelessWidget {
     required this.s,
     required this.id,
     required this.label,
+    required this.cloud,
     required this.variant,
     required this.onTap,
   });
   final PatientAppState s;
   final String id;
   final String label;
+
+  /// Spoken after [label]: every cloud has the same button.
+  final String cloud;
   final BtnVariant variant;
   final VoidCallback onTap;
 
@@ -599,6 +605,10 @@ class _RowButton extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
         identifier: id,
         container: true,
+        button: true,
+        label: '$label $cloud',
+        onTap: onTap,
+        excludeSemantics: true,
         child: PButton(
           label,
           size: BtnSize.sm,
@@ -641,6 +651,7 @@ class _Working extends StatelessWidget {
     final st = s.strings.storage;
     final cfg = storageCfg(target);
     final p = progress;
+    final title = migrating ? st.store_migrating : st.store_connecting(target.label(st));
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(0, 32, 0, 8),
       child: Column(
@@ -657,10 +668,13 @@ class _Working extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 18),
-          Text(
-            migrating ? st.store_migrating : st.store_connecting(target.label(st)),
-            textAlign: TextAlign.center,
-            style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+          LiveMessage(
+            message: title,
+            child: Text(
+              title,
+              textAlign: TextAlign.center,
+              style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+            ),
           ),
           const SizedBox(height: 6),
           Text(

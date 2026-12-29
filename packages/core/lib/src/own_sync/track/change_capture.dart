@@ -375,7 +375,9 @@ class ChangeCapture {
     });
     return (
       item: item,
-      isBehind: firsts.keys.any((g) => fingerprint(item.values[g]) != fingerprint(values[g])),
+      isBehind: firsts.keys
+          .whereNot((g) => merge.isUndecided(g, item.states[item.kind]?.groups[g] ?? const []))
+          .any((g) => fingerprint(item.values[g]) != fingerprint(values[g])),
     );
   }
 
@@ -403,7 +405,10 @@ class ChangeCapture {
           seen: seen.fold(SeenStamps.none, (all, v) => all.union(v.seen).including([v.stamp])),
           value: {...unknown, ...value},
         );
-    bool isSeen(GroupVersion v) => v.stamp == seenOne?.stamp || fingerprint(v.value) == seenOne?.hash;
+    // What waits for an answer was never shown here, unless it is the row's
+    // own: then its value was read from the row just now.
+    final isShown = !merge.isUndecided(group, versions) || fingerprint(seenOne?.value) == fingerprint(value);
+    bool isSeen(GroupVersion v) => isShown && v.stamp == seenOne?.stamp || fingerprint(v.value) == seenOne?.hash;
     final waiting = versions.whereNot(isSeen).toList();
     final mine = having(versions.where(isSeen));
     final next = [...waiting, mine];

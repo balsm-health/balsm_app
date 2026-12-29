@@ -4,6 +4,9 @@ import 'package:balsm_api/balsm_api.dart';
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../infrastructure/drift/drift_account_details.dart';
+import '../ports/account_details_port.dart';
+
 /// Full self-profile read model. PHI-carrying ([dateOfBirth], [nationalId]) —
 /// scoped to the account-details screen; deliberately NOT merged into the
 /// app-wide [AccountSummary], which stays PHI-free. Never log or persist this.
@@ -73,38 +76,76 @@ class UpdateProfileInput {
 /// PATCH /account/profile  -> partial update; 422 = under-18 DOB.
 ///
 /// A device-only account has no server profile and may not call the API, so
-/// its details are kept on the device in secure storage (encrypted by the
-/// platform keystore, like the offline password hash) under [kLocalProfileKey],
-/// with the same rules: a null field is unchanged, an empty one clears, and an
+/// its details are kept in the encrypted database ([AccountDetailsPort]), so
+/// they are in its backups, with the same rules: a null field is unchanged, an empty one clears, and an
 /// under-18 date of birth is refused. [publishLocal] hands them to the server
 /// once the account goes online.
 class AccountProfileUseCase {
-  AccountProfileUseCase(this._api, this._storage);
+  AccountProfileUseCase(this._api, this._storage, this._details);
 
   final AccountApi _api;
   final SecureStorageWrapper _storage;
+  final AccountDetailsPort _details;
 
-  /// PHI (date of birth, national ID): never log or export it.
+  static const _kUserId = 'balsm.user_id';
+
+  /// The device's own id while going online is half done: [_kUserId] may
+  /// already hold a server id then, and the row is still under this one.
+  static const _kPinnedLocalId = 'balsm.offline.local_id';
+
+  /// Where the details were kept before the database held them; moved on
+  /// first use. PHI (date of birth, national ID): never log or export it.
   static const kLocalProfileKey = 'balsm.offline.profile';
 
   Future<bool> _deviceOnly() async =>
       AccountMode.fromWire(await _storage.readToken(kAccountModeKey)) == AccountMode.deviceOnly;
 
-  Future<ProfileDetails?> _readLocal() async {
+  /// The ids the device-only account may have here, its own first.
+  Future<List<String>> _localIds() async => (await Future.wait([_kPinnedLocalId, _kUserId].map(_storage.readToken)))
+      .nonNulls
+      .where((id) => id.isNotEmpty)
+      .toSet()
+      .toList();
+
+  /// The account's stored details, once any kept in secure storage by an
+  /// older version are moved. The old copy goes only after the row is there,
+  /// and never replaces a row: that one is newer.
+  Future<StoredAccountDetails?> _stored(String userId) async {
     final raw = await _storage.readToken(kLocalProfileKey);
-    if (raw == null || raw.isEmpty) return null;
-    final j = jsonDecode(raw) as Map<String, dynamic>;
+    if (raw != null && raw.isNotEmpty) {
+      await _details.addIfAbsent(userId, _legacy(jsonDecode(raw) as Map<String, dynamic>));
+      await _storage.deleteToken(kLocalProfileKey);
+    }
+    return _details.read(userId);
+  }
+
+  static StoredAccountDetails _legacy(Map<String, dynamic> j) => (
+        firstName: j['first_name'] as String?,
+        lastName: j['last_name'] as String?,
+        handle: j['handle'] as String?,
+        bio: j['bio'] as String?,
+        gender: j['gender'] as String?,
+        nationality: j['nationality'] as String?,
+        phone: j['phone'] as String?,
+        dateOfBirth: j['date_of_birth'] as String?,
+        nationalId: j['national_id'] as String?,
+      );
+
+  Future<ProfileDetails?> _readLocal() async {
+    final id = (await _localIds()).firstOrNull;
+    final d = id == null ? null : await _stored(id);
+    if (d == null) return null;
     return ProfileDetails(
-      handle: j['handle'] as String?,
-      firstName: j['first_name'] as String?,
-      lastName: j['last_name'] as String?,
-      displayName: _joinName(j['first_name'] as String?, j['last_name'] as String?),
-      bio: j['bio'] as String?,
-      gender: j['gender'] == null ? null : Gender.fromString(j['gender'] as String),
-      nationality: j['nationality'] as String?,
-      phone: j['phone'] as String?,
-      dateOfBirth: j['date_of_birth'] as String?,
-      nationalId: j['national_id'] as String?,
+      handle: d.handle,
+      firstName: d.firstName,
+      lastName: d.lastName,
+      displayName: _joinName(d.firstName, d.lastName),
+      bio: d.bio,
+      gender: d.gender == null ? null : Gender.fromString(d.gender),
+      nationality: d.nationality,
+      phone: d.phone,
+      dateOfBirth: d.dateOfBirth,
+      nationalId: d.nationalId,
     );
   }
 
@@ -131,19 +172,21 @@ class AccountProfileUseCase {
       return AppResult.failure(const ValidationFailure('You must be 18 or older'));
     }
     try {
-      await _storage.writeToken(
-        kLocalProfileKey,
-        jsonEncode({
-          'handle': _merge(cur.handle, input.handle),
-          'first_name': _merge(cur.firstName, input.firstName),
-          'last_name': _merge(cur.lastName, input.lastName),
-          'bio': _merge(cur.bio, input.bio),
-          'gender': (input.gender ?? cur.gender)?.name,
-          'nationality': _merge(cur.nationality, input.nationality),
-          'phone': _merge(cur.phone, input.phone),
-          'date_of_birth': dob,
-          'national_id': _merge(cur.nationalId, input.nationalId),
-        }),
+      final id = (await _localIds()).firstOrNull;
+      if (id == null) return AppResult.failure(const StorageFailure());
+      await _details.save(
+        id,
+        (
+          firstName: _merge(cur.firstName, input.firstName),
+          lastName: _merge(cur.lastName, input.lastName),
+          handle: _merge(cur.handle, input.handle),
+          bio: _merge(cur.bio, input.bio),
+          gender: (input.gender ?? cur.gender)?.name,
+          nationality: _merge(cur.nationality, input.nationality),
+          phone: _merge(cur.phone, input.phone),
+          dateOfBirth: dob,
+          nationalId: _merge(cur.nationalId, input.nationalId),
+        ),
       );
       return AppResult.success(null);
     } on Object catch (_) {
@@ -179,7 +222,10 @@ class AccountProfileUseCase {
 
   /// Forgets the device-only details without sending them — after merging
   /// into an account that already has its own profile on the server.
-  Future<void> dropLocal() => _storage.deleteToken(kLocalProfileKey);
+  Future<void> dropLocal() async {
+    await Future.wait((await _localIds()).map(_details.delete));
+    await _storage.deleteToken(kLocalProfileKey);
+  }
 
   Future<ProfileDetails?> load() async {
     // Never null for a device-only account: the details screen waits for a
@@ -239,5 +285,9 @@ class AccountProfileUseCase {
 }
 
 final accountProfileUseCaseProvider = Provider<AccountProfileUseCase>((ref) {
-  return AccountProfileUseCase(ref.watch(accountApiProvider), ref.watch(secureStorageProvider));
+  return AccountProfileUseCase(
+    ref.watch(accountApiProvider),
+    ref.watch(secureStorageProvider),
+    ref.watch(accountDetailsPortProvider),
+  );
 });

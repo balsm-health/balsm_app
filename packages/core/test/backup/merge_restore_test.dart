@@ -51,6 +51,39 @@ void main() {
     return (await mergeDatabase(into: phone, from: backup)).added;
   }
 
+  group('what describes a person', () {
+    setUp(() async {
+      await profile(phone, 'p1', 'u1');
+      await profile(phone, 'd1', 'u1', self: false);
+      await profile(backup, 'other-self', 'u1');
+      await profile(backup, 'd1', 'u1', self: false);
+      await phone.customStatement("UPDATE health_profile SET height_cm = 1.5 WHERE id = 'p1'");
+      await backup.customStatement("UPDATE health_profile SET blood_type = 'x', height_cm = 2.5, sex = 'y'");
+      await phone.customStatement("INSERT INTO account_details (user_id, bio, updated_at) VALUES ('u1', 'phone', 1)");
+      await backup.customStatement(
+        "INSERT INTO account_details (user_id, bio, handle, updated_at) VALUES ('u1', 'backup', 'h', 1)",
+      );
+    });
+
+    test('is filled in where the self profile here has nothing, and never overwritten', () async {
+      await mergeOwn('u1');
+      expect(
+        await rows(phone, "SELECT blood_type, height_cm, sex FROM health_profile WHERE id = 'p1'"),
+        ['x|1.5|y'],
+      );
+    });
+
+    test('is filled in for a dependent with the same id', () async {
+      await mergeOwn('u1');
+      expect(await rows(phone, "SELECT blood_type, height_cm FROM health_profile WHERE id = 'd1'"), ['x|2.5']);
+    });
+
+    test('is filled in in the account details', () async {
+      await mergeOwn('u1');
+      expect(await rows(phone, 'SELECT bio, handle FROM account_details'), ['phone|h']);
+    });
+  });
+
   group('own account', () {
     test('adds what only the backup has, keeps the phone version of the rest, children after parents', () async {
       await profile(phone, 'p1', 'u1');

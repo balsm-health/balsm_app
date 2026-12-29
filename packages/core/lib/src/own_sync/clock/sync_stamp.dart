@@ -64,6 +64,9 @@ class SyncStamp implements Comparable<SyncStamp> {
 
   bool get isUnsure => phone.startsWith(_unsureMark);
 
+  /// Of a value that was empty when it was first looked at.
+  bool get isNeverFilled => isStarting && counter == 0;
+
   DateTime get time => DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
 
   /// This stamp, or [ceiling] when it claims to be later than that: a phone

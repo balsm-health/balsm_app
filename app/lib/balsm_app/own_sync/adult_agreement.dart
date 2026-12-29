@@ -27,6 +27,7 @@ OwnSyncEngine ownSyncEngineFor(
   required bool Function() allowed,
   required SyncFilePlace files,
   DateTime Function() now = DateTime.now,
+  SecureStorageWrapper? storage,
 }) {
   late final OwnSyncEngine engine;
   Future<bool> maySync(String profile) async =>
@@ -36,6 +37,9 @@ OwnSyncEngine ownSyncEngineFor(
     userId: userId,
     allowed: allowed,
     now: now,
+    isDeviceOnly: () async =>
+        AccountMode.fromWire(await (storage ?? SecureStorageWrapper()).readToken(kAccountModeKey)) ==
+        AccountMode.deviceOnly,
     kinds: kOwnSyncKinds,
     place: files,
     mayAddProfile: maySync,

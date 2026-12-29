@@ -436,7 +436,11 @@ class SyncRun {
     final (:opened, :damaged, :unread) = await _open({tag});
     if (damaged.isNotEmpty) throw const SyncStoreFailedException();
     if (unread.isNotEmpty) return null;
-    final read = opened.map((o) => (object: o.object, body: o.body, policy: SyncBody.policyFrom(o.body))).toList();
+    final read = opened
+        .map(
+          (o) => (object: o.object, body: o.body, policy: SyncBody.policyFrom(o.body, writtenAt: o.object.createdAt)),
+        )
+        .toList();
     final ids = await CloudIds.load(_db, _userId);
     final asked = await inTurn(
       ids.profiles,

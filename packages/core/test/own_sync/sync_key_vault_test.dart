@@ -39,40 +39,50 @@ void main() {
   });
 
   test('a key can be read back', () async {
-    await phone.write('s', keys);
-    expect((await phone.read('s'))?.master, keys.master);
+    await phone.write('s', keys, owner: 'me');
+    expect((await phone.read('s', owner: 'me'))?.master, keys.master);
   });
 
   test('another copy has another key', () async {
-    await phone.write('s', keys);
-    expect(await phone.read('other'), isNull);
+    await phone.write('s', keys, owner: 'me');
+    expect(await phone.read('other', owner: 'me'), isNull);
+  });
+
+  test('another account on the same phone does not find it', () async {
+    await phone.write('s', keys, owner: 'me');
+    expect(await phone.read('s', owner: 'somebody'), isNull);
+  });
+
+  test("the synced store's entry is never taken for the account's own", () async {
+    await phone.write('s', keys, owner: 'me');
+    expect(await otherPhone.read('s', owner: 'me'), isNull);
   });
 
   test('another phone finds it in the synced store', () async {
-    await phone.write('s', keys);
-    expect((await otherPhone.read('s'))?.master, keys.master);
+    await phone.write('s', keys, owner: 'me');
+    expect((await otherPhone.readSynced('s'))?.master, keys.master);
   });
 
   test('a synced store that fails does not stop the phone from keeping it', () async {
     synced.isBroken = true;
-    await phone.write('s', keys);
-    expect((await phone.read('s'))?.master, keys.master);
+    await phone.write('s', keys, owner: 'me');
+    expect((await phone.read('s', owner: 'me'))?.master, keys.master);
   });
 
   test('a synced store that fails reads as no key', () async {
     synced.isBroken = true;
-    expect(await otherPhone.read('s'), isNull);
+    expect(await otherPhone.readSynced('s'), isNull);
   });
 
   test('forgetting it here leaves it to the other phones', () async {
-    await phone.write('s', keys);
-    await phone.delete('s', everywhere: false);
-    expect(await otherPhone.read('s'), isNotNull);
+    await phone.write('s', keys, owner: 'me');
+    await phone.delete('s', owner: 'me', everywhere: false);
+    expect(await otherPhone.readSynced('s'), isNotNull);
   });
 
   test('forgetting it everywhere removes the synced entry', () async {
-    await phone.write('s', keys);
-    await phone.delete('s', everywhere: true);
+    await phone.write('s', keys, owner: 'me');
+    await phone.delete('s', owner: 'me', everywhere: true);
     expect(synced.entries, isEmpty);
   });
 }

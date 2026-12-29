@@ -211,9 +211,10 @@ void main() {
   });
 
   group('privacy texts', () {
-    PatientAppState state({required bool isOn, LanguageCode lang = LanguageCode.en}) => PatientAppState()
-      ..attachFlags(flagsWith({AppFlags.cloudBackup: true, AppFlags.ownCloudSync: isOn}))
-      ..lang = lang;
+    PatientAppState state({required bool isOn, bool hasBackup = true, LanguageCode lang = LanguageCode.en}) =>
+        PatientAppState()
+          ..attachFlags(flagsWith({AppFlags.cloudBackup: hasBackup, AppFlags.ownCloudSync: isOn}))
+          ..lang = lang;
     List<String> texts(PatientAppState s) => [
           s.introPrivacyText,
           s.collectPrivacyText,
@@ -232,9 +233,48 @@ void main() {
           s.shareText,
         ];
 
-    test('with the flag off they are what they were', () {
-      final s = state(isOn: false);
+    test('with both flags off they are what they were', () {
+      final s = state(isOn: false, hasBackup: false);
       expect(texts(s), containsAll([s.strings.privacy.pv_intro_body, s.strings.family.consent_stays]));
+    });
+
+    /// Those that say where health data is.
+    List<String> places(PatientAppState s) => [
+          s.introPrivacyText,
+          s.collectPrivacyText,
+          s.detailsStayText,
+          s.goOnlineText,
+          s.wentOnlineText,
+          s.adultStaysText,
+          s.familyStaysText,
+          s.careTeamText,
+          s.careAddText,
+          s.careImportText,
+          s.shareText,
+          s.deviceAccountText,
+          s.dataCollectedText('today'),
+        ];
+
+    for (final (lang, cloud) in [(LanguageCode.en, 'cloud|backup'), (LanguageCode.ar, 'سحاب|نسخت|آي كلاود')]) {
+      test('with backup alone each says the data may be in the cloud (${lang.value})', () {
+        final s = state(isOn: false, lang: lang);
+        expect(places(s), everyElement(matches(RegExp(cloud))));
+      });
+    }
+
+    for (final (lang, sync) in [(LanguageCode.en, 'sync'), (LanguageCode.ar, 'مزامن')]) {
+      test('with backup alone none speaks of sync (${lang.value})', () {
+        final s = state(isOn: false, lang: lang);
+        expect([...places(s), s.savedHereText], everyElement(isNot(contains(sync))));
+      });
+    }
+
+    test('with both flags off the notice, feedback and file texts are what they were', () {
+      final s = state(isOn: false, hasBackup: false);
+      expect(
+        [s.dataCollectedText('today'), s.feedbackPrivacyText, s.pregnancyFileText, s.deviceAccountText],
+        ['today', s.strings.feedback.fb_privacy, s.strings.pregnancy.file_local, s.strings.auth.device_help],
+      );
     });
 
     for (final lang in [LanguageCode.en, LanguageCode.ar]) {

@@ -6,6 +6,7 @@ import 'package:pregnancy/pregnancy.dart';
 
 import '../../app_state.dart';
 import '../../kit.dart';
+import '../../own_sync/ui/own_sync_texts.dart';
 import '../../widgets/photo_attach.dart';
 import '../family/family_kit.dart';
 import 'pregnancy_drafts.dart';
@@ -375,7 +376,7 @@ class _FileField extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                     ),
-                    Text(p.file_local, style: Typo.metaOf(context, ar: s.rtl)),
+                    Text(s.pregnancyFileText, style: Typo.metaOf(context, ar: s.rtl)),
                   ],
                 ),
               ),

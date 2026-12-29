@@ -284,6 +284,10 @@ class BackupEngine {
 
   /// [beforeRestore]: the generation written is the phone as it is just
   /// before a restore replaces it; history keeps it for its whole window.
+  /// [isSecond]: the copy in the patient's second cloud; the takeover a
+  /// restore left pending belongs to the main one and is not used up here.
+  /// [keysChanged]: the password was changed or removed on this phone since
+  /// that copy was written, so its header's is never carried on.
   /// [keepGeneration]: an older generation this run must not drop (the copy
   /// about to be restored), even if history would let it go now.
   /// [keepHistory]: the erasure of [purgeAccounts] is already confirmed (an
@@ -297,6 +301,8 @@ class BackupEngine {
     bool beforeRestore = false,
     int? keepGeneration,
     bool keepHistory = false,
+    bool isSecond = false,
+    bool keysChanged = false,
   }) {
     if (_running) return Future.error(StateError('backup already running'));
     _running = true;
@@ -310,6 +316,8 @@ class BackupEngine {
           beforeRestore: beforeRestore,
           keepGeneration: keepGeneration,
           keepHistory: keepHistory,
+          isSecond: isSecond,
+          keysChanged: keysChanged,
         );
       } on _LockLost {
         // Taken over mid-run (e.g. this app was suspended): nothing more was
@@ -401,11 +409,19 @@ class BackupEngine {
       BackupManifest(header: header, accounts: current.accounts, generations: current.generations),
       manifestKey,
     );
-    // Authenticated (decoded) before anything local changes.
+    // Authenticated (decoded) before anything local changes. Not written to
+    // the cloud, it is not changed here either: the caller says so, and a
+    // later run must not bring the change in after all.
+    final before = await _localWrappedKey(vaulted.backupId);
     await _writeLocalWrappedKey(vaulted.backupId, wrapped);
-    // Lease check; see the note on _ensureHeld.
-    await _ensureHeld();
-    await _store.put(path, encoded);
+    try {
+      // Lease check; see the note on _ensureHeld.
+      await _ensureHeld();
+      await _store.put(path, encoded);
+    } on Object {
+      await _writeLocalWrappedKey(vaulted.backupId, before);
+      rethrow;
+    }
     if (takingOver) await _local.deleteToken(pendingTakeoverStorageKey);
   }
 
@@ -436,12 +452,18 @@ class BackupEngine {
   /// Removes the recovery-key slot: the backup no longer opens with any
   /// recovery key. Recorded on this phone first (so a failed rewrite is
   /// finished by the next backup), then the manifest is rewritten.
-  Future<void> revokeRecoveryKey() => _exclusiveLocked(() async {
-        final vaulted = await _ensureKey();
-        await _ensureOwner(vaulted.backupId);
-        await _writeRecovery(vaulted.backupId, const _RecoveryRecord(revoked: true));
-        await _rewriteKeys(vaulted, recovery: null);
-      });
+  /// Returns whether the backup was rewritten; false: the old key opens it
+  /// until the next run.
+  Future<bool> revokeRecoveryKey() async {
+    var isRewritten = false;
+    await _exclusiveLocked(() async {
+      final vaulted = await _ensureKey();
+      await _ensureOwner(vaulted.backupId);
+      await _writeRecovery(vaulted.backupId, const _RecoveryRecord(revoked: true));
+      isRewritten = await _rewriteKeys(vaulted, recovery: null);
+    });
+    return isRewritten;
+  }
 
   /// "I've saved the key somewhere safe": the key [setRecoveryKey] made
   /// becomes the backup's recovery key, replacing any earlier one. Recorded on
@@ -670,6 +692,8 @@ class BackupEngine {
     required bool beforeRestore,
     required int? keepGeneration,
     required bool keepHistory,
+    required bool isSecond,
+    required bool keysChanged,
   }) async {
     await _ensureNotPaused();
     final vaulted = await _ensureKey();
@@ -690,8 +714,8 @@ class BackupEngine {
     }
 
     final takingOver = previousHeader != null && previousHeader.deviceInstallId != _device.installId;
-    final wrappedKey =
-        takingOver ? previousHeader.wrappedKey : await _localWrappedKey(id) ?? previousHeader?.wrappedKey;
+    final carried = keysChanged ? null : previousHeader;
+    final wrappedKey = takingOver ? previousHeader.wrappedKey : await _localWrappedKey(id) ?? carried?.wrappedKey;
     if (passwordRequired && wrappedKey == null) return const BackupNeedsPassword();
     // This phone's recovery record wins (one made after a restore, before
     // this first run took the backup over, included); else the header's.
@@ -704,6 +728,9 @@ class BackupEngine {
     final previous = previousBytes == null ? null : await ManifestCodec.decode(previousBytes, manifestKey);
     // The header is authenticated now; adopt the previous owner's key.
     if (takingOver) await _writeLocalWrappedKey(id, wrappedKey);
+    // So the copy in the second cloud, whose header may lack it (its first
+    // write after a restore), gets the recovery key too.
+    if (!isSecond) await _rememberRecovery(id, recoveryKey);
 
     // 1. Files.
     final filesPrefix = BackupPaths.file(id, '');
@@ -760,9 +787,12 @@ class BackupEngine {
     // dropped while their erasure is unconfirmed (older copies may still hold
     // them), and kept again once it is ([keepHistory]: every copy since was
     // written without them).
-    final generations = purgeAccounts.isEmpty || keepHistory
+    // Before a restore one of those may be the copy about to be brought back:
+    // they stay until that is over, and the erasure stays owed meanwhile.
+    final generations = purgeAccounts.isEmpty || keepHistory || beforeRestore
         ? all.where((g) => retained.contains(g) || g.generation == keepGeneration).toList()
         : [current];
+    final keepsErased = purgeAccounts.isNotEmpty && !keepHistory && generations.length > 1;
     final distinct = Map.fromEntries(files.values.map((f) => MapEntry(f.objectName, f.bytes)));
     final totalBytes = dbBytes + distinct.values.fold<int>(0, (a, b) => a + b);
     // The accounts included, never a purged (pending-deletion) one; the
@@ -790,7 +820,7 @@ class BackupEngine {
     // Lease check; see the note on _ensureHeld.
     await _ensureHeld();
     await _store.put(BackupPaths.manifest(id), encoded);
-    await _local.deleteToken(pendingTakeoverStorageKey);
+    if (!isSecond) await _local.deleteToken(pendingTakeoverStorageKey);
 
     // 4. GC; failures leave orphans for the next run. Skipped once the lock
     // is lost: the new holder's fresh objects must not be collected.
@@ -809,7 +839,7 @@ class BackupEngine {
       totalBytes,
       distinct.keys.where((o) => !alreadyUploaded.contains(o)).length,
       backupId: id,
-      collected: collected,
+      collected: collected && !keepsErased,
     );
   }
 
@@ -891,6 +921,14 @@ class BackupEngine {
   Future<WrappedKey?> _recoverySlot(String backupId, WrappedKey? fromHeader) async {
     final local = await _localRecovery(backupId);
     return local == null || !local.decided ? fromHeader : local.active;
+  }
+
+  /// Records the recovery key [slot] the backup carries, unless this phone
+  /// already has its own record.
+  Future<void> _rememberRecovery(String backupId, WrappedKey? slot) async {
+    final local = await _localRecovery(backupId);
+    if (slot == null || (local?.decided ?? false)) return;
+    await _writeRecovery(backupId, _RecoveryRecord(active: slot, pending: local?.pending));
   }
 
   Future<void> _writeRecovery(String backupId, _RecoveryRecord r) => _local.writeToken(

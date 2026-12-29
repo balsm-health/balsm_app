@@ -166,12 +166,14 @@ class SyncAccounts {
 
   /// Remembers how far this phone's clock is off, for what is decided between
   /// runs. The cloud's answer takes a varying moment to arrive, which is not
-  /// worth a write.
+  /// worth a write; but a clock that turns out to be faster always is, so that
+  /// [cloudTime] is never ahead of the cloud's.
   Future<void> keepClock(ClockCorrection correction) => _db.customStatement(
-        'UPDATE own_sync_account SET clock_offset = ? WHERE user_id = ? AND ABS(clock_offset - ?) > ?',
+        'UPDATE own_sync_account SET clock_offset = ? WHERE user_id = ? AND (clock_offset > ? OR ? - clock_offset > ?)',
         [
           correction.offset.inMilliseconds,
           _userId,
+          correction.offset.inMilliseconds,
           correction.offset.inMilliseconds,
           _clockJitter.inMilliseconds,
         ],
@@ -189,10 +191,17 @@ class SyncAccounts {
     ).get())
         .firstOrNull
         ?.read<int>('clock_offset');
-    return phoneTime
-        .add(Duration(milliseconds: offset ?? 0))
-        .subtract((offset ?? 0) < 0 ? _clockJitter : Duration.zero);
+    return phoneTime.add(Duration(milliseconds: offset ?? 0));
   }
+
+  /// Whether the account has no login on Balsm's server, as last said.
+  Future<bool> isDeviceOnly() => _flag('device_only = 1');
+
+  /// Everything is compared again when that changed.
+  Future<void> keepDeviceOnly({required bool isDeviceOnly}) => _db.customStatement(
+        'UPDATE own_sync_account SET device_only = ?, full_scan = 1 WHERE user_id = ? AND device_only <> ?',
+        [if (isDeviceOnly) 1 else 0, _userId, if (isDeviceOnly) 1 else 0],
+      );
 
   Future<bool> isPaused() => _flag('paused IS NOT NULL');
 

@@ -622,6 +622,31 @@ void main() {
     expectOldDbIntact();
   });
 
+  group('a restore cut short that put the old database back', () {
+    setUp(() async {
+      await backupEngine().run(passwordRequired: false);
+      final id = (await sourceKey()).backupId;
+      final c = await candidate();
+      final k = await keys();
+      store
+        ..failPrefix = BackupPaths.file(id, '')
+        ..failOnNth = 2;
+      await expectLater(restoreEngine().restore(c, k).toList(), throwsA(isA<BackupUnavailableException>()));
+    });
+
+    test('says so', () async => expect(await restoreEngine().hasRolledBack(), isTrue));
+
+    test('no longer says so once it is finished', () async {
+      await restoreEngine().restore(await candidate(), await keys()).toList();
+      expect(await restoreEngine().hasRolledBack(), isFalse);
+    });
+
+    test('has nothing left to finish once settled another way', () async {
+      await restoreEngine().forgetIncomplete();
+      expect(await restoreEngine().incompleteRestore(), isNull);
+    });
+  });
+
   test('an interrupted restore rolls back, then resumes without re-downloading', () async {
     await backupEngine().run(passwordRequired: false);
     final id = (await sourceKey()).backupId;

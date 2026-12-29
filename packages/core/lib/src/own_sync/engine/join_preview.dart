@@ -54,7 +54,9 @@ Future<JoinPreview?> previewJoin({
           .toList();
 
   final lists = await open({await keys.tagOf(SyncBody.policyBucket)});
-  final policy = lists.map((l) => SyncBody.policyFrom(l.body)).fold<SyncPolicy?>(null, (all, p) => all?.merge(p) ?? p);
+  final policy = lists
+      .map((l) => SyncBody.policyFrom(l.body, writtenAt: l.object.createdAt))
+      .fold<SyncPolicy?>(null, (all, p) => all?.merge(p) ?? p);
   if (policy == null) return null;
   final scopes = policy.scopes.where((s) => supported.contains(SyncKind.tryParse(s.kind))).toList();
   final tags = await inTurn(

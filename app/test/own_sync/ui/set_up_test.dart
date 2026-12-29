@@ -233,6 +233,21 @@ void main() {
         await tapId(tester, 'ownSync.notMine');
         expect(byId('ownSync.turnOn'), findsOneWidget);
       });
+
+      group("that may be somebody else's", () {
+        void maybe(RecordingSync sync) =>
+            sync.found = (copy: withoutPassword(locked), isMine: false, hasOthers: true, isUnfinished: false);
+
+        testWidgets('says that only a code opens it', variant: onIPhone, (tester) async {
+          await openICloud(tester, maybe);
+          expect(find.text('This data has no password. To open it, scan a code from the iPhone that syncs.'), findsOne);
+        });
+
+        testWidgets('offers no second try, which would bring nothing', variant: onIPhone, (tester) async {
+          await openICloud(tester, maybe);
+          expect(byId('ownSync.retry'), findsNothing);
+        });
+      });
     });
   });
 

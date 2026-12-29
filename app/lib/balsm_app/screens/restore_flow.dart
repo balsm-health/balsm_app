@@ -14,6 +14,7 @@ import 'package:account/account.dart'
         BackupSheetFrame,
         BackupTone,
         accountMessagesOf,
+        accountProfileUseCaseProvider,
         accountStrings,
         formatBackupBytes,
         isolateBackupToken;
@@ -799,6 +800,12 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
   /// confirmed again (the phone already holds its database).
   String? _finishing;
 
+  /// The restore being finished had put this phone's own data back, and the
+  /// patient has been using it since: finishing asks like any other restore.
+  bool _isOverOwnData = false;
+
+  bool _finishes(BackupCandidate c) => c.backupId == _finishing && !_isOverOwnData;
+
   /// What the patient chose for another account's backup, once asked
   /// (`BkRestoreMismatch`); null until then.
   MismatchChoice? _choice;
@@ -863,7 +870,11 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     ManifestAccount? pending;
     try {
       pending = await _record.read();
-      if (pending == null) _finishing = await container.read(restoreEngineProvider).incompleteRestore();
+      if (pending == null) {
+        final engine = container.read(restoreEngineProvider);
+        _finishing = await engine.incompleteRestore();
+        _isOverOwnData = _finishing != null && _current != null && await engine.hasRolledBack();
+      }
     } on Object {
       _finishing = null;
     }
@@ -1125,7 +1136,7 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     if (_disposed) return;
     final current = _current;
     final owner = owners.firstOrNull;
-    final finishing = c.backupId == _finishing;
+    final finishing = _finishes(c);
     // Another account's backup, signed in: only ever a separate profile,
     // asked before anything is written.
     if (!finishing && _choice == null && current != null && owner != null && !owners.any((a) => a.id == current)) {
@@ -1149,8 +1160,8 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     final c = _candidate;
     final keys = _keys;
     if (engine == null || c == null || keys == null) return;
-    final finishing = c.backupId == _finishing;
-    if (replaceExisting && !finishing && _onto == null) {
+    final finishing = _finishes(c);
+    if ((replaceExisting || _isOverOwnData) && !finishing && _onto == null) {
       final choice = await chooseOnto(c, canAdd: _current != null);
       if (choice == null) {
         // Nothing chosen: nothing written. Back to the list, else leave.
@@ -1168,6 +1179,8 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
       // Nothing is replaced and no account changes: no target, takeover or
       // password to record; this phone keeps its own backup.
       if (!await _merge(engine, c, keys, MergeOwnAccount(current))) return;
+      if (c.backupId == _finishing) await engine.forgetIncomplete();
+      await _dropDetailsOfOnline();
       _summary = await container.read(restoredSummaryProvider)();
       return _finished();
     }
@@ -1376,6 +1389,19 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     return true;
   }
 
+  /// An online account's details are the server's: ones the backup held from
+  /// when it was device-only are not kept.
+  Future<void> _dropDetailsOfOnline() async {
+    if (_current == null) return;
+    try {
+      final mode = await container.read(secureStorageProvider).readToken(kAccountModeKey);
+      if (AccountMode.fromWire(mode) == AccountMode.deviceOnly) return;
+      await container.read(accountProfileUseCaseProvider).dropLocal();
+    } on Object {
+      // Never read for an online account, so left unused at worst.
+    }
+  }
+
   Future<void> _run(RestoreEngine engine, BackupCandidate c, BackupKeys keys) async {
     final accounts = await _follow(() => engine.restore(c, keys, generation: generation), swaps: true);
     if (accounts == null) return;
@@ -1390,6 +1416,7 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
       // Backups would then start a copy in the saved target; the restored
       // one stays reachable from the restore flow.
     }
+    await _dropDetailsOfOnline();
     _log('restore_completed', {'target': _target.name, 'key_source': _keySource, 'mode': _mode});
     _summary = await container.read(restoredSummaryProvider)();
     if (replaceLockedAccount) {

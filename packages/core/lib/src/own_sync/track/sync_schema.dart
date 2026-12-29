@@ -226,6 +226,7 @@ const List<({String table, String column, String type})> _addedColumns = [
   (table: 'own_sync_cloud', column: 'gone', type: 'INTEGER NOT NULL DEFAULT 0'),
   (table: 'own_sync_cloud', column: 'listed_at', type: 'INTEGER'),
   (table: 'own_sync_cloud', column: 'account', type: 'TEXT'),
+  (table: 'own_sync_account', column: 'device_only', type: 'INTEGER NOT NULL DEFAULT 0'),
   (table: 'own_sync_object', column: 'unexplained_since', type: 'INTEGER'),
   (table: 'own_sync_left_file', column: 'days', type: 'INTEGER NOT NULL DEFAULT 1'),
   (table: 'own_sync_left_file', column: 'seen_on', type: 'INTEGER'),
@@ -240,7 +241,10 @@ const _now = "CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)";
 /// really changed is worked out by comparing (`ChangeCapture`), because
 /// `INSERT OR REPLACE` fires an insert and never a delete.
 final Map<String, String> _triggers = Map.fromEntries([
-  ...kSyncEntities.map((e) => e.table).toSet().expand((t) => _watching(t, item: "'$t'", idColumn: 'id')),
+  ...kSyncEntities
+      .map((e) => (table: e.table, id: e.idColumn))
+      .toSet()
+      .expand((t) => _watching(t.table, item: "'${t.table}'", idColumn: t.id)),
   ...kSyncEntities
       .expand((e) => e.groups.expand((g) => g.children).map((c) => (parent: e.table, child: c)))
       .expand((c) => _watching(c.child.table, item: "'${c.parent}'", idColumn: c.child.parentColumn)),

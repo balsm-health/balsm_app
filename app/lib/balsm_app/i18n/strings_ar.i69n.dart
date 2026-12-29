@@ -156,6 +156,8 @@ class AuthStrings_ar extends AuthStrings {
   String get device_title => "حساب على هذا الجهاز";
   String get device_help =>
       "بدون إنترنت وبدون رمز تحقق. تبقى بياناتك على هذا الجهاز فقط. يمكنك الاتصال بالإنترنت لاحقًا من الإعدادات.";
+  String get device_help_backup =>
+      "بدون إنترنت وبدون رمز تحقق. تبقى بياناتك على هذا الجهاز، وفي سحابتك الخاصة إن اخترت ذلك. يمكنك الاتصال بالإنترنت لاحقًا من الإعدادات.";
   String get device_pw_label => "كلمة مرور لقفل التطبيق";
   String get device_warning =>
       "بريدك غير مؤكَّد بعد. لا يمكنك استعادة كلمة المرور قبل الاتصال بالإنترنت. إذا فقدت هذا الجهاز قبل ذلك، تضيع بياناتك.";
@@ -269,6 +271,8 @@ class AuthStrings_ar extends AuthStrings {
         return device_title;
       case 'device_help':
         return device_help;
+      case 'device_help_backup':
+        return device_help_backup;
       case 'device_pw_label':
         return device_pw_label;
       case 'device_warning':
@@ -758,6 +762,16 @@ class CareStrings_ar extends CareStrings {
             'female': 'ين',
             'other': ''
           })} معهم. كل ما ${_select(gender, {'female': 'تضيفينه', 'other': 'تضيفه'})} يبقى على هذا الجهاز.";
+  String care_add_help_backup(Gender gender) => "${_select(gender, {
+            'female': 'أضيفي',
+            'other': 'أضف'
+          })} الأطباء والصيدليات ومقدّمي الرعاية الذين تتعامل${_select(gender, {
+            'female': 'ين',
+            'other': ''
+          })} معهم. كل ما ${_select(gender, {
+            'female': 'تضيفينه',
+            'other': 'تضيفه'
+          })} يبقى على هذا الجهاز، وفي سحابتك الخاصة عند تشغيل النسخ الاحتياطي.";
   String get care_search_ph => "ابحث بالاسم أو التخصص أو العيادة";
   String get care_all => "الكل";
   String get care_no_match => "لا توجد نتائج";
@@ -775,6 +789,11 @@ class CareStrings_ar extends CareStrings {
             'female': 'ِ',
             'other': ''
           })} هذا الهاتف.";
+  String care_import_note_backup(Gender gender) =>
+      "راجع${_select(gender, {'female': 'ي', 'other': ''})} نوع كل جهة اتصال، ثم ${_select(gender, {
+            'female': 'أضيفيها',
+            'other': 'أضفها'
+          })}. تبقى على جهازك، وفي سحابتك الخاصة عند تشغيل النسخ الاحتياطي.";
   String get care_import_pick => "الاختيار من جهات الاتصال";
   String get care_import_more => "اختيار المزيد من جهات الاتصال";
   String get care_import_empty => "لم تختر جهات اتصال بعد.";
@@ -807,6 +826,8 @@ class CareStrings_ar extends CareStrings {
   String get care_t_other => "أخرى";
   String get care_add_title => "إضافة مقدّم رعاية";
   String get care_add_note => "الاسم فقط مطلوب. ما تضيفه يبقى على جهازك.";
+  String get care_add_note_backup =>
+      "الاسم فقط مطلوب. ما تضيفه يبقى على جهازك، وفي سحابتك الخاصة عند تشغيل النسخ الاحتياطي.";
   String get care_f_type => "النوع";
   String get care_f_name => "الاسم";
   String get care_ph_name_person => "د. سارة كمال";
@@ -936,6 +957,8 @@ class CareStrings_ar extends CareStrings {
         return care_empty;
       case 'care_add_help':
         return care_add_help;
+      case 'care_add_help_backup':
+        return care_add_help_backup;
       case 'care_search_ph':
         return care_search_ph;
       case 'care_all':
@@ -950,6 +973,8 @@ class CareStrings_ar extends CareStrings {
         return care_import_title;
       case 'care_import_note':
         return care_import_note;
+      case 'care_import_note_backup':
+        return care_import_note_backup;
       case 'care_import_pick':
         return care_import_pick;
       case 'care_import_more':
@@ -1008,6 +1033,8 @@ class CareStrings_ar extends CareStrings {
         return care_add_title;
       case 'care_add_note':
         return care_add_note;
+      case 'care_add_note_backup':
+        return care_add_note_backup;
       case 'care_f_type':
         return care_f_type;
       case 'care_f_name':
@@ -1709,6 +1736,7 @@ class CommonStrings_ar extends CommonStrings {
   String get finish => "إنهاء المتابعة";
   String get saved_t => "تم حفظ المتابعة";
   String get saved_local => "حُفظ محليًا — ستتم المزامنة عند الاتصال.";
+  String get saved_local_backup => "حُفظ على هذا الجهاز.";
   String get profile => "الملف الشخصي";
   String get your_accounts => "حساباتك";
   String get pages => "صفحات";
@@ -1844,6 +1872,8 @@ class CommonStrings_ar extends CommonStrings {
         return saved_t;
       case 'saved_local':
         return saved_local;
+      case 'saved_local_backup':
+        return saved_local_backup;
       case 'profile':
         return profile;
       case 'your_accounts':
@@ -2949,6 +2979,7 @@ class OnboardingStrings_ar extends OnboardingStrings {
   String get pf_create => "إنشاء ملفّي";
   String get pf_creating => "جارٍ إنشاء حسابك…";
   String get pf_secure => "تبقى بياناتك على هذا الجهاز.";
+  String get pf_secure_backup => "تبقى بياناتك على هذا الجهاز، وفي سحابتك الخاصة عند تشغيل النسخ الاحتياطي.";
   String get dob_title => "تاريخ الميلاد";
   String get dob_confirm => "تأكيد";
   String get age_gate_body =>
@@ -3011,6 +3042,8 @@ class OnboardingStrings_ar extends OnboardingStrings {
         return pf_creating;
       case 'pf_secure':
         return pf_secure;
+      case 'pf_secure_backup':
+        return pf_secure_backup;
       case 'dob_title':
         return dob_title;
       case 'dob_confirm':
@@ -3206,8 +3239,14 @@ class PrivacyStrings_ar extends PrivacyStrings {
   String get pv_saving => "جارٍ الحفظ…";
   String get pv_agree => "أوافق وأتابع";
   String get pv_intro_body => "قبل المتابعة، راجع كيف نتعامل مع بياناتك. تبقى بياناتك الصحية على جهازك.";
+  String get pv_notice_collect_backup =>
+      "يُحفظ ملفك الصحي وأدويتك وسجل الجرعات على هذا الجهاز، وفي آي كلاود أو جوجل درايف الخاص بك إن اخترت ذلك. هذه النسخة مشفّرة: لا يستطيع بلسم ولا أبل ولا جوجل قراءتها. لا تخزّن سحابة بلسم سوى هوية حسابك، وليس بياناتك الطبية أبدًا.";
+  String get pv_intro_body_backup =>
+      "قبل المتابعة، راجع كيف نتعامل مع بياناتك. تبقى بياناتك الصحية على جهازك، إلا إذا اخترت نسخها احتياطيًا إلى سحابتك الخاصة. وعندها تُشفَّر أولًا.";
   String get pv_collect_body =>
       "بيانات حسابك الأساسية فقط: البريد والدولة واللغة. تبقى سجلاتك الصحية مشفّرة على جهازك.";
+  String get pv_collect_body_backup =>
+      "بيانات حسابك الأساسية فقط: البريد والدولة واللغة. تُحفظ سجلاتك الصحية على جهازك. وعند تشغيل النسخ الاحتياطي، تذهب نسخة مشفّرة إلى آي كلاود أو جوجل درايف الخاص بك. لا يستطيع بلسم ولا أبل ولا جوجل قراءتها.";
   String get pv_protect_body => "بياناتك مشفّرة على جهازك، وتنتقل بأمان، ولا يراها إلا من يحتاج إليها.";
   String get pv_rights_body => "يمكنك الوصول إلى بياناتك أو تصحيحها أو حذفها في أي وقت من إعدادات الحساب.";
   String pv_authority_body(String authority) => "الجهة المشرفة على حماية بياناتك في بلدك: $authority.";
@@ -3366,8 +3405,14 @@ class PrivacyStrings_ar extends PrivacyStrings {
         return pv_agree;
       case 'pv_intro_body':
         return pv_intro_body;
+      case 'pv_notice_collect_backup':
+        return pv_notice_collect_backup;
+      case 'pv_intro_body_backup':
+        return pv_intro_body_backup;
       case 'pv_collect_body':
         return pv_collect_body;
+      case 'pv_collect_body_backup':
+        return pv_collect_body_backup;
       case 'pv_protect_body':
         return pv_protect_body;
       case 'pv_rights_body':
@@ -3635,6 +3680,8 @@ class EcosystemStrings_ar extends EcosystemStrings {
   String get eco_a4h => "ساهم في المشروع";
   String get eco_a4b => "مطوّرون ومترجمون وأطباء — الشيفرة المصدرية وخططنا مفتوحة للجميع.";
   String get eco_share_text => "أستخدم بلسم لمتابعة صحتي — مجاني، ومفتوح، وبياناتك على جهازك. حمّله من هنا:";
+  String get eco_share_text_backup =>
+      "أستخدم بلسم لمتابعة صحتي، مجاني ومفتوح. بياناتي على جهازي، وفي سحابتي الخاصة إن اخترت ذلك. حمّله من هنا:";
   String get eco_link_copied => "تم نسخ الرابط";
   String get eco_follow_t => "تابع بلسم";
   String get eco_follow_sub => "أخبار المشروع، والشيفرة المفتوحة، وطرق دعمه.";
@@ -3684,6 +3731,8 @@ class EcosystemStrings_ar extends EcosystemStrings {
         return eco_a4b;
       case 'eco_share_text':
         return eco_share_text;
+      case 'eco_share_text_backup':
+        return eco_share_text_backup;
       case 'eco_link_copied':
         return eco_link_copied;
       case 'eco_follow_t':
@@ -3714,6 +3763,8 @@ class FeedbackStrings_ar extends FeedbackStrings {
   String get fb_ph => "ما الذي أعجبك؟ وما الذي لم يعجبك؟";
   String get fb_privacy =>
       "تُرسل إلى فريق بلسم، وليس إلى متجر التطبيقات. من فضلك لا تكتب تفاصيل صحية — بياناتك الصحية تبقى على جهازك.";
+  String get fb_privacy_backup =>
+      "تُرسل إلى فريق بلسم، وليس إلى متجر التطبيقات. من فضلك لا تكتب تفاصيل صحية. لا يستطيع بلسم قراءة بياناتك الصحية.";
   String fb_failed(Gender gender) =>
       "تعذّر إرسال ملاحظتك. حاول${_select(gender, {'female': 'ي', 'other': ''})} مرة أخرى.";
   String get fb_send => "إرسال الملاحظات";
@@ -3759,6 +3810,8 @@ class FeedbackStrings_ar extends FeedbackStrings {
         return fb_ph;
       case 'fb_privacy':
         return fb_privacy;
+      case 'fb_privacy_backup':
+        return fb_privacy_backup;
       case 'fb_failed':
         return fb_failed;
       case 'fb_send':
@@ -4558,6 +4611,8 @@ class RestoreStrings_ar extends RestoreStrings {
   String get consent_p3_t => "جهاز جديد؟ كل شيء يعود";
   String get consent_p3_b => "سجّل الدخول واسترجع النسخة في دقائق.";
   String get consent_foot => "يمكنك إيقافه أو حذف النسخة في أي وقت.";
+  String get consent_pw_failed =>
+      "تعذّر حفظ كلمة مرور النسخة، لذا بقي النسخ الاحتياطي متوقفًا. حاول مجددًا من الملف الشخصي › التخزين والسحابة.";
   String get where_title => "أين نحفظ النسخة؟";
   String get where_body => "تُحفظ في حسابك أنت.";
   String get where_label => "مكان النسخة الاحتياطية";
@@ -4621,11 +4676,12 @@ class RestoreStrings_ar extends RestoreStrings {
   String get guard_backing_up => "جارٍ النسخ…";
   String guard_stays(String target) => "النسخة تبقى في $target بعد الإزالة، ويمكن استرجاعها لاحقًا.";
   String get guard_backup_failed => "لم يكتمل النسخ، لذا لم نُزل شيئًا. حاول مجددًا.";
+  String get guard_pause_failed => "تعذّر إيقاف النسخ الاحتياطي مؤقتًا، لذا لم نحذف شيئًا. حاول مجددًا.";
   String get forgot_title => "نسيت كلمة مرور بلسم؟";
   String get forgot_body =>
       "لحماية بياناتك، يجب مسح بلسم من هذا الجهاز لإعادة ضبطها. لكن لديك نسخة احتياطية: استرجعها بعد المسح ولن تفقد شيئًا حتى آخر نسخة.";
   String get forgot_restore => "مسح بلسم ثم الاسترجاع من النسخة";
-  String get forgot_erase => "مسح الجهاز والبدء من جديد";
+  String get forgot_erase => "مسح بلسم من هذا الجهاز والبدء من جديد";
   String get setup_restore_link => "الاسترجاع من نسخة احتياطية";
   String get pick_title => "أين نسختك الاحتياطية؟";
   String get pick_body => "يطلب Google Drive الوصول إلى نسخة بلسم في Drive فقط. لا تحتاج إلى حساب في بلسم.";
@@ -4920,6 +4976,8 @@ class RestoreStrings_ar extends RestoreStrings {
         return consent_p3_b;
       case 'consent_foot':
         return consent_foot;
+      case 'consent_pw_failed':
+        return consent_pw_failed;
       case 'where_title':
         return where_title;
       case 'where_body':
@@ -5030,6 +5088,8 @@ class RestoreStrings_ar extends RestoreStrings {
         return guard_stays;
       case 'guard_backup_failed':
         return guard_backup_failed;
+      case 'guard_pause_failed':
+        return guard_pause_failed;
       case 'forgot_title':
         return forgot_title;
       case 'forgot_body':
@@ -5361,6 +5421,8 @@ class OfflineStrings_ar extends OfflineStrings {
   const OfflineStrings_ar(this._parent) : super(_parent);
   String get go_title => "الاتصال بالإنترنت";
   String get go_help => "نرسل رمزًا إلى بريدك للتحقق منه. تبقى بياناتك على هذا الجهاز.";
+  String get go_help_backup =>
+      "نرسل رمزًا إلى بريدك للتحقق منه. تبقى بياناتك على هذا الجهاز، وفي سحابتك الخاصة عند تشغيل النسخ الاحتياطي.";
   String get go_send => "إرسال الرمز";
   String go_code_help(Gender gender) =>
       "أدخل${_select(gender, {'female': 'ي', 'other': ''})} الرمز المكوّن من 6 أرقام الذي أرسلناه إلى";
@@ -5370,6 +5432,8 @@ class OfflineStrings_ar extends OfflineStrings {
       "أنت${_select(gender, {'female': 'ِ', 'other': ''})} متصل${_select(gender, {'female': 'ة', 'other': ''})} الآن";
   String get go_done_help =>
       "تم التحقق من بريدك. حسابك الآن على بلسم ويمكن استعادة كلمة المرور. تبقى بياناتك الصحية على هذا الجهاز.";
+  String get go_done_help_backup =>
+      "تم التحقق من بريدك. حسابك الآن على بلسم ويمكن استعادة كلمة المرور. تبقى بياناتك الصحية على هذا الجهاز، وفي سحابتك الخاصة عند تشغيل النسخ الاحتياطي.";
   String get go_done => "تم";
   String get go_row => "الاتصال بالإنترنت";
   String get go_row_sub => "التحقق من بريدك لاستعادة كلمة المرور واستخدام المشاركة";
@@ -5398,6 +5462,8 @@ class OfflineStrings_ar extends OfflineStrings {
         return go_title;
       case 'go_help':
         return go_help;
+      case 'go_help_backup':
+        return go_help_backup;
       case 'go_send':
         return go_send;
       case 'go_code_help':
@@ -5408,6 +5474,8 @@ class OfflineStrings_ar extends OfflineStrings {
         return go_done_title;
       case 'go_done_help':
         return go_done_help;
+      case 'go_done_help_backup':
+        return go_done_help_backup;
       case 'go_done':
         return go_done;
       case 'go_row':
@@ -5835,6 +5903,7 @@ class PregnancyStrings_ar extends PregnancyStrings {
   String get file => "الملف";
   String get file_pick => "صوّري أو اختاري ملفًا";
   String get file_local => "يُحفظ على هذا الجهاز فقط";
+  String get file_local_backup => "يُحفظ على هذا الجهاز";
   String get file_attached => "ملف مرفق";
   String birth_title(String baby) => "ملف $baby";
   String get birth_title_one => "ملف المولود";
@@ -6104,6 +6173,8 @@ class PregnancyStrings_ar extends PregnancyStrings {
         return file_pick;
       case 'file_local':
         return file_local;
+      case 'file_local_backup':
+        return file_local_backup;
       case 'file_attached':
         return file_attached;
       case 'birth_title':
@@ -6187,6 +6258,7 @@ class FamilyStrings_ar extends FamilyStrings {
             'other': 'أضف'
           })} أطفالك أو والديك لتحتفظ${_select(gender, {'female': 'ي', 'other': ''})} ببطاقة طوارئ لكل منهم.";
   String get stays_local => "بيانات عائلتك محفوظة على هذا الجهاز وحده.";
+  String get stays_local_backup => "تبقى بيانات عائلتك على هذا الجهاز، وفي سحابتك الخاصة عند تشغيل النسخ الاحتياطي.";
   String get manual_t => "إدخال البيانات يدويًا";
   String manual_b(Gender gender) =>
       "لطفلك، أو لمن لا يملك حسابًا على بلسم. ${_select(gender, {'female': 'تديرين', 'other': 'تدير'})} ملفه من جهازك.";
@@ -6313,6 +6385,7 @@ class FamilyStrings_ar extends FamilyStrings {
             'other': 'تأكد'
           })} أنه يوافق على أن ${_select(gender, {'female': 'تديري', 'other': 'تدير'})} بياناته من جهازك.";
   String get consent_stays => "تبقى البيانات على جهازك ولا تُرسل إلى أي مكان.";
+  String get consent_stays_backup => "تبقى بيانات هذا الشخص على جهازك، وفي نسختك الاحتياطية المشفّرة عند تشغيلها.";
   String consent_close(Gender gender) => "يمكنك إغلاق الملف في أي وقت.";
   String consent_check_f(String name) => "لديّ موافقة $name على إدارة معلوماتها الصحية";
   String consent_check_m(String name) => "لديّ موافقة $name على إدارة معلوماته الصحية";
@@ -6432,6 +6505,8 @@ class FamilyStrings_ar extends FamilyStrings {
         return empty_b;
       case 'stays_local':
         return stays_local;
+      case 'stays_local_backup':
+        return stays_local_backup;
       case 'manual_t':
         return manual_t;
       case 'manual_b':
@@ -6646,6 +6721,8 @@ class FamilyStrings_ar extends FamilyStrings {
         return consent_body_m;
       case 'consent_stays':
         return consent_stays;
+      case 'consent_stays_backup':
+        return consent_stays_backup;
       case 'consent_close':
         return consent_close;
       case 'consent_check_f':
@@ -7140,6 +7217,7 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
       "إن نسيتها: يمكن مسح رمز، أو اختيار كلمة مرور جديدة من الهاتف الذي ما زال يزامن: «التخزين والسحابة» ثم السحابة.";
   String get jo_no_password =>
       "هذه البيانات بلا كلمة مرور. تُفتح وحدها إذا كانت سلسلة مفاتيح آي كلاود تعمل على الجهازين، وقد يأخذ ذلك بضع دقائق. ويمكن أيضًا مسح رمز من الآيفون الآخر.";
+  String get jo_no_password_code => "هذه البيانات بلا كلمة مرور. لفتحها يلزم مسح رمز من الآيفون الآخر.";
   String get jo_open => "فتح";
   String get jo_what => "ما سيحدث";
   String jo_in(int n, String kind) =>
@@ -7751,6 +7829,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return jo_pw_lost;
       case 'jo_no_password':
         return jo_no_password;
+      case 'jo_no_password_code':
+        return jo_no_password_code;
       case 'jo_open':
         return jo_open;
       case 'jo_what':
@@ -8234,6 +8314,8 @@ class RvFieldsOwnSyncStrings_ar extends RvFieldsOwnSyncStrings {
   String get display_name => "الاسم";
   String get date_of_birth => "تاريخ الميلاد";
   String get sex => "الجنس";
+  String get gender => "الجنس";
+  String get national_id => "الرقم القومي";
   String get relationship => "صلة القرابة";
   String get created_at => "تاريخ الإضافة";
   String get title => "العنوان";
@@ -8304,6 +8386,10 @@ class RvFieldsOwnSyncStrings_ar extends RvFieldsOwnSyncStrings {
         return date_of_birth;
       case 'sex':
         return sex;
+      case 'gender':
+        return gender;
+      case 'national_id':
+        return national_id;
       case 'relationship':
         return relationship;
       case 'created_at':

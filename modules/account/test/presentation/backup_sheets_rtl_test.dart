@@ -35,7 +35,10 @@ class _Prefs extends BackupPrefs {
   Future<void> dismissPasswordBanner() async => passwordBannerDismissed = true;
 }
 
-class _Service extends Mock implements BackupService {}
+class _Service extends Mock implements BackupService {
+  @override
+  Future<bool> keysOwed() async => false;
+}
 
 /// The backup sheets in Arabic: the copy is the Arabic bundle's and the
 /// layout reads right to left.

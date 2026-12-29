@@ -10,6 +10,10 @@ enum GroupRule {
 
   /// One version is used and the others are kept until the patient answers.
   review,
+
+  /// Like [review], but nothing is used before the patient answers: each phone
+  /// keeps showing its own. Never having been filled in is no version.
+  reviewFirst,
 }
 
 /// What a deletion does when the item was edited on another phone that had
@@ -61,7 +65,7 @@ class SyncGroup {
         fileColumn = column;
 
   /// A group of one column, named after it.
-  SyncGroup.field(String column) : this(column, [column]);
+  SyncGroup.field(String column, {GroupRule rule = GroupRule.newestWins}) : this(column, [column], rule: rule);
 
   /// The name of the group that says which file an item has.
   static const attachment = 'attachment';
@@ -112,6 +116,8 @@ class SyncEntity {
     this.carried = const [],
     this.tracksProvenance = false,
     this.useFirst,
+    this.idColumn = 'id',
+    this.isForDeviceOnly = false,
   });
 
   /// Stored in the cloud (encrypted). Never rename one.
@@ -160,6 +166,13 @@ class SyncEntity {
   /// the time does: true for the ones to prefer. Null when only time decides.
   final bool Function(String group, Map<String, Object?> value, DateTime at)? useFirst;
 
+  /// The column of [table] that names the row.
+  final String idColumn;
+
+  /// Whether only an account without a login on Balsm's server has it: another
+  /// one passes it on like an item only a newer app knows.
+  final bool isForDeviceOnly;
+
   /// Which file the item has, for one that may have a file.
   SyncGroup? get fileGroup => group(SyncGroup.attachment);
   List<String> get fileColumns => [if (fileGroup?.fileColumn case final column?) column];
@@ -167,6 +180,9 @@ class SyncEntity {
   /// SQL for whether row `t` is the account's, with its id as the variable.
   String get isOwnSql => switch (profileSql) {
         null => '(t.user_id = ?)',
+        _ when isForDeviceOnly =>
+          '(EXISTS (SELECT 1 FROM own_sync_account a WHERE a.user_id = t.user_id AND a.device_only = 1 '
+              'AND a.user_id = ?))',
         final profile => '($profile IN (SELECT id FROM health_profile WHERE user_id = ?))',
       };
 

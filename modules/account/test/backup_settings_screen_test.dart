@@ -92,7 +92,10 @@ class _Prefs extends BackupPrefs {
   }
 }
 
-class _Service extends Mock implements BackupService {}
+class _Service extends Mock implements BackupService {
+  @override
+  Future<bool> keysOwed() async => false;
+}
 
 class _Engine extends Mock implements RestoreEngine {}
 

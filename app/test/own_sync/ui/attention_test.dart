@@ -443,6 +443,23 @@ void main() {
       expect(find.text('Feb 3, 2020'), findsOneWidget);
     });
 
+    group("the account's gender", () {
+      testWidgets('is asked about as one of your details', (tester) async {
+        await attention(tester, syncing(careForAll, reviews: [genderReview]));
+        expect(find.textContaining('Your details'), findsOneWidget);
+      });
+
+      testWidgets('is named', (tester) async {
+        await attention(tester, syncing(careForAll, reviews: [genderReview]));
+        expect(find.textContaining('Gender:'), findsOneWidget);
+      });
+
+      testWidgets('is answered in words', (tester) async {
+        await attention(tester, syncing(careForAll, reviews: [genderReview]));
+        expect(find.text('Female'), findsOneWidget);
+      });
+    });
+
     testWidgets('the version in use is marked', (tester) async {
       await attention(tester, syncing(careForAll, reviews: [differingReview]));
       expect(find.textContaining('in use now'), findsOneWidget);

@@ -219,6 +219,32 @@ void main() {
     expect(s.backup.passwordSet, isTrue);
   });
 
+  group('accept on Android, the password cannot be saved', () {
+    Future<PatientAppState> fail(WidgetTester tester) async {
+      when(() => service.setPassword(any())).thenThrow(StateError('no network'));
+      final s = await launch(tester);
+      await turnOn(tester);
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), 'a-long-password');
+      await tester.enterText(fields.at(1), 'a-long-password');
+      await tester.tap(find.bySemanticsIdentifier('backup.passwordSaved'));
+      await frames(tester);
+      await tester.tap(find.bySemanticsIdentifier('backup.passwordSave'));
+      await frames(tester);
+      return s;
+    }
+
+    testWidgets('backup stays off', (tester) async {
+      final s = await fail(tester);
+      expect(s.backup.enabled, isFalse);
+    });
+
+    testWidgets('it says so', (tester) async {
+      final s = await fail(tester);
+      expect(find.text(r(s).consent_pw_failed), findsOneWidget);
+    });
+  });
+
   testWidgets('paused by a removed account: asks before the copy is replaced', (tester) async {
     when(() => service.isPaused()).thenAnswer((_) async => true);
     final s = await launch(tester, platform: TargetPlatform.iOS);

@@ -1,3 +1,4 @@
+import 'package:core/src/own_sync/engine/sync_body.dart';
 import 'package:core/src/own_sync/model/sync_kind.dart';
 import 'package:core/src/own_sync/policy/sync_policy.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -144,5 +145,56 @@ void main() {
         .withoutOwn('child', SyncKind.meds, at: minute(4), phone: 'a')
         .withNewProfiles(isOn: true, at: noon, phone: 'a');
     expect(SyncPolicy.fromJson(p.toJson()), p);
+  });
+
+  group('a list from a newer version of Balsm', () {
+    Map<String, Object?> withNews(Object? json) => {...json! as Map<String, Object?>, 'news': 'x'};
+    final chosen = own(all(empty, SyncKind.care, isOn: true), self, SyncKind.medical, isOn: true)
+        .withNewProfiles(isOn: true, at: noon, phone: 'a')
+        .toJson();
+    Map<String, Object?> ownOf(Map<String, Object?> json) => (json['own']! as Map<String, Object?>).cast();
+    final newer = {
+      ...withNews(chosen),
+      'all': {'care': withNews((chosen['all']! as Map<String, Object?>)['care'])},
+      'own': {
+        self: {'medical': withNews((ownOf(chosen)[self]! as Map<String, Object?>)['medical'])},
+      },
+      'who': {self: withNews((chosen['who']! as Map<String, Object?>)[self])},
+      'new': withNews(chosen['new']),
+    };
+    final read = SyncPolicy.fromJson(newer);
+
+    test('is passed on with what this one does not know', () => expect(read.toJson(), newer));
+
+    test('keeps it when joined with a copy that lost it', () {
+      expect(SyncPolicy.fromJson(chosen).merge(read).toJson(), newer);
+    });
+
+    test('keeps it whichever comes first', () {
+      expect(read.merge(SyncPolicy.fromJson(chosen)).toJson(), newer);
+    });
+
+    test('keeps it when a kind is turned off', () {
+      final off = all(read, SyncKind.care, isOn: false, at: 2).toJson();
+      expect(((off['all']! as Map<String, Object?>)['care']! as Map<String, Object?>)['news'], 'x');
+    });
+
+    test('keeps it when a profile is taken out', () {
+      final off = read.withMember(self, isOn: false, at: minute(2), phone: 'a').toJson();
+      expect(((off['who']! as Map<String, Object?>)[self]! as Map<String, Object?>)['news'], 'x');
+    });
+  });
+
+  group('choices said to be made after they were uploaded', () {
+    final late = all(empty, SyncKind.care, isOn: true, at: 999);
+    final read = SyncBody.policyFrom(SyncBody.ofPolicy(late), writtenAt: minute(5));
+
+    test('count as made then', () => expect(read.defaults['care']!.at.time, minute(5)));
+
+    test('so a later one wins', () {
+      expect(all(read, SyncKind.care, isOn: false, at: 6).merge(read).isOn(self, SyncKind.care), isFalse);
+    });
+
+    test('earlier ones keep their time', () => expect(read.members[self]!.at.time, noon));
   });
 }

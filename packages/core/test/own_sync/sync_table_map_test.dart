@@ -53,6 +53,14 @@ void main() {
     );
   });
 
+  group('whether a medicine had ended is the same in every time zone:', () {
+    final medicine = kSyncEntities.firstWhere((e) => e.name == 'medication');
+    bool isRunning(DateTime at) => medicine.useFirst!('plan', const {'end_date': '2020-05-31T12:00:00.000'}, at);
+
+    test('not ended a second before, by UTC', () => expect(isRunning(DateTime.utc(2020, 5, 31, 11, 59, 59)), isTrue));
+    test('ended at that moment, by UTC', () => expect(isRunning(DateTime.utc(2020, 5, 31, 12)), isFalse));
+  });
+
   test('no file path is ever part of what is sent', () {
     expect(kSyncEntities.where((e) => e.fileColumns.any(e.columns.contains)), isEmpty);
   });

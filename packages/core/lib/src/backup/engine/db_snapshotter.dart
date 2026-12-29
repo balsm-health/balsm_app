@@ -5,6 +5,7 @@ import 'package:sqlite3/common.dart' show CommonDatabase;
 
 import '../../db/database_connection_io.dart' if (dart.library.js_interop) '../../db/database_connection_web.dart';
 import '../../db/db_key.dart';
+import '../../own_sync/model/sync_table_map.dart';
 
 /// Produces and consumes encrypted copies of the whole local database.
 ///
@@ -105,9 +106,10 @@ class DbSnapshotter {
   /// The rest must stay: without its mark a change has no time, and after a
   /// restore could not be told from a newer one.
   static void _dropMarksOfNobody(CommonDatabase db, Set<String> present) {
+    final ids = {for (final e in kSyncEntities) e.table: e.idColumn};
     final marked = db.select('SELECT DISTINCT tbl FROM own_sync_dirty').map((r) => r.values.first! as String).toList();
     for (final table in marked) {
-      final hasRow = present.contains(table) ? 'item_id IN (SELECT id FROM "$table") OR ' : '';
+      final hasRow = present.contains(table) ? 'item_id IN (SELECT "${ids[table] ?? 'id'}" FROM "$table") OR ' : '';
       db.execute(
         'DELETE FROM own_sync_dirty WHERE tbl = ? AND NOT ($hasRow item_id IN (SELECT item_id FROM own_sync_version))',
         [table],

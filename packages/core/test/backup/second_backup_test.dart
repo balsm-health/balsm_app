@@ -16,7 +16,9 @@ class _Engine implements BackupEngine {
   final keptHistory = <bool>[];
   Future<void> Function()? onRun;
   @override
-  Future<void> revokeRecoveryKey() async {}
+  Future<bool> revokeRecoveryKey() async => isRevokeWritten;
+  bool isRevokeWritten = true;
+  final keysChanged = <bool>[];
 
   @override
   Future<BackupRunResult> run({
@@ -26,9 +28,12 @@ class _Engine implements BackupEngine {
     bool beforeRestore = false,
     int? keepGeneration,
     bool keepHistory = false,
+    bool isSecond = false,
+    bool keysChanged = false,
   }) async {
     runs.add(purgeAccounts);
     keptHistory.add(keepHistory);
+    this.keysChanged.add(keysChanged);
     await onRun?.call();
     return switch (next.isEmpty ? _done : next.removeAt(0)) {
       final BackupRunResult r => r,
@@ -41,7 +46,8 @@ class _Engine implements BackupEngine {
   @override
   Future<bool> checkPassword(String password) async => password == 'right';
   @override
-  Future<void> removePassword(String current) async => passwords.add('removed');
+  Future<void> removePassword(String current) async =>
+      await checkPassword(current) ? passwords.add('removed') : throw const BackupDecryptException('wrong');
   @override
   Future<void> setPassword(String? password) async => next.isEmpty ? passwords.add(password) : throw next.removeAt(0);
   @override
@@ -66,6 +72,7 @@ void main() {
   late SyncStatusNotifier second;
   late FakeSecureStorage local;
   late BackupService service;
+  late bool isRestorePending;
 
   const both = BackupSettings(enabled: true, target: BackupTarget.icloud, second: BackupTarget.drive);
 
@@ -76,6 +83,7 @@ void main() {
     icloud = _Engine();
     drive = _Engine();
     settings = both;
+    isRestorePending = false;
     status = SyncStatusNotifier();
     second = SyncStatusNotifier();
     local = FakeSecureStorage();
@@ -91,6 +99,7 @@ void main() {
       local: local,
       localOwners: () async => {'u1', 'u2'},
       hasCloudCopy: () async => true,
+      restorePending: () async => isRestorePending,
       onlineStream: const Stream.empty(),
       keySyncs: () async => true,
     );
@@ -255,57 +264,119 @@ void main() {
   group('removing the password', () {
     setUp(() => service.flush(manual: true));
 
-    test('removes it from both', () async {
+    test('removes it from the main copy and writes the second one again', () async {
       await service.removePassword('right');
       expect([
-        drive.passwords,
         icloud.passwords,
+        drive.keysChanged,
       ], [
-        [null],
         ['removed'],
+        [false, true],
       ]);
     });
 
-    test('changes nothing when the second cannot be reached', () async {
+    test('goes through when the second cannot be reached', () async {
       drive.next.add(_down);
-      await expectLater(service.removePassword('right'), throwsA(isA<SocketException>()));
-      expect(icloud.passwords, isEmpty);
+      await service.removePassword('right');
+      expect(icloud.passwords, ['removed']);
+    });
+
+    test('says that the old one still opens the second copy then', () async {
+      drive.next.add(_down);
+      await service.removePassword('right');
+      expect(await service.keysOwed(), isTrue);
+    });
+
+    test('says nothing is left to do once the second copy is written', () async {
+      await service.removePassword('right');
+      expect(await service.keysOwed(), isFalse);
     });
 
     test('changes nothing with a wrong one', () async {
       await expectLater(service.removePassword('wrong'), throwsA(isA<BackupDecryptException>()));
-      expect(drive.passwords, isEmpty);
+      expect(icloud.passwords, isEmpty);
     });
   });
 
   group('found in review:', () {
     const recovery = BackupEngine.recoveryKeyStorageKey;
 
-    test('a new password reaches the second copy first', () async {
+    test('a new password is set although the second cloud cannot be reached', () async {
       await service.flush(manual: true);
+      drive.next.add(_down);
       await service.setPassword('new');
-      expect([
-        drive.passwords,
-        icloud.passwords,
-      ], [
-        ['new'],
-        ['new'],
-      ]);
+      expect(icloud.passwords, ['new']);
     });
 
-    test('and is owed to a second copy that cannot take it', () async {
+    test('and is owed to the second copy then', () async {
       await service.flush(manual: true);
       drive.next.addAll(List.filled(4, const BackupStoreQuotaException()));
-      await expectLater(service.setPassword('new'), throwsA(isA<BackupStoreQuotaException>()));
-      await service.flush(manual: true);
-      expect(await isOwed(), isTrue);
+      await service.setPassword('new');
+      expect((await isOwed(), await service.keysOwed()), (true, true));
     });
 
-    test('and is not said to be done then', () async {
+    test('and reaches it at the next chance, whatever the frequency', () async {
+      settings = const BackupSettings(
+        enabled: true,
+        target: BackupTarget.icloud,
+        second: BackupTarget.drive,
+        frequency: BackupFrequency.manual,
+      );
       await service.flush(manual: true);
-      drive.next.add(const BackupStoreQuotaException());
-      await expectLater(service.setPassword('new'), throwsA(isA<BackupStoreQuotaException>()));
-      expect(icloud.passwords, isEmpty);
+      drive.next.add(_down);
+      await service.setPassword('new');
+      await service.runIfOwed();
+      expect(await service.keysOwed(), isFalse);
+    });
+
+    test('a removed recovery key the main copy did not take is owed', () async {
+      icloud.isRevokeWritten = false;
+      icloud.next.add(_down);
+      await service.revokeRecoveryKey();
+      expect((await isOwed(), await service.keysOwed()), (true, true));
+    });
+
+    test('and is gone with the next backup', () async {
+      icloud.isRevokeWritten = false;
+      await service.revokeRecoveryKey();
+      expect(await service.keysOwed(), isFalse);
+    });
+
+    test('an old main cloud out of reach does not cost the history on every run', () async {
+      await service.flush(manual: true);
+      settings = const BackupSettings(enabled: true, target: BackupTarget.drive);
+      await service.onAccountDeleted('u2');
+      icloud.next.addAll(List.filled(8, _down));
+      await service.flush(manual: true);
+      await service.flush(manual: true);
+      expect(drive.keptHistory.last, isTrue);
+    });
+
+    group('saving this phone before a replace while an erasure is owed', () {
+      setUp(() async {
+        await service.flush(manual: true);
+        icloud.next.addAll(List.filled(8, _down));
+        await service.onAccountDeleted('u2');
+        await service.flush(manual: true);
+        icloud.next.clear();
+        drive.deleted.clear();
+        await service.saveBeforeReplace();
+      });
+
+      test('leaves the copies of the second cloud alone', () => expect(drive.deleted, isEmpty));
+
+      test('still owes the erasure', () async => expect(await isOwed(), isTrue));
+    });
+
+    test('data put back by an incomplete restore is saved before it is replaced', () async {
+      await local.writeToken(RestoreEngine.rolledBackStorageKey, '1');
+      isRestorePending = true;
+      expect(await service.saveBeforeReplace(), isTrue);
+    });
+
+    test('nothing is saved while a restore is in the middle', () async {
+      isRestorePending = true;
+      expect(await service.saveBeforeReplace(), isFalse);
     });
 
     test('a removed recovery key is owed to a full second cloud', () async {

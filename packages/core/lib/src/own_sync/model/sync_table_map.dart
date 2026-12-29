@@ -39,9 +39,32 @@ final List<SyncEntity> kSyncEntities = List.unmodifiable(<SyncEntity>[
     table: 'health_profile',
     kindOf: (_) => SyncKind.medical,
     profileSql: 't.id',
-    groups: _fields(['blood_type', 'weight_kg', 'height_cm']),
+    groups: [
+      // Two that differ: only the patient can say which is right.
+      SyncGroup.field('blood_type', rule: GroupRule.reviewFirst),
+      ..._fields(['weight_kg', 'height_cm']),
+    ],
     deletion: DeletionRule.never,
     dateColumn: 'updated_at',
+  ),
+  SyncEntity(
+    // The details of an account that is only on the patient's phones. An
+    // online account's are kept by Balsm's server.
+    name: 'account_details',
+    table: 'account_details',
+    kindOf: (_) => SyncKind.card,
+    profileSql: _self,
+    groups: [
+      ..._fields(['first_name', 'last_name', 'handle', 'bio', 'nationality', 'phone']),
+      SyncGroup.field('gender', rule: GroupRule.reviewFirst),
+      SyncGroup.field('date_of_birth', rule: GroupRule.reviewFirst),
+      SyncGroup.field('national_id', rule: GroupRule.reviewFirst),
+    ],
+    deletion: DeletionRule.never,
+    dateColumn: 'updated_at',
+    localColumns: const ['user_id', 'updated_at'],
+    idColumn: 'user_id',
+    isForDeviceOnly: true,
   ),
   SyncEntity(
     name: 'allergy',
@@ -343,8 +366,7 @@ final List<SyncEntity> kSyncEntities = List.unmodifiable(<SyncEntity>[
     table: 'appointment',
     kindOf: (_) => SyncKind.appts,
     // The table names no person: an appointment is the account holder's.
-    profileSql: '(SELECT h.id FROM health_profile h WHERE h.user_id = t.user_id AND h.is_self = 1 ORDER BY h.rowid '
-        'LIMIT 1)',
+    profileSql: _self,
     groups: _fields(['clinician', 'specialty', 'location', 'kind', 'starts_at', 'created_at']),
     deletion: DeletionRule.laterActionWins,
     dateColumn: 'created_at',
@@ -370,6 +392,9 @@ const kNeverSyncedTables = {
 
 SyncEntity? syncEntityNamed(String name) => kSyncEntities.where((e) => e.name == name).firstOrNull;
 
+/// The profile of the account holder, for a row that names no person.
+const _self = '(SELECT h.id FROM health_profile h WHERE h.user_id = t.user_id AND h.is_self = 1 ORDER BY h.rowid '
+    'LIMIT 1)';
 const _ownProfile = 't.health_profile_id';
 const _idAndProfile = ['id', 'health_profile_id'];
 const _idAndOwner = ['id', 'user_id', 'health_profile_id'];
@@ -405,10 +430,15 @@ bool _hasReport(Map<String, Object?> row) =>
     row['photo_record_id'] != null ||
     const ['check_in_symptom', 'check_in_pain_region'].any((t) => (row[t] as List?)?.isNotEmpty ?? false);
 
-/// Whether a medicine with [endDate] had already ended when it was edited.
+/// Whether a medicine with [endDate] had already ended when it was edited. The
+/// date is stored without a time zone. It is read as UTC, not by the clock of
+/// this phone: the phones may be in different zones and must agree. A deleted
+/// medicine ended the day before, which has passed wherever it was deleted.
 bool _endedBy(Object? endDate, DateTime at) {
   final end = endDate is String ? DateTime.tryParse(endDate) : null;
-  return end != null && !end.isAfter(at);
+  if (end == null) return false;
+  final wall = DateTime.utc(end.year, end.month, end.day, end.hour, end.minute, end.second, end.millisecond);
+  return !wall.isAfter(at.toUtc());
 }
 
 bool _isNoLink(Map<String, Object?> row) => row['kind'] != 'link';

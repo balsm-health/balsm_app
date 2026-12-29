@@ -13,7 +13,7 @@ import '../backup/backup_wiring.dart' show localBackupOwners;
 import '../prefs.dart';
 import '../widgets/backup_step.dart';
 import 'restore_flow.dart';
-import 'restore_home.dart' show lookAgainLater, offerWhenFound;
+import 'restore_home.dart' show FoundLater, lookAgainLater, offerWhenFound, settleRestoreOffer;
 
 /// How long the look may take before "This is taking longer than usual" and
 /// "Continue without waiting" (`BkLooking slow`).
@@ -59,8 +59,9 @@ enum SignInRestoreOutcome {
 ///   cloud did not answer: Try again or continue, and the app looks again
 ///   by itself later and tells on Home.
 ///
-/// Asked once per account per install: an answer, and "nothing found", are
-/// remembered; a look that could not run is tried again later (and at the
+/// Asked once per account per install: Skip, a finished restore and "nothing
+/// found" are remembered; a restore left before it brought anything back is
+/// offered again on Home and at the next sign-in, and a look that could not run is tried again later (and at the
 /// next sign-in). Never throws.
 Future<SignInRestoreOutcome> offerOwnBackupAfterSignIn(BuildContext context, WidgetRef ref, PatientAppState s) async {
   final prefs = s.backup;
@@ -96,11 +97,16 @@ Future<SignInRestoreOutcome> offerOwnBackupAfterSignIn(BuildContext context, Wid
   );
   switch (answer) {
     case SignInRestoreRestore(:final candidate, :final target):
-      await prefs.setRestoreAsked(tag);
       if (!context.mounted) return SignInRestoreOutcome.enter;
       final hasData = await ref.read(phoneHasDataProvider)();
       if (!context.mounted) return SignInRestoreOutcome.enter;
       final exit = await openRestoreFlow(context, target: target, candidate: candidate, replaceExisting: hasData);
+      await settleRestoreOffer(
+        container,
+        prefs: prefs,
+        later: FoundLater(userId: userId, tag: tag, target: target, candidate: candidate),
+        exit: exit,
+      );
       return exit is RestoreExitSignIn ? SignInRestoreOutcome.switched : SignInRestoreOutcome.enter;
     case SignInRestoreWaiting(:final search, :final target):
       offerWhenFound(container, search: search, prefs: prefs, userId: userId, tag: tag, target: target);
@@ -176,12 +182,15 @@ class _Problem extends _View {
 
 /// `BkFound` (online): this account's backups, newest first.
 class _Found extends _View {
-  const _Found(this.target, this.yours, {required this.hiddenOthers});
+  const _Found(this.target, this.yours, {required this.hiddenOthers, this.driveNone = false});
   final BackupTarget target;
   final List<BackupCandidate> yours;
 
   /// Another account's backup is in the same cloud (never shown here).
   final bool hiddenOthers;
+
+  /// Google Drive was looked in too, and has none of theirs.
+  final bool driveNone;
 }
 
 class _Controller extends ValueNotifier<_View> {
@@ -197,6 +206,9 @@ class _Controller extends ValueNotifier<_View> {
   final void Function(SignInRestoreAnswer) done;
 
   Future<List<BackupCandidate>>? _pending;
+
+  /// Found in iCloud, kept while Google Drive is looked in.
+  _Found? _kept;
   BackupTarget _target = PatientAppPrefs.defaultBackupTarget();
   Timer? _slow;
   bool _disposed = false;
@@ -240,7 +252,7 @@ class _Controller extends ValueNotifier<_View> {
         // Google Drive's access was declined (or its picker closed).
         BackupUnavailableException() when target == BackupTarget.drive => _show(const _Declined()),
         // No iCloud account on this iPhone: nothing to look in.
-        BackupUnavailableException() => done(const SignInRestoreSkip()),
+        BackupUnavailableException() => skip(),
         SocketException() || TimeoutException() => _show(_Problem(target, offline: true)),
         _ => _show(_Problem(target, offline: false)),
       };
@@ -251,30 +263,45 @@ class _Controller extends ValueNotifier<_View> {
     // The backup this installation wrote is already on this phone.
     final split = await partitionBackupsByOwner(found.where((c) => !c.thisDevice).toList(), userId);
     if (_disposed) return;
-    if (split.yours.isEmpty) return done(const SignInRestoreSkip());
+    if (split.yours.isEmpty) return leaveLook(driveNone: true);
     _show(_Found(target, split.yours, hiddenOthers: split.others.isNotEmpty));
   }
 
   void continueWithoutWaiting() {
     final search = _pending;
     _pending = null;
+    _slow?.cancel();
+    if (_kept != null) return leaveLook();
     if (search == null) return done(const SignInRestoreSkip());
     done(SignInRestoreWaiting(search, _target));
   }
 
-  void lookInDrive() => _show(const _DriveAsk());
+  void lookInDrive() {
+    if (value case final _Found found) _kept = found;
+    _show(const _DriveAsk());
+  }
+
+  /// Ends the look on screen: back to what iCloud had, if anything, else in.
+  void leaveLook({bool driveNone = false}) {
+    final kept = _kept;
+    if (kept == null) return skip();
+    _kept = null;
+    _target = kept.target;
+    _show(_Found(kept.target, kept.yours, hiddenOthers: kept.hiddenOthers, driveNone: driveNone));
+  }
 
   void restore(BackupCandidate c) => done(SignInRestoreRestore(c, _target));
 
   void skip() => done(const SignInRestoreSkip());
 
-  void continueAfterProblem(bool offline) => done(SignInRestoreLookLater(offline: offline, target: _target));
+  void continueAfterProblem(bool offline) =>
+      _kept != null ? leaveLook() : done(SignInRestoreLookLater(offline: offline, target: _target));
 
   /// The system Back: what the screen's own way out would do.
   void back() => switch (value) {
         _Looking() => continueWithoutWaiting(),
         _Problem(:final offline) => continueAfterProblem(offline),
-        _ => skip(),
+        _DriveAsk() || _Declined() || _Found() => leaveLook(),
       };
 }
 
@@ -356,7 +383,7 @@ class _SignInRestorePageState extends State<SignInRestorePage> {
                   () => unawaited(_c.look(BackupTarget.drive)),
                   icon: LucideIcons.search,
                 ),
-                button('restore.drive.skip', r.skip_now, _c.skip, v: BtnVariant.ghost),
+                button('restore.drive.skip', r.skip_now, _c.leaveLook, v: BtnVariant.ghost),
               ],
               children: [
                 const Padding(
@@ -377,7 +404,7 @@ class _SignInRestorePageState extends State<SignInRestorePage> {
               note: r.si_declined_note,
               actions: [
                 button('restore.tryAgain', r.try_again, _c.lookInDrive),
-                button('restore.continueWithout', r.continue_without, _c.skip, v: BtnVariant.ghost),
+                button('restore.continueWithout', r.continue_without, _c.leaveLook, v: BtnVariant.ghost),
               ],
             ),
           _Problem(:final target, :final offline) => _ProblemStep(
@@ -396,7 +423,7 @@ class _SignInRestorePageState extends State<SignInRestorePage> {
                 ),
               ],
             ),
-          _Found(:final target, :final yours, :final hiddenOthers) => ValueListenableBuilder<int>(
+          _Found(:final target, :final yours, :final hiddenOthers, :final driveNone) => ValueListenableBuilder<int>(
               valueListenable: _picked,
               builder: (context, picked, _) => _FoundStep(
                 s: s,
@@ -407,7 +434,8 @@ class _SignInRestorePageState extends State<SignInRestorePage> {
                 onPick: (i) => _picked.value = i,
                 onRestore: () => _c.restore(yours[picked.clamp(0, yours.length - 1)]),
                 onSkip: _c.skip,
-                onLookDrive: defaultTargetPlatform == TargetPlatform.iOS && target == BackupTarget.icloud
+                driveNone: driveNone,
+                onLookDrive: defaultTargetPlatform == TargetPlatform.iOS && target == BackupTarget.icloud && !driveNone
                     ? () {
                         _picked.value = 0;
                         _c.lookInDrive();
@@ -435,6 +463,7 @@ class _FoundStep extends StatelessWidget {
     required this.onPick,
     required this.onRestore,
     required this.onSkip,
+    required this.driveNone,
     this.onLookDrive,
   });
 
@@ -446,6 +475,7 @@ class _FoundStep extends StatelessWidget {
   final ValueChanged<int> onPick;
   final VoidCallback onRestore;
   final VoidCallback onSkip;
+  final bool driveNone;
   final VoidCallback? onLookDrive;
 
   @override
@@ -494,6 +524,10 @@ class _FoundStep extends StatelessWidget {
           padding: const EdgeInsetsDirectional.fromSTEB(2, 14, 2, 0),
           child: Text(r.found_skip_note, style: Typo.meta(ar: s.rtl)),
         ),
+        if (driveNone) ...[
+          const SizedBox(height: 14),
+          LiveMessage(message: r.list_drive_none, child: BackupNote(body: r.list_drive_none)),
+        ],
         if (lookDrive != null)
           Align(
             alignment: AlignmentDirectional.centerStart,

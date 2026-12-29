@@ -64,6 +64,7 @@ class OwnSyncEngine {
     DateTime Function()? now,
     Future<bool> Function(String localProfile)? mayAddProfile,
     Future<bool> Function(String localProfile)? mustAgree,
+    Future<bool> Function()? isDeviceOnly,
     Iterable<SyncKind>? kinds,
     this.place,
   })  : _db = db,
@@ -71,6 +72,7 @@ class OwnSyncEngine {
         _now = now ?? DateTime.now,
         _mayAddProfile = mayAddProfile ?? _never,
         _mustAgree = mustAgree ?? _never,
+        _isDeviceOnly = isDeviceOnly ?? _notDeviceOnly,
         _kinds = (kinds ?? SyncKind.choices).toSet(),
         _accounts = SyncAccounts(db, userId),
         _states = ItemStates(db, userId);
@@ -91,6 +93,11 @@ class OwnSyncEngine {
   /// become an adult: until then nothing of theirs is sent, taken in or
   /// deleted.
   final Future<bool> Function(String localProfile) _mustAgree;
+
+  /// Whether the account has no login on Balsm's server: only then its details
+  /// sync here.
+  final Future<bool> Function() _isDeviceOnly;
+  static Future<bool> _notDeviceOnly() async => false;
   final Set<SyncKind> _kinds;
   final SyncAccounts _accounts;
   final ItemStates _states;
@@ -391,6 +398,7 @@ class OwnSyncEngine {
         if (!allowed() || await _accounts.copyIn(cloud) == null) return const SyncRunResult(state: OwnSyncState.off);
         final bool hasLooked;
         try {
+          await _accounts.keepDeviceOnly(isDeviceOnly: await _isDeviceOnly());
           hasLooked = await _lookAtEverything(watch);
         } on SyncStoppedException {
           return const SyncRunResult(state: OwnSyncState.notSyncedYet);
@@ -606,6 +614,10 @@ class OwnSyncEngine {
       versions: Map.fromEntries(
         several.map((g) {
           final used = merge.inUse(g.key, g.value);
+          // What is shown here now: until the answer it is this phone's own.
+          bool isInUse(GroupVersion v) => merge.isUndecided(g.key, g.value)
+              ? used.hash != null && fingerprint(v.value) == used.hash
+              : v.stamp == used.stamp;
           return MapEntry(
             g.key,
             g.value
@@ -613,7 +625,7 @@ class OwnSyncEngine {
                   (v) => ReviewVersion(
                     stamp: v.stamp,
                     value: v.value ?? const {},
-                    isInUse: v.stamp == used.stamp,
+                    isInUse: isInUse(v),
                     isFromHere: v.stamp.isStarting ? null : v.stamp.phone == phone,
                   ),
                 )

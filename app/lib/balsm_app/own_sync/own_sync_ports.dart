@@ -67,6 +67,10 @@ class OwnSyncPorts {
   final Future<void Function()> Function() extraTime;
   final DateTime Function() now;
 
+  /// The tag of the account that last used the copy [setId] here.
+  Future<String?> ownerOf(String setId) => tokens.readToken('$ownerEntry$setId');
+  static const ownerEntry = 'balsm.own_sync.owner.';
+
   static Future<void> _nothing() async {}
   static Future<void Function()> _none() async => () {};
 }

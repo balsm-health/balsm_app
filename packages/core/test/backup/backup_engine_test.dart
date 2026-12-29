@@ -469,7 +469,7 @@ void main() {
     });
   });
 
-  test('setPassword whose manifest rewrite fails: next run writes the NEW key', () async {
+  test('setPassword that was not written changes nothing, now or later', () async {
     final e = engine();
     await e.setPassword('old-password1');
     await e.run(passwordRequired: true);
@@ -480,7 +480,50 @@ void main() {
 
     await e.run(passwordRequired: true);
     final wk = ManifestCodec.readHeader(store.objects[BackupPaths.manifest(id)]!).wrappedKey!;
-    expect(await unwrapMaster(wk, 'new-password1'), (await keyVault.read())!.master);
+    expect(await unwrapMaster(wk, 'old-password1'), (await keyVault.read())!.master);
+  });
+
+  test('a run in the second cloud leaves the takeover to the main one', () async {
+    await local.writeToken(BackupEngine.pendingTakeoverStorageKey, 'b1');
+    await engine().run(passwordRequired: false, isSecond: true);
+    expect(await local.readToken(BackupEngine.pendingTakeoverStorageKey), 'b1');
+  });
+
+  test('a run of the main copy notes its recovery key, for a second copy without one', () async {
+    final e = engine();
+    await e.run(passwordRequired: false);
+    await e.setRecoveryKey();
+    await e.markRecoveryKeySaved();
+    await local.deleteToken(BackupEngine.recoveryKeyStorageKey);
+    await e.run(passwordRequired: false);
+    store.objects.clear();
+    await e.run(passwordRequired: false, isSecond: true);
+    final id = await backupId();
+    expect(ManifestCodec.readHeader(store.objects[BackupPaths.manifest(id)]!).recoveryKey, isNotNull);
+  });
+
+  test('a removed password is not carried on from the copy it changed after', () async {
+    final e = engine();
+    await e.setPassword('pw12345678');
+    await e.run(passwordRequired: true);
+    await local.deleteToken(BackupEngine.wrappedKeyStorageKey);
+    await e.run(passwordRequired: false, isSecond: true, keysChanged: true);
+    final id = await backupId();
+    expect(ManifestCodec.readHeader(store.objects[BackupPaths.manifest(id)]!).wrappedKey, isNull);
+  });
+
+  test('older copies stay before a restore although an account is being erased', () async {
+    final e = engine();
+    await e.run(passwordRequired: false);
+    await e.run(passwordRequired: false, purgeAccounts: {'gone'}, beforeRestore: true);
+    expect((await e.history()).length, 2);
+  });
+
+  test('and the erasure is not said to be done then', () async {
+    final e = engine();
+    await e.run(passwordRequired: false);
+    final r = await e.run(passwordRequired: false, purgeAccounts: {'gone'}, beforeRestore: true);
+    expect((r as BackupCompleted).collected, isFalse);
   });
 
   test('setPassword(null) then run writes no wrapped key', () async {

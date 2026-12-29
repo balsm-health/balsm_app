@@ -17,6 +17,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../backup/app_backup_prefs.dart';
 import '../own_sync/ui/own_sync_texts.dart';
 import '../prefs.dart';
 import '../storage_target.dart';
@@ -47,9 +48,9 @@ void resetBackupConsentForTest() => _offeredThisLaunch = false;
 /// counts as declining), then asks how it is locked (`chooseBackupProtection`): on
 /// iPhone "Locked with your phone's key" with an optional password and
 /// recovery key, on Android the backup password, which is required there.
-/// Only then is consent recorded and backup turned on with that cloud.
-/// Without a password the first backup starts at once; with one, setting it
-/// starts it.
+/// Only then is consent recorded and backup turned on with that cloud, and the
+/// first backup starts. A chosen password is saved before that: when it cannot
+/// be, backup stays off and a message says so.
 Future<void> maybeShowBackupConsent(BuildContext context, WidgetRef ref) async {
   final s = AppScope.of(context);
   final prefs = s.backup;
@@ -89,23 +90,47 @@ Future<void> maybeShowBackupConsent(BuildContext context, WidgetRef ref) async {
   // Back from the lock step: nothing saved, and the ask comes back next
   // launch (consent is not recorded).
   if (protection == null || !context.mounted) return;
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final now = await BackupActions(context, ref, m).mayUseMobileData(accent: s.accent);
+  final before = prefs.target;
   await prefs.setTarget(cloud);
-  await prefs.setEnabled(true);
-  analytics.logEvent('backup_enabled', props: {'target': cloud.name}, key: true);
-  final now = !context.mounted || await BackupActions(context, ref, m).mayUseMobileData(accent: s.accent);
-  final password = protection.password;
-  if (protection.recoveryKey && context.mounted) unawaited(openRecoveryKey(context, accent: s.accent));
-  try {
-    // First: a password cannot be set on a backup that is not this phone's.
-    if (wasPaused) await service.liftPause();
-    if (password == null) {
-      await service.flush(manual: now);
+  if (protection.password case final password?) {
+    // Before backup is on: it never runs without the lock the patient chose.
+    try {
+      // First: a password cannot be set on a backup that is not this phone's.
+      if (wasPaused) await service.liftPause();
+      await service.setPassword(password);
+      await prefs.setPasswordSet(true);
+    } on Object {
+      await _undoFailedPassword(prefs, service, target: before, wasPaused: wasPaused);
+      messenger?.showSnackBar(SnackBar(content: Text(s.strings.restore.consent_pw_failed)));
       return;
     }
-    await service.setPassword(password, manual: now);
-    await prefs.setPasswordSet(true);
+  }
+  await prefs.setEnabled(true);
+  analytics.logEvent('backup_enabled', props: {'target': cloud.name}, key: true);
+  if (protection.recoveryKey && context.mounted) unawaited(openRecoveryKey(context, accent: s.accent));
+  try {
+    if (wasPaused && protection.password == null) await service.liftPause();
+    await service.flush(manual: now);
   } on Object {
     // The backup status line reports what went wrong; nothing to add here.
+  }
+}
+
+/// Puts the cloud and the pause back as they were, so an earlier backup is
+/// still offered for restore before it is replaced.
+Future<void> _undoFailedPassword(
+  AppBackupPrefs prefs,
+  BackupService service, {
+  required BackupTarget target,
+  required bool wasPaused,
+}) async {
+  try {
+    if (wasPaused) await service.pauseAutomatic();
+    await prefs.setTarget(target);
+  } on Object {
+    // Backup is off either way.
   }
 }
 

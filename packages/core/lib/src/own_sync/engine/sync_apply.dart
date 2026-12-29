@@ -19,6 +19,7 @@ import '../track/item_states.dart';
 import '../track/sync_schema.dart';
 import 'in_turn.dart';
 import 'removed_rows.dart';
+import 'sync_accounts.dart';
 import 'sync_watch.dart';
 
 /// An item as merged, to be put into the app's tables.
@@ -259,6 +260,7 @@ class SyncApply {
   }
 
   Future<_Placed> _placeOne(SyncEntity entity, Arrival item, CloudIds ids, Set<String> others) async {
+    if (entity.isForDeviceOnly && !await SyncAccounts(_db, _userId).isDeviceOnly()) return _Placed.no;
     final isAccounts = entity.profileSql == null;
     final profile = isAccounts ? null : ids.profileIn(item.profile);
     final isNewProfile = entity.name == 'profile_card' && profile == null;
@@ -312,7 +314,7 @@ class SyncApply {
     final parent = entity.parent;
     if (parent != null) await _ensureParent(entity, item, target[parent.column], profile);
     final old = (await _db.customSelect(
-      'SELECT * FROM ${entity.table} WHERE id = ?',
+      'SELECT * FROM ${entity.table} WHERE ${entity.idColumn} = ?',
       variables: [Variable.withString(localId)],
     ).get())
         .firstOrNull
@@ -323,7 +325,8 @@ class SyncApply {
         ...entity.insertDefaults,
         ...await _file(entity, item, await _removed.takeFiles(entity, localId)),
         ...target,
-        'id': localId,
+        entity.idColumn: localId,
+        if (local.contains('updated_at')) 'updated_at': now.millisecondsSinceEpoch,
         if (local.contains('user_id')) 'user_id': _userId,
         if (local.contains('health_profile_id')) 'health_profile_id': profile,
       });
@@ -335,7 +338,7 @@ class SyncApply {
       }.entries.where((c) => old[c.key] != c.value).toList();
       if (changed.isNotEmpty) {
         await _db.customStatement(
-          'UPDATE ${entity.table} SET ${changed.map((c) => '${c.key} = ?').join(', ')} WHERE id = ?',
+          'UPDATE ${entity.table} SET ${changed.map((c) => '${c.key} = ?').join(', ')} WHERE ${entity.idColumn} = ?',
           [...changed.map((c) => c.value), localId],
         );
       }

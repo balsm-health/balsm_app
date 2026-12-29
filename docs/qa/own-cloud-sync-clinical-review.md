@@ -31,6 +31,13 @@ All medicines here are invented.
 | 6 | Notes of a medicine are apart from its plan. Changed on one phone, and the plan on the other: both are kept, and nothing is asked. Notes changed on both phones are asked about, and when the plan was too, each plan is shown with the note of the same phone and one answer takes both | "10 mg" with "one tablet", or "5 mg" with "two tablets" | A note often says how many tablets the amount is. **Question:** should one phone's note beside the other phone's new plan be asked about as well? | ☐ |
 | 6a | An edit form was open while the medicine changed (on the other phone, or here): only what the patient touched is saved. If the plan changed under it, both plans are shown and the patient chooses; if it was stopped or deleted, Balsm asks before it starts again | A's form is open; B lowers 5 mg to 2 mg; A saves without a change: it stays 2 mg | Saving the whole form undid the other phone's change | ☐ |
 
+### When the blood type differs
+
+| # | Rule | Example | Why | Approved? |
+|---|---|---|---|---|
+| 6b | Two phones hold different blood types when they first sync, or both changed it: **the patient is asked**, and until then each phone keeps showing its own. Neither is sent to the other as the right one. A phone where it was never filled in takes the other's without a question. A phone added before the answer shows none | A: "A+". B: "O-". Both ask "Blood type:" with both answers | The newer one is not more likely to be right, and a wrong one is dangerous. **Question:** should the profile show no blood type at all until the answer? | ☐ |
+| 6c | Weight and height that differ are not asked about: the newer is used | | They change, and the newer is more likely right | ☐ |
+
 ### When entries for one dose differ
 
 "Did not know" means that the phone had not synced the other entry when its own was made.

@@ -16,7 +16,8 @@ class MergedItem {
   /// The kind it belongs to now; null when it is deleted.
   final String? kind;
 
-  /// The version of each group in use; empty when it is deleted or this
+  /// The version of each group in use, without those that wait for the
+  /// patient's choice ([ItemMerge.isUndecided]); empty when it is deleted or this
   /// phone knows only a mark.
   final Map<String, Values> values;
   final bool isDeleted;
@@ -75,7 +76,11 @@ class ItemMerge {
     if (!all.hasContent) {
       return MergedItem(states: family, kind: null, values: const {}, isDeleted: false);
     }
-    final values = all.groups.map((name, versions) => MapEntry(name, inUse(name, versions).value ?? const {}));
+    final values = Map.fromEntries(
+      all.groups.entries
+          .whereNot((g) => isUndecided(g.key, g.value))
+          .map((g) => MapEntry(g.key, inUse(g.key, g.value).value ?? const <String, Object?>{})),
+    );
     final kind = _kindOf(values) ??
         family.keys
             .firstWhere((k) => family[k]!.hasContent && !family[k]!.isWithdrawn, orElse: () => family.keys.first);
@@ -104,6 +109,11 @@ class ItemMerge {
       versions.map((v) => canonicalJson(v.value)).toSet().length > 1 &&
       versions.any((v) => entity?.useFirst?.call(group, v.value ?? const {}, v.stamp.time) ?? true);
 
+  /// Whether each phone keeps its own value of [group] until the patient has
+  /// chosen among [versions].
+  bool isUndecided(String group, List<GroupVersion> versions) =>
+      _rule(group) == GroupRule.reviewFirst && isAsked(group, versions);
+
   /// The version of a group that is used while [versions] wait for an answer.
   GroupVersion inUse(String group, List<GroupVersion> versions) {
     final prefer = entity?.useFirst;
@@ -114,10 +124,21 @@ class ItemMerge {
 
   List<GroupVersion> _joinVersions(String group, List<GroupVersion> a, List<GroupVersion> b) {
     final versions = [...a, ...b].groupListsBy((v) => v.stamp).values.map((same) => same.reduce(_same)).toList();
-    final kept = _rule(group) == GroupRule.review
-        ? versions.where((v) => !versions.any((o) => _replaces(o, v))).toList()
-        : _newest(versions);
+    final kept = switch (_rule(group)) {
+      GroupRule.newestWins => _newest(versions),
+      GroupRule.review => _notReplaced(versions),
+      GroupRule.reviewFirst => _notReplaced(_filledIn(versions)),
+    };
     return kept..sortBy((v) => v.stamp);
+  }
+
+  static List<GroupVersion> _notReplaced(List<GroupVersion> versions) =>
+      versions.where((v) => !versions.any((o) => _replaces(o, v))).toList();
+
+  /// Without those of phones where it was never filled in, unless all are.
+  static List<GroupVersion> _filledIn(List<GroupVersion> versions) {
+    final filled = versions.whereNot((v) => v.stamp.isNeverFilled).toList();
+    return filled.isEmpty ? versions : filled;
   }
 
   /// One version read twice. An older app may have dropped a field from it,

@@ -47,7 +47,10 @@ class _Prefs extends BackupPrefs {
   Future<void> dismissPasswordBanner() async {}
 }
 
-class _Service extends Mock implements BackupService {}
+class _Service extends Mock implements BackupService {
+  @override
+  Future<bool> keysOwed() async => false;
+}
 
 class _Engine extends Mock implements RestoreEngine {}
 
@@ -317,6 +320,36 @@ void main() {
           },
           variant: _iOS,
         );
+
+        group('with a password that cannot be saved', () {
+          Future<_Prefs> turnOnWithPassword(WidgetTester tester) async {
+            when(() => service.connect(BackupTarget.icloud)).thenAnswer((_) async => true);
+            when(() => service.setPassword(any())).thenThrow(StateError('not saved'));
+            final prefs = await open(tester, BackupTarget.icloud);
+            await tapId(tester, 'backup.protectAddPassword');
+            await tester.enterText(find.byType(TextField).at(0), 'Invented-password-1');
+            await tester.enterText(find.byType(TextField).at(1), 'Invented-password-1');
+            await tester.pumpAndSettle();
+            await tapId(tester, 'backup.passwordSaved');
+            await tapId(tester, 'backup.passwordSave');
+            verify(() => service.setPassword('Invented-password-1')).called(1);
+            return prefs;
+          }
+
+          testWidgets('backup stays off', variant: _iOS, (tester) async {
+            expect((await turnOnWithPassword(tester)).enabled, isFalse);
+          });
+
+          testWidgets('it says so', variant: _iOS, (tester) async {
+            await turnOnWithPassword(tester);
+            expect(find.text(m.firstPasswordFailed), findsOneWidget);
+          });
+
+          testWidgets('nothing is backed up', variant: _iOS, (tester) async {
+            await turnOnWithPassword(tester);
+            verifyNever(() => service.flush(manual: any(named: 'manual')));
+          });
+        });
 
         testWidgets(
           'the other cloud: asks Google Drive, then turns on there',

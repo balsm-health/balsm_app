@@ -100,8 +100,9 @@ class DriveBackupStore implements BackupStore {
         final id = await _findId(api, path);
         if (id == null) return null;
         final media = await api.files.get(id, downloadOptions: drive.DownloadOptions.fullMedia) as drive.Media;
-        final chunks = await media.stream.toList();
-        return Uint8List.fromList(chunks.expand((c) => c).toList());
+        final bytes = BytesBuilder(copy: false);
+        await media.stream.forEach(bytes.add);
+        return bytes.takeBytes();
       });
 
   @override

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../kit.dart';
+import '../own_sync/ui/own_sync_texts.dart';
 
 /// Which half of the notice a sheet shows (settings.jsx `LegalSheet`'s `kind`).
 enum LegalKind { terms, privacy }
@@ -53,7 +54,7 @@ class _LegalSheet extends ConsumerWidget {
           (m.deletion.title, m.deletion.body),
         ],
       LegalKind.privacy => [
-          (m.dataCollected.title, m.dataCollected.body),
+          (m.dataCollected.title, s.dataCollectedText(m.dataCollected.body)),
           (m.howProtected.title, m.howProtected.body),
           (m.supervisory.title, m.supervisory.body(authority)),
         ],

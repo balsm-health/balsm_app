@@ -117,11 +117,12 @@ Future<void> prepareForMerge(
 /// have, table by table with parents before children (foreign keys), all in
 /// one transaction: a failure leaves [into] as it was. A row [into] already
 /// has (same primary key, or same value in another unique column) is left as
-/// [into] has it. Only the columns both tables have are copied; tables only
+/// [into] has it, except that what describes a person ([_filledWhenEmpty]) is
+/// filled in where [into] has nothing. Only the columns both tables have are copied; tables only
 /// one side has, and [skip], are left out. Append-only guards (dose events,
 /// provenance) are never touched: nothing is updated or deleted.
 ///
-/// Returns how many rows were added, and how many items were left out because
+/// Returns how many rows were added or completed, and how many items were left out because
 /// they were deleted while syncing to the patient's own cloud
 /// ([settleRestoredItems]).
 Future<({int added, int leftOut})> mergeDatabase({
@@ -156,9 +157,60 @@ Future<({int added, int leftOut})> mergeDatabase({
           updateKind: UpdateKind.insert,
         );
       }
+      added += await _fillEmpty(into, step.table, step.columns, step.rows);
     }
     return (added: added, leftOut: added == 0 ? 0 : await settleRestoredItems(into, now: DateTime.now()));
   });
+}
+
+/// The fields that describe a person, and the key their row is found by.
+/// Bookkeeping (whose row it is, its state, its group) is never touched.
+const _filledWhenEmpty = <String, ({String key, List<String> fields})>{
+  'health_profile': (
+    key: 'id',
+    fields: ['blood_type', 'weight_kg', 'height_cm', 'display_name', 'date_of_birth', 'sex', 'relationship', 'tone'],
+  ),
+  'account_details': (
+    key: 'user_id',
+    fields: [
+      'first_name',
+      'last_name',
+      'handle',
+      'bio',
+      'gender',
+      'nationality',
+      'phone',
+      'date_of_birth',
+      'national_id',
+    ],
+  ),
+};
+
+/// Fills the empty fields of the rows of [table] from [rows]; a field that
+/// holds something stays. Returns how many rows gained something.
+Future<int> _fillEmpty(
+  GeneratedDatabase db,
+  String table,
+  List<String> columns,
+  List<Map<String, Object?>> rows,
+) async {
+  final rule = _filledWhenEmpty[table];
+  if (rule == null) return 0;
+  final given = [
+    for (final row in rows)
+      for (final field in rule.fields.where(columns.contains))
+        if (row[field] case final Object value when value != '') (id: row[rule.key], field: field, value: value),
+  ];
+  final filled = <Object?>{};
+  for (final g in given) {
+    final changed = await db.customUpdate(
+      'UPDATE "$table" SET "${g.field}" = ? WHERE "${rule.key}" = ? AND COALESCE("${g.field}", \'\') = \'\'',
+      variables: [Variable<Object>(g.value), Variable<Object>(g.id)],
+      updateKind: UpdateKind.update,
+    );
+    if (changed > 0) filled.add(g.id);
+  }
+  return filled.length;
 }
 
 Future<List<String>> _tables(GeneratedDatabase db) async => (await db

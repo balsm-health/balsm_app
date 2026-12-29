@@ -175,6 +175,14 @@ Future<int> adoptOwnerAsDependent(
         updateKind: UpdateKind.delete,
       );
     }
+    // They describe [from]'s person, never [to]'s.
+    if (owned.contains(_detailsTable)) {
+      changed += await db.customUpdate(
+        'DELETE FROM $_detailsTable WHERE user_id = ?',
+        variables: vars,
+        updateKind: UpdateKind.delete,
+      );
+    }
     return changed + await _rekeyRows(db, from: from, to: to, dropOutbox: true);
   });
 }
@@ -182,6 +190,30 @@ Future<int> adoptOwnerAsDependent(
 /// `health_profile` columns that describe the person (not bookkeeping) and
 /// are kept from the offline profile on merge when the target's are NULL.
 const _profileHeadFields = ['blood_type', 'weight_kg', 'height_cm'];
+
+/// A device-only account's own details: one row per account.
+const _detailsTable = 'account_details';
+
+/// [to] may have only one row: when it has its own, [from]'s fills the fields
+/// it left empty and goes.
+Future<int> _foldDetails(GeneratedDatabase db, {required String from, required String to}) async {
+  final fields = (await _columnsOf(db, _detailsTable)).difference({'user_id', 'updated_at'});
+  if (fields.isEmpty) return 0;
+  await db.customUpdate(
+    'UPDATE $_detailsTable SET ${fields.map(
+          (c) => '"$c" = COALESCE(NULLIF("$c", \'\'), '
+              '(SELECT "$c" FROM $_detailsTable WHERE user_id = ?))',
+        ).join(', ')} '
+    'WHERE user_id = ? AND EXISTS (SELECT 1 FROM $_detailsTable WHERE user_id = ?)',
+    variables: [...fields.map((_) => from), to, from].map(Variable.withString).toList(),
+    updateKind: UpdateKind.update,
+  );
+  return db.customUpdate(
+    'DELETE FROM $_detailsTable WHERE user_id = ? AND EXISTS (SELECT 1 FROM $_detailsTable WHERE user_id = ?)',
+    variables: [Variable.withString(from), Variable.withString(to)],
+    updateKind: UpdateKind.delete,
+  );
+}
 
 Future<Set<String>> _columnsOf(GeneratedDatabase db, String table) async {
   final rows =
@@ -224,7 +256,7 @@ Future<int> _rekeyRows(
   required String to,
   required bool dropOutbox,
 }) async {
-  var changed = 0;
+  var changed = await _foldDetails(db, from: from, to: to);
   for (final t in await ownedTables(db)) {
     if (dropOutbox && t == 'sync_outbox') {
       changed += await db.customUpdate(

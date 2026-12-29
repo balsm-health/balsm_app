@@ -376,6 +376,24 @@ const _phiSchema = <String>[
     pregnancy_id TEXT,
     sequence INTEGER
   )''',
+  // The details of a device-only account (it has no profile on the server):
+  // one row per account, none for an online one. PHI. Moved and dropped with
+  // its account by `owner_rekey.dart`, in the backup's snapshot like every
+  // table. `updated_at` is epoch milliseconds.
+  '''
+  CREATE TABLE IF NOT EXISTS account_details (
+    user_id TEXT PRIMARY KEY,
+    first_name TEXT,
+    last_name TEXT,
+    handle TEXT,
+    bio TEXT,
+    gender TEXT,
+    nationality TEXT,
+    phone TEXT,
+    date_of_birth TEXT,
+    national_id TEXT,
+    updated_at INTEGER NOT NULL
+  )''',
   // The profile each account last selected on this device (the profile
   // switcher). Not PHI, but it names a PHI partition, so it lives in the
   // encrypted database and is re-keyed / merged / discarded with the owner's

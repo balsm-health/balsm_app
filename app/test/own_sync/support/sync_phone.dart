@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -36,16 +37,30 @@ class MemoryKV implements KeyValueDataSource {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class MemoryKeyStore implements CloudKeyStore {
+  final Map<String, VaultedKey> _entries = {};
+
+  @override
+  Future<bool> isAvailable() async => true;
+  @override
+  Future<void> put(VaultedKey key) async => _entries[key.backupId] = key;
+  @override
+  Future<VaultedKey?> get(String backupId) async => _entries[backupId];
+  @override
+  Future<void> delete(String backupId) async => _entries.remove(backupId);
+}
+
 /// A pretend phone with its own database and secure storage, syncing through
 /// a pretend cloud it may share with others. Invented data only.
 class SyncPhone {
-  SyncPhone._(this.name, this.cloud, this.db, this.folder, this.flags, {required this.user, this.icloud});
+  SyncPhone._(this.name, this.cloud, this.db, this.folder, this.flags, {required this.user, this.icloud, this.synced});
 
   /// The phone called [name], signed in as [user] with its own self profile
   /// (`self-<name>`).
   static Future<SyncPhone> create(
     MemorySyncStore cloud, {
     MemorySyncStore? icloud,
+    CloudKeyStore? synced,
     String name = 'a',
     String user = 'user',
   }) async {
@@ -58,6 +73,7 @@ class SyncPhone {
       flagsWith({AppFlags.cloudBackup: true, AppFlags.ownCloudSync: true}),
       user: UserId.value(user),
       icloud: icloud,
+      synced: synced,
     );
     addTearDown(phone.dispose);
     await phone.refresh();
@@ -86,6 +102,9 @@ class SyncPhone {
   UserId? user;
 
   final FakeSecureStorage tokens = FakeSecureStorage();
+
+  /// iCloud Keychain or Block Store, which another phone may share.
+  final CloudKeyStore? synced;
   final MemoryKV kv = MemoryKV();
   late final EncryptedFileStore files = EncryptedFileStore(
     root: Directory('${folder.path}/vault'),
@@ -102,7 +121,7 @@ class SyncPhone {
       close: () async {},
     ),
     connect: (_, {otherAccount = false}) async => allowsAccess,
-    vault: SyncKeyVault(local: tokens),
+    vault: SyncKeyVault(local: tokens, synced: synced),
     files: files,
     fileTemp: Directory('${folder.path}/temp'),
     tokens: tokens,
@@ -149,6 +168,33 @@ class SyncPhone {
   SyncPolicy get policy => sync.clouds[drive]!.policy!;
 
   OwnSyncOwed get owed => OwnSyncOwed(ports, db);
+
+  /// The key the account in use stored here itself.
+  Future<SyncKeys?> keyOf(String setId) async => ports.vault.read(setId, owner: await backupOwnerTag(user!.value));
+
+  Future<void> loseKey(String setId) async =>
+      ports.vault.delete(setId, owner: await backupOwnerTag(user!.value), everywhere: false);
+
+  /// The key as it was stored before its owner was noted with it.
+  Future<void> storeAsBefore(String setId) async {
+    final keys = await keyOf(setId);
+    await loseKey(setId);
+    await tokens.writeToken('balsm.own_sync.key.$setId', base64Encode(keys!.master));
+  }
+
+  /// Another account is signed in on this phone, with a self profile.
+  Future<void> signIn(String other) async {
+    await sql(
+      "INSERT INTO health_profile (id, user_id, is_self, updated_at) VALUES ('self-$other', '$other', 1, '1')",
+    );
+    await signInAgainAs(other);
+  }
+
+  /// An account that is on this phone already is signed in.
+  Future<void> signInAgainAs(String other) async {
+    user = UserId.value(other);
+    await reopen();
+  }
 
   Future<void> refresh() => controller.refresh();
 

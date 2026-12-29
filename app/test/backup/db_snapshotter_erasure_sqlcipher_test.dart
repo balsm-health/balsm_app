@@ -24,6 +24,7 @@ void main() {
     final p = 'p_$owner';
     final statements = [
       "INSERT INTO health_profile (id, user_id, updated_at, is_self) VALUES ('$p', '$owner', 'now', 1)",
+      "INSERT INTO account_details (user_id, first_name, updated_at) VALUES ('$owner', 'Test', 'now')",
       "INSERT INTO active_profile (user_id, health_profile_id, selected_at) VALUES ('$owner', '$p', 1)",
       "INSERT INTO member_group (id, user_id, name, created_at) VALUES ('g_$owner', '$owner', 'Family', 1)",
       "INSERT INTO medications (id, user_id, health_profile_id, name, schedule_type, schedule_config, start_date) VALUES ('m_$owner', '$owner', '$p', 'Med', 'daily', '{}', '2026-01-01')",

@@ -76,9 +76,10 @@ the device.
 ## Turning a flag on
 
 - **Everyone, remotely:** create a boolean flag with the same key in PostHog
-  and roll it out. To sync the care team, both `sync` and `sync_care` must be
-  on.
-- **One build:** `--dart-define=FEATURE_FLAGS=sync=true,sync_care=true`
+  and roll it out. `sync` and the `sync_*` flags do nothing today, `sync_care`
+  included: Balsm Cloud is not open yet, so no kind of data has a sync engine
+  (`DataCategory.hasSyncEngine` is false).
+- **One build:** `--dart-define=FEATURE_FLAGS=cloud_backup=true,mother_child=true`
 - **One device (dev/staging):** Dev Config → App feature flags. A tap cycles
   forced on → forced off → back to normal.
 

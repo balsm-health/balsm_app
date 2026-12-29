@@ -117,6 +117,9 @@ class SimPhone {
   /// The account signed in here; [useAccount] changes it.
   String user;
   bool flag = true;
+
+  /// Whether the account has no login on Balsm's server.
+  bool isDeviceOnly = false;
   int _restores = 0;
   bool mayAddProfiles = false;
 
@@ -144,6 +147,7 @@ class SimPhone {
         userId: user,
         allowed: () => flag,
         now: () => now,
+        isDeviceOnly: () async => isDeviceOnly,
         mayAddProfile: (_) async => mayAddProfiles,
         mustAgree: (profile) async => askFirst.contains(profile),
         place: world.hasFiles ? SyncFilePlace(vault: vault, temp: temp) : null,

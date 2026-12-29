@@ -99,6 +99,12 @@ engine must compare the item's real state. The app bundles its own SQLCipher; th
 - **Profile card**: name, date of birth, sex, relationship, group, colour, open/closed, prenatal link. Sent for a
   profile as soon as any of its kinds syncs to a cloud, because the other phone cannot show data without knowing whose
   it is. The screen says so. Date of birth stays inside the encryption like everything else.
+- **Account details** (`account_details`): first and last name, handle, bio, gender, nationality, phone, date of birth
+  and national ID of an account that is only on the patient's phones. They go with the account holder's own card (kind
+  `card`, no switch of its own), never with a family member's. The item is called `self`; the account's id is not sent.
+  An online account's details are kept by Balsm's server: it neither sends its own nor writes any here. What another
+  phone sent it passes on unread, like an item only a newer app knows, or that phone's details would leave the cloud.
+  Removing the row on a phone (going online, removing the account) removes nothing elsewhere.
 - **Family groups** (`member_group`): sent when a family member's profile card is.
 - **The least a dependent item needs**: a pregnancy item takes its pregnancy's row; a half check-in takes only its id
   and time.
@@ -206,8 +212,8 @@ and one answer leaves the other half's question as it was.
 - Each change is stamped with a hybrid logical clock: time, counter, random phone id. A later change that has seen an
   earlier one always sorts after it, even if a phone's clock is wrong.
 - Both clouds return their own time (record or file dates). Changes waiting to be sent are corrected by the difference
-  to the phone's clock, and so are choices and answers made between runs. A stamp that claims to be later than the
-  cloud's own time for that upload is treated as that time, so a phone set to 2030 cannot win forever.
+  to the phone's clock, and so are choices and answers made between runs, never ahead of the cloud's time. A stamp that claims to be later than the
+  cloud's own time for that upload is treated as that time, in items and in choices alike, so a phone set to 2030 cannot win forever.
 - **Changed while building.** Differences under five minutes were to be left alone. A test showed that a phone four
   minutes ahead then wins against an edit made elsewhere after seeing its change, so every difference is corrected.
 
@@ -225,7 +231,8 @@ iPhone to iCloud to another iPhone.
 | Records, prescriptions, care team, profile card | Edit different fields | Both edits kept |
 | | Edit the same field | Newer wins |
 | A medicine | Edit its notes on one, dose on the other | Both kept |
-| | Both change dose or schedule | Newer is used and **the patient is asked**, with both plans in full, also on the medicines screen. Name, dose, schedule, start and end move as one block, so half of each plan is never mixed |
+| | Both change dose or schedule | Newer is used and **the patient is asked**, with both plans in full, also on the medicines screen. Name, dose, schedule, start and end move as one block, so half of each plan is never mixed. Whether a plan had ended is worked out by UTC, the same on every phone |
+| Blood type; date of birth, gender and national ID of a device-only account | Different ones on each phone when they first meet, or changed on both | **The patient is asked.** Until then each phone keeps showing its own, and neither is given the other's. One that was never filled in takes the other without a question. A new phone shows none until the answer |
 | Allergy, condition, emergency contact, medicine | Deleted on one, edited on the other | **Kept**, and the patient is asked. An extra allergy is safer than a missing one |
 | Anything else | Deleted on one, edited on the other | The later action wins |
 | Primary emergency contact | Two after merging | The newer stays primary |
@@ -488,7 +495,8 @@ deleted in the cloud's own settings.
 
 | Second phone | Key comes from |
 |---|---|
-| iPhone, iCloud or Drive | iCloud Keychain, silently; otherwise the password |
+| iPhone, iCloud or Drive, a copy with this account's owner tag | iCloud Keychain, silently; otherwise the password |
+| A copy with another owner tag (a device-only account's other phone) | The password or a code, always, unless this account stored the key here itself |
 | Android, Drive | The password. Block Store hands keys to a phone being set up from a Google backup; we do not count on it between two phones in use |
 | Any, password forgotten | The recovery key, or adding a password on the phone that still works |
 | Any, with the first phone at hand | A code shown there, scanned or typed ([below](#a-code-for-another-phone)) |
@@ -497,7 +505,11 @@ deleted in the cloud's own settings.
   password for backup and sync. The app never stores it, so turning sync on asks for the existing one and checks it.
 - **Everything lost** (all phones, password, recovery key): the synced copy cannot be opened by anyone. While one phone
   works, nothing is lost: "Start sync again with a new key" makes a new set and deletes the old one.
-- **Where the phone keeps it:** in its secure storage, one entry per copy, apart from the backup's. A copy that is
+- **Whose key it is:** two people may share a phone or its Apple or Google account, so a key that lies there proves
+  nothing. The phone notes with each key the tag of the account that stored it, and gives it to no other. The synced
+  entry, and one kept before owners were noted, count only for the account whose tag the copy has. An account that goes
+  online takes its key along.
+- **Where the phone keeps it:** in its secure storage, one entry per copy and account, apart from the backup's. A copy that is
   still to be deleted, and a new password still to be written to it, are remembered there too and tried again, also
   after the account has left the phone.
 - **One at a time:** sync has its own lock file (`own_sync/run.lock`), so the app and the background task never run

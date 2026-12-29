@@ -88,6 +88,7 @@ class Messages_ar extends Messages {
   String get cancel => "إلغاء";
   String get backingUp => "جارٍ النسخ الاحتياطي…";
   String get backupComplete => "اكتمل النسخ الاحتياطي";
+  String get firstPasswordFailed => "تعذّر حفظ كلمة مرور النسخة، لذا بقي النسخ الاحتياطي متوقفًا. حاول مجددًا.";
   String get backupFailed => "لم يكتمل النسخ الاحتياطي.";
   String get replaceTitle => "استبدال نسختك الاحتياطية؟";
   String replaceBody(String date) => "ستُستبدل نسختك الاحتياطية من $date. هل تريد استعادتها بدلًا من ذلك؟";
@@ -237,8 +238,8 @@ class Messages_ar extends Messages {
   String get secondReplaceWarn => "إن كنت لا تزال تستخدم ذلك الجهاز، يتوقف نسخه الاحتياطي هناك.";
   String disconnectLineSecond(String second, String target) =>
       "يستمر النسخ الاحتياطي في $second فقط. تبقى آخر نسخة في $target لكنها لا تتجدد.";
-  String get passwordNotInBoth =>
-      "لم يكتمل تغيير كلمة المرور. تأكد من إمكانية الوصول إلى السحابتين ومن وجود مساحة فيهما، ثم حاول مجددًا.";
+  String get keysOwed =>
+      "تم التغيير في نسختك الاحتياطية. ما زالت نسخة في السحابة تُفتح بكلمة المرور القديمة أو مفتاح الاسترداد القديم. سيحدّثها بلسم في أقرب وقت ممكن.";
   String get moveHere => "نقل النسخة الاحتياطية إلى هنا";
   String moveHereSub(String target) => "هنا فقط، بدلًا من $target.";
   String backUpTo(String target) => "النسخ الاحتياطي إلى $target";
@@ -284,6 +285,7 @@ class Messages_ar extends Messages {
   String get whatsInMeds => "الأدوية ومواعيدها وسجل الجرعات";
   String get whatsInRecords => "السجلات والتحاليل والأشعة والتقارير والوصفات";
   String get whatsInFiles => "كل ملف وصورة أرفقتها";
+  String get whatsInAppPreferences => "تفضيلات التطبيق، مثل اللغة والمظهر";
   String get whatsInPhoneSettings => "إعدادات خاصة بهذا الجهاز، مثل أذونات التنبيهات";
   String get whatsInMaps => "خرائط بلا إنترنت: لا تُنسخ؛ نزّلها من جديد بعد الاسترجاع";
   String get whatsInDeleted => "حين تحذف ملفًا أو حسابًا، يُزال من النسخة أيضًا في النسخ التالي.";
@@ -360,6 +362,12 @@ class Messages_ar extends Messages {
   String get rkDone => "تم";
   String get rkInsteadAndroid => "تفعيل قفل الشاشة بدلًا من ذلك";
   String get rkInsteadIos => "تشغيل سلسلة مفاتيح آي كلاود بدلًا من ذلك";
+  String get rkKeychainTitle => "تشغيل سلسلة مفاتيح آي كلاود";
+  String get rkKeychainHowTo =>
+      "على هذا الجهاز، افتح الإعدادات › اسمك › آي كلاود › كلمات المرور وسلسلة المفاتيح، ثم شغّلها. يُحفظ مفتاح نسختك هناك، وقد لا تحتاج إلى مفتاح الاسترداد.";
+  String get rkScreenLockTitle => "تفعيل قفل الشاشة";
+  String get rkScreenLockHowTo =>
+      "على هذا الجهاز، افتح الإعدادات › الأمان › قفل الشاشة، ثم اختر رقمًا سريًا أو نقشًا أو كلمة مرور. قد تختلف الأسماء على جهازك.";
   String get rkError => "تعذّر إنشاء مفتاح الاسترداد. تحقق من الاتصال وحاول مجددًا.";
   String get keyCardTitle => "نسختك تحتاج قفلًا";
   String get keyCardIos => "سلسلة مفاتيح آي كلاود متوقفة، لذا لا يُحفظ مفتاح النسخة. شغّلها، أو اختر كلمة مرور للنسخة.";
@@ -562,6 +570,8 @@ class Messages_ar extends Messages {
         return backingUp;
       case 'backupComplete':
         return backupComplete;
+      case 'firstPasswordFailed':
+        return firstPasswordFailed;
       case 'backupFailed':
         return backupFailed;
       case 'replaceTitle':
@@ -836,8 +846,8 @@ class Messages_ar extends Messages {
         return secondReplaceWarn;
       case 'disconnectLineSecond':
         return disconnectLineSecond;
-      case 'passwordNotInBoth':
-        return passwordNotInBoth;
+      case 'keysOwed':
+        return keysOwed;
       case 'moveHere':
         return moveHere;
       case 'moveHereSub':
@@ -914,6 +924,8 @@ class Messages_ar extends Messages {
         return whatsInRecords;
       case 'whatsInFiles':
         return whatsInFiles;
+      case 'whatsInAppPreferences':
+        return whatsInAppPreferences;
       case 'whatsInPhoneSettings':
         return whatsInPhoneSettings;
       case 'whatsInMaps':
@@ -1056,6 +1068,14 @@ class Messages_ar extends Messages {
         return rkInsteadAndroid;
       case 'rkInsteadIos':
         return rkInsteadIos;
+      case 'rkKeychainTitle':
+        return rkKeychainTitle;
+      case 'rkKeychainHowTo':
+        return rkKeychainHowTo;
+      case 'rkScreenLockTitle':
+        return rkScreenLockTitle;
+      case 'rkScreenLockHowTo':
+        return rkScreenLockHowTo;
       case 'rkError':
         return rkError;
       case 'keyCardTitle':

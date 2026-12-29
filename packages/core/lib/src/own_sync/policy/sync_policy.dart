@@ -4,16 +4,35 @@ import '../clock/sync_stamp.dart';
 import '../merge/item_state.dart' show canonicalJson;
 import '../model/sync_kind.dart';
 
+/// What only a newer version of Balsm knows: kept and passed on.
+Map<String, Object?> _unknownIn(Map<String, Object?> json, Set<String> known) =>
+    Map.fromEntries(json.entries.where((e) => !known.contains(e.key)));
+
+/// An older version may have dropped some of it from one of the two.
+Map<String, Object?> _joinUnknown(Map<String, Object?> a, Map<String, Object?> b) => {
+      ...a,
+      ...b.map(
+        (k, v) => MapEntry(k, a.containsKey(k) && canonicalJson(a[k]).compareTo(canonicalJson(v)) > 0 ? a[k] : v),
+      ),
+    };
+
 /// "This kind syncs here" or "it does not", and when that was chosen.
 @immutable
 class SyncChoice {
-  const SyncChoice({required this.isOn, required this.scopeId, required this.buckets, required this.at});
+  const SyncChoice({
+    required this.isOn,
+    required this.scopeId,
+    required this.buckets,
+    required this.at,
+    this.unknown = const {},
+  });
 
   factory SyncChoice.fromJson(Map<String, Object?> json) => SyncChoice(
         isOn: json['on']! as bool,
         scopeId: json['id']! as String,
         buckets: json['b']! as int,
         at: SyncStamp.parse(json['at']! as String),
+        unknown: _unknownIn(json, const {'on', 'id', 'b', 'at'}),
       );
 
   final bool isOn;
@@ -23,37 +42,65 @@ class SyncChoice {
   final String scopeId;
   final int buckets;
   final SyncStamp at;
+  final Map<String, Object?> unknown;
+
+  SyncChoice clampedTo(DateTime ceiling) => _copy(at: at.clampedTo(ceiling));
+
+  SyncChoice _copy({SyncStamp? at, Map<String, Object?>? unknown}) => SyncChoice(
+        isOn: isOn,
+        scopeId: scopeId,
+        buckets: buckets,
+        at: at ?? this.at,
+        unknown: unknown ?? this.unknown,
+      );
 
   /// The later choice; when two were made at the same moment, "off".
   static SyncChoice later(SyncChoice a, SyncChoice b) {
+    final chosen = _later(a, b);
+    return a.at == b.at ? chosen._copy(unknown: _joinUnknown(a.unknown, b.unknown)) : chosen;
+  }
+
+  static SyncChoice _later(SyncChoice a, SyncChoice b) {
     final sameMoment = a.at.ms == b.at.ms && a.at.counter == b.at.counter;
     if (sameMoment && a.isOn != b.isOn) return a.isOn ? b : a;
     return a.at >= b.at ? a : b;
   }
 
-  Map<String, Object?> toJson() => {'on': isOn, 'id': scopeId, 'b': buckets, 'at': at.encode()};
+  Map<String, Object?> toJson() => {...unknown, 'on': isOn, 'id': scopeId, 'b': buckets, 'at': at.encode()};
 }
 
 /// A profile's own choice for a kind; [choice] null means it was given up
 /// ("Use the same as all profiles").
 @immutable
 class SyncOwnChoice {
-  const SyncOwnChoice({required this.at, this.choice});
+  const SyncOwnChoice({required this.at, this.choice, this.unknown = const {}});
 
   final SyncStamp at;
   final SyncChoice? choice;
+  final Map<String, Object?> unknown;
 
-  static SyncOwnChoice later(SyncOwnChoice a, SyncOwnChoice b) => switch ((a.choice, b.choice)) {
-        (final x?, final y?) => SyncChoice.later(x, y) == x ? a : b,
-        _ => a.at >= b.at ? a : b,
-      };
+  SyncOwnChoice clampedTo(DateTime ceiling) =>
+      SyncOwnChoice(at: at.clampedTo(ceiling), choice: choice?.clampedTo(ceiling), unknown: unknown);
+
+  static SyncOwnChoice later(SyncOwnChoice a, SyncOwnChoice b) {
+    final (chosen, choice) = switch ((a.choice, b.choice)) {
+      (final x?, final y?) => (SyncChoice._later(x, y) == x ? a : b, SyncChoice.later(x, y)),
+      _ when a.at >= b.at => (a, a.choice),
+      _ => (b, b.choice),
+    };
+    return SyncOwnChoice(
+      at: chosen.at,
+      choice: choice,
+      unknown: a.at == b.at ? _joinUnknown(a.unknown, b.unknown) : chosen.unknown,
+    );
+  }
 }
 
 /// A switch with the time it was last set. When two phones set it at the same
 /// moment, "off" wins.
 @immutable
 class SyncSwitch {
-  const SyncSwitch({required this.isOn, required this.at, this.hasAgreed = false});
+  const SyncSwitch({required this.isOn, required this.at, this.hasAgreed = false, this.unknown = const {}});
 
   final bool isOn;
   final SyncStamp at;
@@ -61,11 +108,22 @@ class SyncSwitch {
   /// Of a member: the patient said on one of their phones that this person,
   /// an adult, agrees. Asked once, so it stays whatever the switch says.
   final bool hasAgreed;
+  final Map<String, Object?> unknown;
 
-  SyncSwitch get agreed => hasAgreed ? this : SyncSwitch(isOn: isOn, at: at, hasAgreed: true);
+  SyncSwitch get agreed => hasAgreed ? this : _copy(hasAgreed: true);
+
+  SyncSwitch clampedTo(DateTime ceiling) => _copy(at: at.clampedTo(ceiling));
+
+  SyncSwitch _copy({SyncStamp? at, bool? hasAgreed, Map<String, Object?>? unknown}) => SyncSwitch(
+        isOn: isOn,
+        at: at ?? this.at,
+        hasAgreed: hasAgreed ?? this.hasAgreed,
+        unknown: unknown ?? this.unknown,
+      );
 
   static SyncSwitch later(SyncSwitch a, SyncSwitch b) {
-    final later = _later(a, b);
+    final chosen = _later(a, b);
+    final later = a.at == b.at ? chosen._copy(unknown: _joinUnknown(a.unknown, b.unknown)) : chosen;
     return a.hasAgreed || b.hasAgreed ? later.agreed : later;
   }
 
@@ -122,6 +180,7 @@ class SyncPolicy {
     required this.members,
     required this.newProfiles,
     required this.retired,
+    this.unknown = const {},
   });
 
   /// An empty list for a new synced copy: nothing syncs.
@@ -142,6 +201,7 @@ class SyncPolicy {
         members: _object(json['who']).map((k, v) => MapEntry(k, _switchFrom(v))),
         newProfiles: json['new'] == null ? null : _switchFrom(json['new']),
         retired: _object(json['past']).map((k, v) => MapEntry(k, _object(v))),
+        unknown: _unknownIn(json, const {'base', 'all', 'own', 'who', 'new', 'past'}),
       );
 
   /// Names the scopes of data that is no choice by itself (profile cards and
@@ -163,6 +223,18 @@ class SyncPolicy {
   /// Scopes no longer in use, so leftovers can be told from another phone's
   /// new data: scope id to its kind and bucket count.
   final Map<String, Map<String, Object?>> retired;
+
+  /// What only a newer version of Balsm knows.
+  final Map<String, Object?> unknown;
+
+  /// These choices, none of them made later than [ceiling]: a phone whose
+  /// clock is ahead must not win forever.
+  SyncPolicy clampedTo(DateTime ceiling) => _copy(
+        defaults: defaults.map((k, c) => MapEntry(k, c.clampedTo(ceiling))),
+        own: own.map((p, kinds) => MapEntry(p, kinds.map((k, c) => MapEntry(k, c.clampedTo(ceiling))))),
+        members: members.map((p, m) => MapEntry(p, m.clampedTo(ceiling))),
+        newProfiles: newProfiles?.clampedTo(ceiling),
+      );
 
   bool get addsNewProfiles => newProfiles?.isOn ?? false;
 
@@ -249,6 +321,7 @@ class SyncPolicy {
           scopeId: isOn ? newId() : old?.scopeId ?? newId(),
           buckets: old != null && !isOn ? old.buckets : kind.buckets,
           at: _stamp(at, phone, old?.at),
+          unknown: old?.unknown ?? const {},
         ),
       },
       retired: isOn && old != null ? {...retired, ..._retire(kind.name, old)} : null,
@@ -278,7 +351,9 @@ class SyncPolicy {
           scopeId: keep || !isOn && before != null ? before!.scopeId : newId(),
           buckets: before != null && (keep || !isOn) ? before.buckets : kind.buckets,
           at: _stamp(at, phone, old?.at),
+          unknown: old?.choice?.unknown ?? const {},
         ),
+        unknown: old?.unknown ?? const {},
       ),
       retiring: old?.choice,
     );
@@ -291,7 +366,7 @@ class SyncPolicy {
     return _withOwn(
       profile,
       kind.name,
-      SyncOwnChoice(at: _stamp(at, phone, old!.at)),
+      SyncOwnChoice(at: _stamp(at, phone, old!.at), unknown: old.unknown),
       retiring: old.choice,
     );
   }
@@ -306,6 +381,7 @@ class SyncPolicy {
           isOn: isOn,
           at: _stamp(at, phone, old?.at),
           hasAgreed: old?.hasAgreed ?? false,
+          unknown: old?.unknown ?? const {},
         ),
       },
     );
@@ -315,8 +391,10 @@ class SyncPolicy {
   SyncPolicy withAgreed(Set<String> profiles) =>
       _copy(members: members.map((p, m) => MapEntry(p, profiles.contains(p) ? m.agreed : m)));
 
-  SyncPolicy withNewProfiles({required bool isOn, required DateTime at, required String phone}) =>
-      _copy(newProfiles: SyncSwitch(isOn: isOn, at: _stamp(at, phone, newProfiles?.at)));
+  SyncPolicy withNewProfiles({required bool isOn, required DateTime at, required String phone}) => _copy(
+        newProfiles:
+            SyncSwitch(isOn: isOn, at: _stamp(at, phone, newProfiles?.at), unknown: newProfiles?.unknown ?? const {}),
+      );
 
   SyncPolicy _withOwn(String profile, String kind, SyncOwnChoice choice, {SyncChoice? retiring}) => _copy(
         own: {
@@ -350,6 +428,7 @@ class SyncPolicy {
         (final a, final b) => a ?? b,
       },
       retired: {...retired, ...other.retired},
+      unknown: _joinUnknown(unknown, other.unknown),
     );
     final used = joined._scopeIds.keys.toSet();
     final lost = {..._scopeIds, ...other._scopeIds, ...joined.retired};
@@ -377,9 +456,11 @@ class SyncPolicy {
         members: members ?? this.members,
         newProfiles: newProfiles ?? this.newProfiles,
         retired: retired ?? this.retired,
+        unknown: unknown,
       );
 
   Map<String, Object?> toJson() => {
+        ...unknown,
         'base': baseScope,
         'all': defaults.map((k, v) => MapEntry(k, v.toJson())),
         'own': own.map((p, k) => MapEntry(p, k.map((k, v) => MapEntry(k, _ownJson(v))))),
@@ -389,14 +470,16 @@ class SyncPolicy {
       };
 
   static Map<String, Object?> _ownJson(SyncOwnChoice c) =>
-      {'at': c.at.encode(), if (c.choice != null) 'c': c.choice!.toJson()};
+      {...c.unknown, 'at': c.at.encode(), if (c.choice != null) 'c': c.choice!.toJson()};
 
   static SyncOwnChoice _ownFrom(Object? json) => SyncOwnChoice(
         at: SyncStamp.parse(_object(json)['at']! as String),
         choice: _object(json)['c'] == null ? null : SyncChoice.fromJson(_object(_object(json)['c'])),
+        unknown: _unknownIn(_object(json), const {'at', 'c'}),
       );
 
   static Map<String, Object?> _switchJson(SyncSwitch s) => {
+        ...s.unknown,
         'on': s.isOn,
         'at': s.at.encode(),
         if (s.hasAgreed) 'ok': true,
@@ -406,6 +489,7 @@ class SyncPolicy {
         isOn: _object(json)['on']! as bool,
         at: SyncStamp.parse(_object(json)['at']! as String),
         hasAgreed: _object(json)['ok'] as bool? ?? false,
+        unknown: _unknownIn(_object(json), const {'on', 'at', 'ok'}),
       );
 
   static Map<String, Object?> _object(Object? json) => (json ?? const <String, Object?>{}) as Map<String, Object?>;

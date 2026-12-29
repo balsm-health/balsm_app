@@ -41,9 +41,9 @@ class SyncBody {
       state.isWithdrawn ? ItemState(deleted: state.deleted, withdrawn: state.withdrawn) : state;
 
   /// Throws [SyncTooNewException] for a format this app must not touch.
-  static SyncPolicy policyFrom(Map<String, Object?> body) => _reading(body, () {
-        return SyncPolicy.fromJson(body['policy']! as Map<String, Object?>);
-      });
+  /// No choice counts as made later than [writtenAt], when it was uploaded.
+  static SyncPolicy policyFrom(Map<String, Object?> body, {required DateTime writtenAt}) =>
+      _reading(body, () => SyncPolicy.fromJson(body['policy']! as Map<String, Object?>).clampedTo(writtenAt));
 
   /// Throws [SyncTooNewException] for a format this app must not touch.
   static List<StoredItem> itemsFrom(Map<String, Object?> body, {required DateTime writtenAt}) => _reading(

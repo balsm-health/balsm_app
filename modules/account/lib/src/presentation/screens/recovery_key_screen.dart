@@ -107,6 +107,29 @@ class _RecoveryKeyScreenState extends ConsumerState<RecoveryKeyScreen> {
     if (mounted) _copied.value = true;
   }
 
+  /// How to turn on the screen lock / iCloud Keychain: neither setting can be
+  /// opened from here, so it says where it is.
+  Future<void> _showInstead(Messages m, {required bool android}) => showAppSheet<void>(
+        context,
+        name: 'backup/recovery_key_instead',
+        builder: (ctx) => BackupSheetFrame(
+          title: android ? m.rkScreenLockTitle : m.rkKeychainTitle,
+          closeLabel: m.close,
+          children: [
+            BackupIconLine(
+              icon: android ? LucideIcons.lockKeyhole : LucideIcons.keyRound,
+              text: android ? m.rkScreenLockHowTo : m.rkKeychainHowTo,
+            ),
+            const SizedBox(height: 10),
+            Semantics(
+              identifier: 'recoveryKey.insteadDone',
+              container: true,
+              child: PButton(m.gotIt, block: true, onTap: () => Navigator.pop(ctx)),
+            ),
+          ],
+        ),
+      );
+
   Future<void> _done(Messages m) async {
     if (_saving.value) return;
     _saving.value = true;
@@ -204,7 +227,7 @@ class _RecoveryKeyScreenState extends ConsumerState<RecoveryKeyScreen> {
                           android ? m.rkInsteadAndroid : m.rkInsteadIos,
                           block: true,
                           variant: BtnVariant.ghost,
-                          onTap: () => Navigator.maybePop(context),
+                          onTap: () => unawaited(_showInstead(m, android: android)),
                         ),
                       ),
                     ],

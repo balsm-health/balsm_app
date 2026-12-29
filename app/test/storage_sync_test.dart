@@ -172,7 +172,8 @@ void main() {
       await tester.tap(find.byType(DataLocPill));
       await tester.pumpAndSettle();
       expect(find.text(st.store_where), findsOne);
-      expect(find.text(st.loc_off_sub), findsOne);
+      // Backup is not offered here (its flag is off), so it is not called off.
+      expect(find.text(st.loc_off_sub), findsNothing);
     });
 
     testWidgets('in Arabic: the icon before the words, reading right to left', (tester) async {

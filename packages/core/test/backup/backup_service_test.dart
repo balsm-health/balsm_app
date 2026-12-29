@@ -44,6 +44,8 @@ class _FakeEngine implements BackupEngine {
     bool beforeRestore = false,
     int? keepGeneration,
     bool keepHistory = false,
+    bool isSecond = false,
+    bool keysChanged = false,
   }) async {
     if (beforeRestore) beforeRestoreRuns++;
     kept = keepGeneration;
@@ -134,7 +136,10 @@ class _FakeEngine implements BackupEngine {
       madeKeys == 0 ? null : (at: DateTime.utc(2026, 12, 8), applied: recoveryApplied);
 
   @override
-  Future<void> revokeRecoveryKey() async => recoveryRevokes++;
+  Future<bool> revokeRecoveryKey() async {
+    recoveryRevokes++;
+    return true;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

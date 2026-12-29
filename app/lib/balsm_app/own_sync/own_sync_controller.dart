@@ -91,8 +91,14 @@ class OwnSyncController extends Notifier<OwnSync> {
       return const OwnSync();
     }
     final db = ref.watch(appDatabaseProvider);
-    final engine =
-        ownSyncEngineFor(db, userId: userId, allowed: () => ownSyncOn(flags), files: ports.filePlace, now: ports.now);
+    final engine = ownSyncEngineFor(
+      db,
+      userId: userId,
+      allowed: () => ownSyncOn(flags),
+      files: ports.filePlace,
+      now: ports.now,
+      storage: ports.tokens,
+    );
     final work = _work = _Work(OwnSyncRunner(db: db, engine: engine, ports: ports, userId: userId), db);
     ref.onDispose(() => work.isEnded = true);
     scheduleMicrotask(() => _quietly(refresh));
@@ -262,7 +268,7 @@ class OwnSyncController extends Notifier<OwnSync> {
   /// The key of [copy] when this phone can already open it; null when the
   /// password has to be asked for.
   Future<SyncKeys?> keysOf(FoundCopy copy) async {
-    final keys = await _mustWork.ports.vault.read(copy.setId);
+    final keys = await _mustWork.runner.keys.ofFound(copy);
     return keys != null && (await copy.header?.isOpenedBy(keys) ?? false) ? keys : null;
   }
 
@@ -315,7 +321,7 @@ class OwnSyncController extends Notifier<OwnSync> {
           choices: choices,
           replaces: former != null,
           keep: (setId, keys, account) async {
-            await work.ports.vault.write(setId, keys);
+            await work.runner.keys.keep(setId, keys);
             await work.owed.keepOwner(setId, ownerTag);
             // Both, wherever this breaks off: the one that is in use after it
             // stays, and the other goes. A former one that was never found
@@ -357,7 +363,7 @@ class OwnSyncController extends Notifier<OwnSync> {
   Future<void> join(StorageTarget cloud, FoundCopy copy, SyncKeys keys, {bool waits = true}) async {
     await _working(cloud, (work, watch) async {
       await work.engine.agree(SyncPolicy.selfProfile);
-      await work.ports.vault.write(copy.setId, keys);
+      await work.runner.keys.keep(copy.setId, keys);
       await work.owed.keepOwner(copy.setId, await backupOwnerTag(work.runner.userId));
       await work.engine.join(cloud: cloud.id, setId: copy.setId, account: copy.account, watch: watch);
       await work.ports.prefs.setJoined(copy.setId);
@@ -369,7 +375,7 @@ class OwnSyncController extends Notifier<OwnSync> {
 
   /// This phone lost the key, or never had it: [keys] opened the copy.
   Future<void> unlock(StorageTarget cloud, SyncKeys keys) async {
-    await _mustWork.ports.vault.write(state.clouds[cloud]!.setId, keys);
+    await _mustWork.runner.keys.keep(state.clouds[cloud]!.setId, keys);
     await syncOnWifi();
   }
 
@@ -377,7 +383,7 @@ class OwnSyncController extends Notifier<OwnSync> {
   /// [kJoinCodeLasts]. Waits for a sync under way.
   Future<JoinCode> offerJoin(StorageTarget cloud) => _alone(() async {
         final work = _mustWork;
-        final keys = await work.ports.vault.read(state.clouds[cloud]!.setId);
+        final keys = await work.runner.keysIn(cloud, state.clouds[cloud]!.setId);
         if (keys == null) throw const SyncWrongKeyException();
         return work.runner.alone(
           () => work.runner.withStore(
@@ -583,7 +589,7 @@ class OwnSyncController extends Notifier<OwnSync> {
     required String setId,
     required Set<SyncKind> kinds,
   }) async {
-    final keys = await work.ports.vault.read(setId);
+    final keys = await work.runner.keysIn(cloud, setId);
     if (keys == null) return false;
     try {
       final look = await work.runner.withStore(
@@ -798,7 +804,7 @@ class OwnSyncController extends Notifier<OwnSync> {
   Future<void> _checkFiles(StorageTarget cloud, {bool isAllRead = true}) async {
     final work = _mustWork;
     final copies = (await work.runner.copies()).values;
-    final keys = await Future.wait(copies.map((c) async => (c.cloud.id, await work.ports.vault.read(c.setId))));
+    final keys = await Future.wait(copies.map((c) async => (c.cloud.id, await work.runner.keysIn(c.cloud, c.setId))));
     final files = await work.engine.filesOnlyIn(
       cloud.id,
       keys: {
@@ -818,7 +824,7 @@ class OwnSyncController extends Notifier<OwnSync> {
     final setId = state.clouds[cloud]?.setId;
     await _dropMovesTo(cloud);
     await _alone(() => work.engine.stopHere(cloud.id));
-    if (setId != null) await work.owed.leave(setId);
+    if (setId != null) await work.owed.leave(setId, owner: await backupOwnerTag(work.runner.userId));
     await _ended(work);
   }
 
@@ -882,7 +888,10 @@ class OwnSyncController extends Notifier<OwnSync> {
         if (work == null) return;
         await Future.forEach(
           (await work.runner.copies()).values,
-          (copy) => work.owed.changePassword(copy.setId, password),
+          (copy) async {
+            final keys = await work.runner.keysIn(copy.cloud, copy.setId);
+            if (keys != null) await work.owed.changePassword(copy.setId, keys, password);
+          },
         );
         unawaited(syncQuietly());
       });
@@ -913,7 +922,14 @@ Future<void> endOwnSyncOf(
   required OwnSyncPorts ports,
   required bool deletesCopies,
 }) async {
-  final engine = ownSyncEngineFor(db, userId: userId, allowed: () => false, files: ports.filePlace, now: ports.now);
+  final engine = ownSyncEngineFor(
+    db,
+    userId: userId,
+    allowed: () => false,
+    files: ports.filePlace,
+    now: ports.now,
+    storage: ports.tokens,
+  );
   final runner = OwnSyncRunner(db: db, engine: engine, ports: ports, userId: userId);
   final copies = await runner.copies();
   if (copies.isEmpty) return;
@@ -939,8 +955,10 @@ Future<void> endOwnSyncOf(
   await OwnSyncMoves(ports.tokens, userId).keep(const []);
   await ports.prefs.setOn(false);
   await ports.onSwitched();
+  final owner = await backupOwnerTag(userId);
   await Future.forEach(
     copies.values,
-    (copy) => deletesCopies ? owed.forget(copy.setId, everywhere: true) : owed.leave(copy.setId),
+    (copy) =>
+        deletesCopies ? owed.forget(copy.setId, owner: owner, everywhere: true) : owed.leave(copy.setId, owner: owner),
   );
 }

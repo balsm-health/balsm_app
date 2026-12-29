@@ -810,7 +810,7 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
     final (title, help, cta) = switch (s.authIntent) {
       AuthIntent.signUp => (a.signup_title, a.signup_help, a.signup_send),
       AuthIntent.signIn => (a.signin_title, a.signin_help, busy ? a.pw_signing_in : a.pw_signin),
-      AuthIntent.deviceOnly => (a.device_title, a.device_help, a.device_create),
+      AuthIntent.deviceOnly => (a.device_title, s.deviceAccountText, a.device_create),
     };
     // Pinned under the form as designed; at large text it scrolls with the
     // form instead, or it would cover most of a small phone's screen.

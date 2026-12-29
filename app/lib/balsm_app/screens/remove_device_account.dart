@@ -72,7 +72,8 @@ enum _GuardChoice { restore, remove }
 /// here (false). "Erase this phone and start fresh" goes ahead.
 ///
 /// Either way, going ahead pauses automatic backups first, so the emptied
-/// phone never overwrites the backup; if the pause fails nothing is removed.
+/// phone never overwrites the backup; if the pause fails nothing is removed,
+/// and a message says so.
 /// No backup: true, nothing asked.
 Future<bool> guardRemovalWithBackup(
   BuildContext context,
@@ -80,6 +81,8 @@ Future<bool> guardRemovalWithBackup(
   Future<void> Function(RestoreExit? exit)? onLockedRestore,
 }) async {
   final s = AppScope.of(context);
+  final rootNav = Navigator.of(context, rootNavigator: true);
+  final messenger = ScaffoldMessenger.maybeOf(context);
   final lookup = _backupOnRecord(ref);
   // The backup card's date and size come from the account module's copy,
   // whose Arabic is a deferred library: load it while the spinner shows.
@@ -91,11 +94,15 @@ Future<bool> guardRemovalWithBackup(
     context: context,
     barrierDismissible: false,
     routeSettings: const RouteSettings(name: 'auth/remove_device_checking_backup'),
-    builder: (_) => const PopScope(canPop: false, child: Center(child: CircularProgressIndicator())),
+    builder: (_) => const PopScope(canPop: false, child: _CheckingBackup()),
   );
   final backup = await lookup;
-  await copy;
-  if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
+  try {
+    await copy;
+  } on Object {
+    // The card's date and size fall back to English.
+  }
+  if (rootNav.mounted) rootNav.pop();
   await checking;
   if (backup == null) return true;
   if (!context.mounted) return false;
@@ -145,6 +152,7 @@ Future<bool> guardRemovalWithBackup(
       } on Object {
         // Without the pause the next backup could replace the patient's
         // backup with an empty phone: do not remove.
+        messenger?.showSnackBar(SnackBar(content: Text(s.strings.restore.guard_pause_failed)));
         return false;
       }
       return true;
@@ -222,6 +230,21 @@ void lockDeviceAccount(PatientAppState s) {
   s
     ..setTab(AppTab.home)
     ..go(AppRoutes.unlock);
+}
+
+/// The spinner while this phone's backup is looked for.
+class _CheckingBackup extends StatelessWidget {
+  const _CheckingBackup();
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Semantics(
+          container: true,
+          liveRegion: true,
+          label: AppScope.of(context).strings.common.loading,
+          child: const CircularProgressIndicator(),
+        ),
+      );
 }
 
 /// Pops `true` only on the explicit destructive button.

@@ -25,7 +25,7 @@ class OwnSyncOwed {
 
   static const _toDelete = 'balsm.own_sync.to_delete';
   static const _password = 'balsm.own_sync.password.';
-  static const _owner = 'balsm.own_sync.owner.';
+  static const _owner = OwnSyncPorts.ownerEntry;
 
   /// Copies of an account that is gone, that a new one took the place of, or
   /// that never came into use.
@@ -126,14 +126,16 @@ class OwnSyncOwed {
   Future<void> _cancel(String setId) async => _keepNotes((await _notes()).where((n) => n.copy.setId != setId));
 
   /// "Stop on this phone": the copy stays, whatever was noted before.
-  Future<void> leave(String setId, {bool everywhere = false}) async {
+  Future<void> leave(String setId, {String? owner, bool everywhere = false}) async {
     await _cancel(setId);
-    await forget(setId, everywhere: everywhere);
+    await forget(setId, owner: owner, everywhere: everywhere);
   }
 
-  /// This phone stops using the copy [setId].
-  Future<void> forget(String setId, {required bool everywhere}) async {
-    await _ports.vault.delete(setId, everywhere: everywhere);
+  /// This phone stops using the copy [setId]. [owner]: the tag of the account
+  /// that does; else the one that was noted.
+  Future<void> forget(String setId, {required bool everywhere, String? owner}) async {
+    final noted = await _ports.ownerOf(setId);
+    await Future.forEach({owner, noted}, (tag) => _ports.vault.delete(setId, owner: tag, everywhere: everywhere));
     await _ports.prefs.forget(setId);
     await Future.forEach(const [_password, _owner], (key) => _ports.tokens.deleteToken('$key$setId'));
   }
@@ -143,9 +145,7 @@ class OwnSyncOwed {
 
   /// [password] opens the copy from the next run on. Only the wrapped key is
   /// kept until then, never the password.
-  Future<void> changePassword(String setId, String password) async {
-    final keys = await _ports.vault.read(setId);
-    if (keys == null) return;
+  Future<void> changePassword(String setId, SyncKeys keys, String password) async {
     await _ports.tokens.writeToken(
       '$_password$setId',
       jsonEncode((await wrapMaster(keys.master, password)).toJson()),
@@ -162,7 +162,7 @@ class OwnSyncOwed {
     required String ownerTag,
   }) async {
     final password = await _ports.tokens.readToken('$_password$setId');
-    final owner = await _ports.tokens.readToken('$_owner$setId');
+    final owner = await _ports.ownerOf(setId);
     if (password == null && owner == ownerTag) return;
     await engine.updateHeader(
       cloud: cloud,

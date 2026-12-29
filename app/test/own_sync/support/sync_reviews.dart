@@ -37,6 +37,20 @@ const SyncReview birthReview = SyncReview(
   },
 );
 
+/// The gender of a device-only account.
+const SyncReview genderReview = SyncReview(
+  key: (entity: 'account_details', itemId: 'self'),
+  kind: 'card',
+  profile: SyncPolicy.selfProfile,
+  deletedAt: null,
+  versions: {
+    'gender': [
+      ReviewVersion(stamp: SyncStamp(1, 0, 'a'), value: {'gender': 'female'}, isInUse: true),
+      ReviewVersion(stamp: SyncStamp(1, 0, 'b'), value: {'gender': 'male'}, isInUse: false),
+    ],
+  },
+);
+
 const SyncReview differingReview = SyncReview(
   key: (entity: 'allergy', itemId: 'x'),
   kind: 'medical',

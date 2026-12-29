@@ -81,6 +81,10 @@ void main() {
     events = [];
     bus.events.listen(events.add);
     db = _Db();
+    await db.customStatement(
+      'CREATE TABLE account_details (user_id TEXT PRIMARY KEY, first_name TEXT, last_name TEXT, handle TEXT, bio TEXT, '
+      'gender TEXT, nationality TEXT, phone TEXT, date_of_birth TEXT, national_id TEXT, updated_at INTEGER)',
+    );
     await db.customStatement('CREATE TABLE prescription (id TEXT, user_id TEXT)');
     when(() => offline.markOnline()).thenAnswer((_) async {});
     when(() => offline.clearPlainPassword()).thenAnswer((_) async {});
@@ -96,7 +100,7 @@ void main() {
       storage: storage,
       eventBus: bus,
       countryCode: () => 'EG',
-      profile: AccountProfileUseCase(accountApi, storage),
+      profile: AccountProfileUseCase(accountApi, storage, DriftAccountDetails(db)),
     );
   });
 

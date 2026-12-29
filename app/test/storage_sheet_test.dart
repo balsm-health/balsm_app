@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:account/account.dart' show accountMessagesOf;
 import 'package:app/balsm_app/app_state.dart';
 import 'package:app/balsm_app/flags.dart';
@@ -197,6 +199,94 @@ void main() {
     await tester.tap(find.bySemanticsIdentifier('backup.passwordSave'));
     await frames(tester);
   }
+
+  group('a backup in both clouds', () {
+    Future<PatientAppState> bothOn() async {
+      final s = stateWith();
+      await s.backup.setTarget(BackupTarget.icloud);
+      await s.backup.setEnabled(true);
+      await s.backup.setSecond(BackupTarget.drive);
+      return s;
+    }
+
+    Future<PatientAppState> openWhere(WidgetTester tester, SyncStatus second) async {
+      final s = await bothOn();
+      final c = await pumpApp(
+        tester,
+        s,
+        const Scaffold(body: Center(child: DataLocPill(category: DataCategory.meds))),
+        platform: TargetPlatform.iOS,
+      );
+      c.read(syncStatusProvider.notifier).set(SyncState.synced, lastSyncedAt: DateTime.now());
+      c.read(secondBackupStatusProvider.notifier).current = second;
+      await frames(tester);
+      await tester.tap(find.byType(DataLocPill));
+      await frames(tester);
+      return s;
+    }
+
+    for (final (name, status, says) in <(String, SyncStatus, String Function(StorageStrings))>[
+      ('current', SyncStatus(state: SyncState.synced, lastSyncedAt: _yesterday), (st) => st.store_backed_here),
+      ('not made yet', const SyncStatus(), (st) => st.store_pending_here),
+      ('signed out', _signedOut, (st) => st.store_stopped_here),
+    ]) {
+      testWidgets("Where it's stored says how the second one stands: $name", (tester) async {
+        final s = await openWhere(tester, status);
+        final row = tester.getSemantics(find.bySemanticsIdentifier('storage.in.gdrive'));
+        expect(row.label, '${st(s).store_gdrive}, ${says(st(s))}');
+        debugDefaultTargetPlatformOverride = null;
+      });
+    }
+
+    testWidgets("Where it's stored: no Connect on the second one", (tester) async {
+      await openWhere(tester, const SyncStatus());
+      expect(find.bySemanticsIdentifier('storage.in.gdrive.connect'), findsNothing);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('the storage sheet names the second cloud in its own status', (tester) async {
+      final c = await openSheet(tester, await bothOn(), platform: TargetPlatform.iOS);
+      c.read(secondBackupStatusProvider.notifier).current = _signedOut;
+      await frames(tester);
+      expect(find.text(m.statusSignedOut(m.targetDrive)), findsOneWidget);
+      debugDefaultTargetPlatformOverride = null;
+    });
+  });
+
+  testWidgets('Connecting is announced', (tester) async {
+    final handle = tester.ensureSemantics();
+    final mobileData = Completer<bool>();
+    when(() => service.wouldUseMobileData()).thenAnswer((_) => mobileData.future);
+    final s = stateWith();
+    await openSheet(tester, s, platform: TargetPlatform.iOS);
+    await connect(tester, StorageTarget.icloud);
+    await tester.tap(find.bySemanticsIdentifier('backup.protectTurnOn'));
+    await frames(tester);
+    expect(
+      tester.getSemantics(find.text(st(s).store_connecting(st(s).store_icloud))),
+      isSemantics(isLiveRegion: true),
+    );
+    mobileData.complete(false);
+    await frames(tester);
+    debugDefaultTargetPlatformOverride = null;
+    handle.dispose();
+  });
+
+  testWidgets('Connect is spoken with its cloud', (tester) async {
+    final handle = tester.ensureSemantics();
+    final s = stateWith();
+    await openSheet(tester, s);
+    expect(
+      tester.getSemantics(find.bySemanticsIdentifier('storage.connect.gdrive')),
+      isSemantics(label: '${st(s).store_connect} ${st(s).store_gdrive}', isButton: true, hasTapAction: true),
+    );
+    debugDefaultTargetPlatformOverride = null;
+    handle.dispose();
+  });
+
+  test('with backup not offered nothing says it is off', () {
+    expect(notBackedUpLine(stateWith(backupFlag: false), const SyncStatus()), isNull);
+  });
 
   group('availability', () {
     test('the device always can; iCloud needs the flag and an iPhone; Drive needs the flag', () {

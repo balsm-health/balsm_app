@@ -2,7 +2,14 @@ import 'dart:async';
 
 import 'package:account/account.dart' show BackupActions, accountMessagesOf, accountStrings, backupStatusLine;
 import 'package:core/core.dart'
-    show BackupService, BackupTarget, SyncState, SyncStatus, currentProfileIdProvider, syncStatusProvider;
+    show
+        BackupService,
+        BackupTarget,
+        SyncState,
+        SyncStatus,
+        currentProfileIdProvider,
+        secondBackupStatusProvider,
+        syncStatusProvider;
 import 'package:core/own_sync.dart' show OwnSyncState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -38,9 +45,10 @@ String? signedOutLine(PatientAppState s, SyncStatus status) {
 
 /// Why nothing of this device's is being backed up: off, paused, held by
 /// another device, or signed out of the cloud. Null while it is backed up or
-/// will be in the next backup.
+/// will be in the next backup, and where backup is not offered at all: it
+/// cannot be turned on, so it is not called off.
 String? notBackedUpLine(PatientAppState s, SyncStatus status) {
-  if (dataLocFor(s, status) != DataLoc.phone) return null;
+  if (!s.backup.featureOn || dataLocFor(s, status) != DataLoc.phone) return null;
   final st = s.strings.storage;
   return switch (status.state) {
     SyncState.paused when s.backup.active => st.loc_paused_sub,
@@ -292,7 +300,7 @@ class CategorySyncBody extends ConsumerWidget {
                 sub: st.store_this_device_sub,
                 trailing: const Icon(LucideIcons.lock, size: 16, color: AppColors.textSecondary),
               ),
-              ...clouds.map((t) => _cloudRow(context, ref, t, loc)),
+              ...clouds.map((t) => _cloudRow(context, ref, t, status)),
             ],
           ),
         ),
@@ -327,9 +335,10 @@ class CategorySyncBody extends ConsumerWidget {
     );
   }
 
-  /// A cloud: the one the backup is in (its row opens the backup's settings),
+  /// A cloud: one a backup is in, the main or the second, each with its own
+  /// state (its row opens the backup's settings),
   /// one it can go to, or Balsm Cloud, which only mirrors the care team today.
-  Widget _cloudRow(BuildContext context, WidgetRef ref, StorageTarget t, DataLoc loc) {
+  Widget _cloudRow(BuildContext context, WidgetRef ref, StorageTarget t, SyncStatus status) {
     final st = s.strings.storage;
     final target = t.toBackupTarget();
     if (target == null) {
@@ -344,7 +353,9 @@ class CategorySyncBody extends ConsumerWidget {
         soon: !mirrored,
       );
     }
-    final here = s.backup.active && s.backup.target == target;
+    final isSecond = s.backup.active && s.backup.second == target;
+    final here = isSecond || s.backup.active && s.backup.target == target;
+    final loc = dataLocFor(s, isSecond ? ref.watch(secondBackupStatusProvider) : status);
     return _StoredInRow(
       s: s,
       id: t.id,

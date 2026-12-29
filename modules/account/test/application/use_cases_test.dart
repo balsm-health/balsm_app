@@ -2,6 +2,7 @@ import 'package:account/account.dart';
 import 'package:account/src/presentation/failure_text.dart';
 import 'package:balsm_api/balsm_api.dart';
 import 'package:core/core.dart';
+import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,6 +42,8 @@ void main() {
   late _Api api;
   late FakeSecureStorage storage;
   late AccountProfileUseCase profile;
+  late AppDatabase db;
+  late DriftAccountDetails details;
 
   setUpAll(() {
     registerFallbackValue(const UpdateProfileRequest());
@@ -49,10 +52,14 @@ void main() {
     registerFallbackValue(const ClaimHandleRequest(handle: 'abc'));
   });
 
-  setUp(() {
+  setUp(() async {
+    db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
     api = _Api();
     storage = FakeSecureStorage();
-    profile = AccountProfileUseCase(api, storage);
+    await storage.writeToken('balsm.user_id', 'off-1');
+    details = DriftAccountDetails(db);
+    profile = AccountProfileUseCase(api, storage, details);
   });
 
   Future<void> goDeviceOnly() => storage.writeToken(kAccountModeKey, AccountMode.deviceOnly.wire);
@@ -111,8 +118,42 @@ void main() {
   });
 
   test('a storage write error is a StorageFailure', () async {
-    final r = await AccountProfileUseCase(api, _ModeStorage()).update(const UpdateProfileInput(bio: 'x'));
+    final r = await AccountProfileUseCase(api, _ModeStorage(), details).update(const UpdateProfileInput(bio: 'x'));
     expect(r.error, isA<StorageFailure>());
+  });
+
+  group('details saved by an older version in secure storage', () {
+    setUp(() async {
+      await goDeviceOnly();
+      await storage.writeToken(AccountProfileUseCase.kLocalProfileKey, '{"first_name":"Older","gender":"male"}');
+    });
+
+    test('are read', () async {
+      expect((await profile.localDetails())!.firstName, 'Older');
+    });
+
+    test('are moved into the database', () async {
+      await profile.localDetails();
+      expect((await details.read('off-1'))!.firstName, 'Older');
+    });
+
+    test('leave secure storage once moved', () async {
+      await profile.localDetails();
+      expect(await storage.readToken(AccountProfileUseCase.kLocalProfileKey), isNull);
+    });
+
+    test('stay in secure storage when the database cannot take them', () async {
+      await db.customStatement('DROP TABLE account_details');
+      await expectLater(profile.localDetails(), throwsA(anything));
+      expect(await storage.readToken(AccountProfileUseCase.kLocalProfileKey), isNotNull);
+    });
+
+    test('never replace newer ones', () async {
+      await db.customStatement(
+        "INSERT INTO account_details (user_id, first_name, updated_at) VALUES ('off-1', 'Newer', 1)",
+      );
+      expect((await profile.localDetails())!.firstName, 'Newer');
+    });
   });
 
   group('publishLocal', () {
@@ -262,7 +303,11 @@ void main() {
 
   test('providers build from the core ports', () {
     final c = ProviderContainer(
-      overrides: [accountApiProvider.overrideWithValue(api), secureStorageProvider.overrideWithValue(storage)],
+      overrides: [
+        accountApiProvider.overrideWithValue(api),
+        secureStorageProvider.overrideWithValue(storage),
+        appDatabaseProvider.overrideWithValue(db),
+      ],
     );
     addTearDown(c.dispose);
     expect(c.read(accountProfileUseCaseProvider), isA<AccountProfileUseCase>());

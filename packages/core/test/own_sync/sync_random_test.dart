@@ -231,6 +231,14 @@ Future<_Ending> _run(Random random) async {
   await syncAll();
   await syncAll();
   await syncAll();
+  // Until then each phone keeps its own blood type.
+  final blood = (await p0.engine.reviews()).where((r) => r.versions.containsKey('blood_type'));
+  await Future.forEach(
+    blood,
+    (r) => p0.engine.answerReview(r, use: {'blood_type': r.versions['blood_type']!.first}),
+  );
+  await syncAll();
+  await syncAll();
   final p3 = await world.phone('p3');
   await p3.join(world.drive);
   await p3.sync(world.drive);

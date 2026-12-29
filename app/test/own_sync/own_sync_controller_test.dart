@@ -164,7 +164,7 @@ void main() {
       });
 
       test('a password typed waits for Wi-Fi', () async {
-        final keys = await a.ports.vault.read(a.sync.clouds[drive]!.setId);
+        final keys = await a.keyOf(a.sync.clouds[drive]!.setId);
         await a.controller.unlock(drive, keys!);
         expect(careOf(a), OwnSyncState.waitingForWifi);
       });
@@ -347,7 +347,7 @@ void main() {
       });
 
       test('a phone without the key makes none', () async {
-        await a.ports.vault.delete(a.sync.clouds[drive]!.setId, everywhere: false);
+        await a.loseKey(a.sync.clouds[drive]!.setId);
         expect(a.controller.offerJoin(drive), throwsA(isA<SyncWrongKeyException>()));
       });
     });
@@ -385,14 +385,14 @@ void main() {
 
     test('a phone without the key asks for the password', () async {
       await b.joinWith();
-      await b.ports.vault.delete(b.sync.clouds[drive]!.setId, everywhere: false);
+      await b.loseKey(b.sync.clouds[drive]!.setId);
       await b.controller.syncNow();
       expect(b.sync.cloudState(drive), OwnSyncState.needsPassword);
     });
 
     test('and goes on once it was typed', () async {
       await b.joinWith();
-      await b.ports.vault.delete(b.sync.clouds[drive]!.setId, everywhere: false);
+      await b.loseKey(b.sync.clouds[drive]!.setId);
       final copy = await b.controller.copyInUse(drive);
       await b.controller.unlock(drive, await copy!.header!.openWithPassword('invented-password'));
       expect(b.sync.cloudState(drive), OwnSyncState.synced);
@@ -760,7 +760,7 @@ void main() {
     test('its key does not', () async {
       final setId = a.sync.clouds[drive]!.setId;
       await end(deletesCopies: false);
-      expect(await a.ports.vault.read(setId), isNull);
+      expect(await a.keyOf(setId), isNull);
     });
 
     test('a deleted account takes the copy with it', () async {

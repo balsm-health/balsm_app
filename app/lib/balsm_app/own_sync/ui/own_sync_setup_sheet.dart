@@ -282,6 +282,8 @@ class _SetUpSheetState extends ConsumerState<_SetUpSheet> {
                       : (_hasPassword && _password.text.isEmpty ? t.on_pw_first : null),
                   onTap: () => unawaited(_turnOn()),
                 ),
+              // No key comes by itself for a copy that may be somebody else's.
+              _Open(:final found) when !found.hasPassword && !found.isMine => null,
               _Open(:final found) when !found.hasPassword =>
                 _Action(s: s, id: 'retry', label: t.er_retry, onTap: () => unawaited(_look())),
               final _Open step => _Action(
@@ -343,7 +345,12 @@ class _SetUpSheetState extends ConsumerState<_SetUpSheet> {
                   ],
                 _Open(:final found) when !found.hasPassword => [
                     _Line(s: s, text: _whose(found)),
-                    _Line(s: s, text: t.jo_no_password, icon: LucideIcons.keyRound, isSpoken: true),
+                    _Line(
+                      s: s,
+                      text: found.isMine ? t.jo_no_password : t.jo_no_password_code,
+                      icon: LucideIcons.keyRound,
+                      isSpoken: true,
+                    ),
                     OwnSyncScanButton(s: s, onTap: () => unawaited(_scan(found))),
                     _Second(s: s, id: 'notMine', label: t.jo_own, onTap: _startOwn),
                   ],

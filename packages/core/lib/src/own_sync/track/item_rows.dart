@@ -55,9 +55,9 @@ class ItemRows {
   Future<List<ItemRow>> read(SyncEntity entity, CloudIds ids, {Iterable<String>? localIds}) async {
     if (localIds != null && localIds.isEmpty) return const [];
     final live = entity.removal == RowRemoval.markDeletedAt ? 'AND t.deleted_at IS NULL ' : '';
-    final some = localIds == null ? '' : 'AND t.id IN (SELECT value FROM json_each(?)) ';
+    final some = localIds == null ? '' : 'AND t.${entity.idColumn} IN (SELECT value FROM json_each(?)) ';
     final rows = await _db.customSelect(
-      'SELECT t.*, ${entity.profileSql ?? "''"} AS $_profile FROM ${entity.table} t '
+      'SELECT t.*, t.${entity.idColumn} AS id, ${entity.profileSql ?? "''"} AS $_profile FROM ${entity.table} t '
       'WHERE ${entity.isOwnSql} $live$some',
       variables: [Variable.withString(_userId), if (localIds != null) _list(localIds)],
     ).get();
@@ -90,7 +90,7 @@ class ItemRows {
 
   /// The ids here of the account's items of [entity].
   Future<List<String>> idsOf(SyncEntity entity) async => (await _db.customSelect(
-        'SELECT t.id FROM ${entity.table} t WHERE ${entity.isOwnSql} '
+        'SELECT t.${entity.idColumn} AS id FROM ${entity.table} t WHERE ${entity.isOwnSql} '
         '${entity.removal == RowRemoval.markDeletedAt ? 'AND t.deleted_at IS NULL ' : ''}ORDER BY t.rowid',
         variables: [Variable.withString(_userId)],
       ).get())
@@ -101,8 +101,8 @@ class ItemRows {
   Future<Set<String>> othersOf(SyncEntity entity, Iterable<String> localIds) async => localIds.isEmpty
       ? const {}
       : (await _db.customSelect(
-          'SELECT t.id FROM ${entity.table} t WHERE NOT COALESCE(${entity.isOwnSql}, 0) '
-          'AND t.id IN (SELECT value FROM json_each(?))',
+          'SELECT t.${entity.idColumn} AS id FROM ${entity.table} t WHERE NOT COALESCE(${entity.isOwnSql}, 0) '
+          'AND t.${entity.idColumn} IN (SELECT value FROM json_each(?))',
           variables: [Variable.withString(_userId), _list(localIds)],
         ).get())
           .map((r) => r.read<String>('id'))
@@ -113,7 +113,7 @@ class ItemRows {
       ? const {}
       : localIds.difference(
           (await _db.customSelect(
-            'SELECT t.id FROM ${entity.table} t WHERE t.id IN (SELECT value FROM json_each(?)) '
+            'SELECT t.${entity.idColumn} AS id FROM ${entity.table} t WHERE t.${entity.idColumn} IN (SELECT value FROM json_each(?)) '
             '${entity.removal == RowRemoval.markDeletedAt ? 'AND t.deleted_at IS NULL' : ''}',
             variables: [_list(localIds)],
           ).get())

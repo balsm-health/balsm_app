@@ -248,6 +248,10 @@ class RestoreEngine {
   /// not reached [RestoreDone] (see [incompleteRestore]).
   static const restoreIncompleteStorageKey = 'balsm.backup.restore_incomplete';
 
+  /// Set once an incomplete restore has put this phone's own database back:
+  /// the patient goes on using it, so finishing must not replace it unasked.
+  static const rolledBackStorageKey = 'balsm.backup.restore_rolled_back';
+
   /// The generation an incomplete restore ([restoreIncompleteStorageKey])
   /// put in place, when one was chosen from the history: finishing it
   /// restores the files of that copy, never the newest's.
@@ -555,6 +559,7 @@ class RestoreEngine {
           ? _local.deleteToken(restoreGenerationStorageKey)
           : _local.writeToken(restoreGenerationStorageKey, '$generation'));
       await _local.writeToken(restoreIncompleteStorageKey, id);
+      await _local.deleteToken(rolledBackStorageKey);
       keyStaged = true;
       await _local.writeToken(stagingDbKeyStorageKey, dbKey);
       await _closeDb();
@@ -609,6 +614,7 @@ class RestoreEngine {
     await _cleanUp(work);
     await _local.deleteToken(restoreGenerationStorageKey);
     await _local.deleteToken(restoreIncompleteStorageKey);
+    await _local.deleteToken(rolledBackStorageKey);
     yield RestoreDone(manifest.accounts);
   }
 
@@ -624,6 +630,16 @@ class RestoreEngine {
   /// there is none. Running [restore] for it again finishes it: the cached
   /// snapshot is reused and files already restored are skipped.
   Future<String?> incompleteRestore() => _local.readToken(restoreIncompleteStorageKey);
+
+  /// Whether the incomplete restore put this phone's own database back.
+  Future<bool> hasRolledBack() async => await _local.readToken(rolledBackStorageKey) == '1';
+
+  /// The incomplete restore was settled another way (its missing data was
+  /// added): nothing is left to finish.
+  Future<void> forgetIncomplete() async {
+    await _local.deleteToken(restoreIncompleteStorageKey);
+    await _local.deleteToken(rolledBackStorageKey);
+  }
 
   Future<BackupCandidate?> _candidate(String id) async {
     final bytes = await _store.get(BackupPaths.manifest(id));
@@ -662,6 +678,7 @@ class RestoreEngine {
       await _deleteAsides();
     } else if (await _exists(_aside(''))) {
       await _moveAsidesBack();
+      await _local.writeToken(rolledBackStorageKey, '1');
     } else {
       // Side files without their main file are never moved in: replayed
       // next to another database they would corrupt it.
@@ -823,6 +840,7 @@ class RestoreEngine {
     if (swapped) await _deleteIfExists(_dbFile);
     await _local.deleteToken(stagingDbKeyStorageKey);
     await _moveAsidesBack();
+    if (previousDbKey != null) await _local.writeToken(rolledBackStorageKey, '1');
   }
 
   /// Best effort: the restore is complete, leftovers only cost space. The

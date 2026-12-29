@@ -43,6 +43,24 @@ class FoundLaterNotifier extends Notifier<FoundLater?> {
 
 final foundLaterProvider = NotifierProvider<FoundLaterNotifier, FoundLater?>(FoundLaterNotifier.new);
 
+/// After a restore opened for [later] closed with [exit]: remembered as
+/// answered only when something was restored (its account may still have to be
+/// set up). The patient who backed out, for example at the password, finds the
+/// offer on Home.
+Future<void> settleRestoreOffer(
+  ProviderContainer container, {
+  required AppBackupPrefs prefs,
+  required FoundLater later,
+  required RestoreExit? exit,
+}) async {
+  final isRestored = switch (exit) {
+    null || RestoreExitFresh() => prefs.restoredAccountPending,
+    RestoreExitDone() || RestoreExitDeviceOnly() || RestoreExitSignIn() => true,
+  };
+  if (isRestored) return prefs.setRestoreAsked(later.tag);
+  container.read(foundLaterProvider.notifier).found(later);
+}
+
 /// Waits for [search] (a look sign-in stopped waiting for) and, if it finds
 /// one of [userId]'s backups, offers it on Home. Nothing found is
 /// remembered, as at sign-in; a failed look is not. Never throws.
@@ -154,7 +172,8 @@ class RestoreHomeCards extends ConsumerWidget {
 
 /// `BkFoundLaterCard`: "We found your backup", from which phone and when,
 /// Restore (`restore.later.restore`) and Not now (`restore.later.notNow`).
-/// Either answer is remembered, as at sign-in.
+/// Not now is remembered, as at sign-in; Restore once something was restored
+/// ([settleRestoreOffer]).
 class FoundLaterCard extends ConsumerWidget {
   const FoundLaterCard({required this.s, required this.later, super.key});
 
@@ -168,15 +187,32 @@ class FoundLaterCard extends ConsumerWidget {
     final date = backupWhen(s, h.createdAt);
     final body =
         h.deviceModel.isEmpty ? r.later_body_date(date) : r.later_body(isolateBackupToken(h.deviceModel), date);
-    Future<void> answer({required bool restore}) async {
-      ref.read(foundLaterProvider.notifier).clear();
-      await s.backup.setRestoreAsked(later.tag);
-      if (!restore || !context.mounted) return;
-      final hasData = await ref.read(phoneHasDataProvider)();
-      if (!context.mounted) return;
-      await accountStrings.loadFor(Locale(s.lang.value));
-      if (!context.mounted) return;
-      await openRestoreFlow(context, target: later.target, candidate: later.candidate, replaceExisting: hasData);
+    final offer = ref.read(foundLaterProvider.notifier);
+    void notNow() {
+      offer.clear();
+      unawaited(s.backup.setRestoreAsked(later.tag));
+    }
+
+    // The card goes at once, so nothing after that may need its context.
+    Future<void> restore() async {
+      final container = ProviderScope.containerOf(context, listen: false);
+      final nav = Navigator.of(context);
+      offer.clear();
+      final hasData = await container.read(phoneHasDataProvider)();
+      try {
+        await accountStrings.loadFor(Locale(s.lang.value));
+      } on Object {
+        // The dates fall back to English.
+      }
+      // Signed out (or into another account) meanwhile: not theirs to see.
+      if (!nav.mounted || container.read(currentUserIdProvider)?.value != later.userId) return;
+      final exit = await openRestoreFlow(
+        nav.context,
+        target: later.target,
+        candidate: later.candidate,
+        replaceExisting: hasData,
+      );
+      await settleRestoreOffer(container, prefs: s.backup, later: later, exit: exit);
     }
 
     return Semantics(
@@ -229,7 +265,7 @@ class FoundLaterCard extends ConsumerWidget {
                     s: s,
                     id: 'restore.later.restore',
                     label: r.offer_restore,
-                    onTap: () => unawaited(answer(restore: true)),
+                    onTap: () => unawaited(restore()),
                   ),
                 ),
                 Expanded(
@@ -238,7 +274,7 @@ class FoundLaterCard extends ConsumerWidget {
                     id: 'restore.later.notNow',
                     label: r.not_now,
                     variant: BtnVariant.ghost,
-                    onTap: () => unawaited(answer(restore: false)),
+                    onTap: notNow,
                   ),
                 ),
               ],

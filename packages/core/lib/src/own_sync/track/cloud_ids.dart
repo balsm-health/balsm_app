@@ -8,11 +8,13 @@ import '../policy/sync_policy.dart';
 /// groups every phone makes for itself. All other ids are the same everywhere.
 class CloudIds {
   CloudIds._({
+    required String userId,
     required this.self,
     required this.profiles,
     required Map<String, String> links,
     required List<({String id, String? key})> groups,
-  })  : _links = links,
+  })  : _userId = userId,
+        _links = links,
         _groups = groups;
 
   static Future<CloudIds> load(GeneratedDatabase db, String userId) async {
@@ -31,6 +33,7 @@ class CloudIds {
         )
         .get();
     return CloudIds._(
+      userId: userId,
       self: profiles.where((r) => r.read<int>('is_self') == 1).firstOrNull?.read<String>('id'),
       profiles: profiles.map((r) => r.read<String>('id')).toSet(),
       links: Map.fromEntries(
@@ -47,6 +50,7 @@ class CloudIds {
 
   /// The account's profiles here, by their ids on this phone.
   final Set<String> profiles;
+  final String _userId;
   final Map<String, String> _links;
   final List<({String id, String? key})> _groups;
 
@@ -95,6 +99,8 @@ class CloudIds {
   String? itemOut(SyncEntity entity, String localId) => switch (entity.table) {
         'health_profile' => profileOut(localId),
         'member_group' => groupOut(localId),
+        // There is one, though the account has another id on each phone.
+        'account_details' => localId == _userId ? SyncPolicy.selfProfile : null,
         _ => localId,
       };
 
@@ -102,6 +108,7 @@ class CloudIds {
   String? itemIn(SyncEntity entity, String itemId) => switch (entity.table) {
         'health_profile' => profileIn(itemId),
         'member_group' => groupIn(itemId),
+        'account_details' => itemId == SyncPolicy.selfProfile ? _userId : null,
         _ => itemId,
       };
 }

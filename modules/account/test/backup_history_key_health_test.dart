@@ -72,7 +72,10 @@ class _Prefs extends BackupPrefs {
   Future<void> dismissPasswordBanner() async {}
 }
 
-class _Service extends Mock implements BackupService {}
+class _Service extends Mock implements BackupService {
+  @override
+  Future<bool> keysOwed() async => false;
+}
 
 class _Engine extends Mock implements RestoreEngine {}
 
@@ -584,14 +587,36 @@ void main() {
       expect(find.text(m().rkCopied), findsOneWidget);
     });
 
-    testWidgets('the screen-lock way out only goes back', (tester) async {
+    for (final (name, platform, howTo) in <(String, TargetPlatform, String Function())>[
+      ('a screen lock', TargetPlatform.android, () => m().rkScreenLockHowTo),
+      ('iCloud Keychain', TargetPlatform.iOS, () => m().rkKeychainHowTo),
+    ]) {
+      testWidgets('$name instead says where to turn it on', (tester) async {
+        final handle = tester.ensureSemantics();
+        keySyncs = false;
+        when(() => service.makeRecoveryKey()).thenAnswer((_) async => NewRecoveryKey(key));
+        await pump(tester, _Prefs(), cloud: BackupCloud.drive, platform: platform);
+        await tapId(tester, 'backup.recoveryKey');
+        await tapId(tester, 'recoveryKey.instead');
+        expect(find.text(howTo()), findsOneWidget);
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        debugDefaultTargetPlatformOverride = null;
+        handle.dispose();
+      });
+    }
+
+    testWidgets('the screen-lock way out keeps the key on screen and saves nothing', (tester) async {
       keySyncs = false;
       when(() => service.makeRecoveryKey()).thenAnswer((_) async => NewRecoveryKey(key));
       await pump(tester, _Prefs(), cloud: BackupCloud.drive);
       await tapId(tester, 'backup.recoveryKey');
       expect(find.text(m().rkInsteadAndroid), findsOneWidget);
       await tapId(tester, 'recoveryKey.instead');
-      expect(find.byType(RecoveryKeyScreen), findsNothing);
+      await tapId(tester, 'recoveryKey.insteadDone');
+      expect(find.byType(RecoveryKeyScreen), findsOneWidget);
       verifyNever(() => service.markRecoveryKeySaved());
     });
 

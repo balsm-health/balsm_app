@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:io' show FileSystemException, SocketException;
 
-import 'package:account/account.dart' show BackupSettingsScreen, accountStrings, kBackupRestoreRoute;
+import 'package:account/account.dart'
+    show BackupSettingsScreen, DriftAccountDetails, accountDetailsPortProvider, accountStrings, kBackupRestoreRoute;
 import 'package:app/balsm_app/app_state.dart';
 import 'package:app/balsm_app/auth/device_account_remover.dart';
 import 'package:app/balsm_app/backup/backup_wiring.dart' show keptBackupIdProvider;
@@ -207,6 +208,13 @@ class _Engine implements RestoreEngine {
   @override
   Future<String?> incompleteRestore() async => incomplete;
 
+  bool isRolledBack = false;
+  @override
+  Future<bool> hasRolledBack() async => isRolledBack;
+
+  @override
+  Future<void> forgetIncomplete() async => incomplete = null;
+
   @override
   Future<void> recoverInterruptedRestore() async {}
 }
@@ -268,6 +276,7 @@ Future<void> frames(WidgetTester tester) async {
 
 void main() {
   late _Engine engine;
+  late DriftAccountDetails details;
   late _Keychain keychain;
   late _Analytics analytics;
   late _Offline offline;
@@ -278,6 +287,9 @@ void main() {
   late _Service backupService;
   late _SignOut signOut;
   late bool phoneHasData;
+
+  /// The phone's database answers after this.
+  late Future<void> Function() phoneAnswers;
   late StreamController<bool> online;
   RestoredSummary? summary;
   RestoreExit? exit;
@@ -300,6 +312,7 @@ void main() {
         .thenAnswer((_) async => const AppSuccess<void>(null));
     exit = null;
     phoneHasData = false;
+    phoneAnswers = () async {};
     online = StreamController<bool>.broadcast();
     summary = null;
     addTearDown(online.close);
@@ -314,13 +327,18 @@ void main() {
           return engine;
         }),
         secureStorageProvider.overrideWithValue(keychain),
+        accountDetailsPortProvider.overrideWith((ref) => details),
+        accountApiProvider.overrideWithValue(FakeAccountApi()),
         analyticsLoggerProvider.overrideWithValue(analytics),
         backupPrefsProvider.overrideWith((_) => state.backup),
         currentUserIdProvider.overrideWithValue(current),
         restoredDataProvider.overrideWithValue(data),
         offlineAccountServiceProvider.overrideWithValue(offlineService ?? offline),
         signOutUseCaseProvider.overrideWithValue(signOut),
-        phoneHasDataProvider.overrideWithValue(() async => phoneHasData),
+        phoneHasDataProvider.overrideWithValue(() async {
+          await phoneAnswers();
+          return phoneHasData;
+        }),
         onlineProvider.overrideWith((_) => online.stream),
         lookAgainAfterProvider.overrideWithValue(Duration.zero),
         restoredSummaryProvider.overrideWithValue(() async => summary),
@@ -1401,6 +1419,43 @@ void main() {
 
       expect(find.text(r().onto_title), findsNothing);
       expect(engine.restored, ['b1']);
+    });
+
+    testWidgets('details from a device-only time are not kept for an online account', (tester) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      details = DriftAccountDetails(db);
+      await db.customStatement("INSERT INTO account_details (user_id, bio, updated_at) VALUES ('srv-1', 'b', 1)");
+      keychain.data['balsm.user_id'] = 'srv-1';
+      engine
+        ..candidates = [_candidate('b1')]
+        ..incomplete = 'b1';
+
+      await openFlow(tester, current: const UserId.value('srv-1'));
+
+      expect(await details.read('srv-1'), isNull);
+    });
+
+    testWidgets('finishing asks again when the data here was put back and used since', (tester) async {
+      engine
+        ..candidates = [_candidate('b1')]
+        ..incomplete = 'b1'
+        ..isRolledBack = true;
+
+      await openFlow(tester, replaceExisting: true, current: const UserId.value('srv-1'));
+
+      expect(find.text(r().onto_title), findsOneWidget);
+    });
+
+    testWidgets('and replaces nothing before that', (tester) async {
+      engine
+        ..candidates = [_candidate('b1')]
+        ..incomplete = 'b1'
+        ..isRolledBack = true;
+
+      await openFlow(tester, replaceExisting: true, current: const UserId.value('srv-1'));
+
+      expect(engine.restored, isEmpty);
     });
 
     testWidgets('Settings "Restore from backup" opens the flow, which asks to replace', (tester) async {
@@ -2548,6 +2603,93 @@ void main() {
 
     Future<bool> asked(String id) async => state.backup.restoreAsked(await backupOwnerTag(id));
 
+    group('left at the password', () {
+      Future<void> leave(WidgetTester tester) async {
+        engine
+          ..candidates = [
+            _candidate('b1', ownerTags: await _tags(['srv-1'])),
+          ]
+          ..resolve = (_) => const PasswordNeeded();
+        await signedIn(tester);
+        await tester.tap(find.bySemanticsIdentifier('restore.foundYours.restore'));
+        await frames(tester);
+        await tester.binding.handlePopRoute();
+        await frames(tester);
+      }
+
+      testWidgets('the answer is not stored', (tester) async {
+        await leave(tester);
+        expect(await asked('srv-1'), isFalse);
+      });
+
+      testWidgets('Home offers the backup', (tester) async {
+        await leave(tester);
+        expect(scope(tester).read(foundLaterProvider)?.candidate.backupId, 'b1');
+      });
+    });
+
+    group('iPhone: found in iCloud, then a look in Google Drive', () {
+      Future<void> askDrive(WidgetTester tester) async {
+        engine.candidates = [
+          _candidate('b1', ownerTags: await _tags(['srv-1'])),
+        ];
+        await signedIn(tester, platform: TargetPlatform.iOS);
+        await tester.tap(find.bySemanticsIdentifier('restore.foundYours.drive'));
+        await frames(tester);
+      }
+
+      Future<void> look(WidgetTester tester) async {
+        await askDrive(tester);
+        engine.candidates = [];
+        await tester.tap(find.bySemanticsIdentifier('restore.drive.look'));
+        await frames(tester);
+      }
+
+      testWidgets('nothing there: back to the one in iCloud', (tester) async {
+        await look(tester);
+        expect(find.text(r().si_title_one), findsOneWidget);
+      });
+
+      testWidgets('nothing there: says so', (tester) async {
+        await look(tester);
+        expect(find.text(r().list_drive_none), findsOneWidget);
+      });
+
+      testWidgets('nothing there: the page meets the accessibility guidelines', (tester) async {
+        final handle = tester.ensureSemantics();
+        await look(tester);
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        handle.dispose();
+      });
+
+      testWidgets('nothing there: Restore restores from iCloud', (tester) async {
+        await look(tester);
+        await tester.tap(find.bySemanticsIdentifier('restore.foundYours.restore'));
+        await frames(tester);
+        expect(targets.last, BackupTarget.icloud);
+      });
+
+      testWidgets('declined: Continue goes back to it', (tester) async {
+        await askDrive(tester);
+        engine.discoverError = const BackupUnavailableException('declined');
+        await tester.tap(find.bySemanticsIdentifier('restore.drive.look'));
+        await frames(tester);
+        await tester.tap(find.bySemanticsIdentifier('restore.continueWithout'));
+        await frames(tester);
+        expect(find.text(r().si_title_one), findsOneWidget);
+      });
+
+      testWidgets('Back on the ask goes back to it', (tester) async {
+        await askDrive(tester);
+        await tester.binding.handlePopRoute();
+        await frames(tester);
+        expect(find.text(r().si_title_one), findsOneWidget);
+      });
+    });
+
     testWidgets('Android asks before looking in Google Drive; Skip for now looks nowhere and is remembered',
         (tester) async {
       engine.candidates = [
@@ -3187,6 +3329,35 @@ void main() {
       expect(find.text(r().done_title), findsOneWidget);
     });
 
+    testWidgets('found later: Restore opens even when the database is slow', (tester) async {
+      phoneAnswers = () => Future.delayed(const Duration(seconds: 2));
+      engine.accounts = const [_server];
+      final c = await home(tester);
+      c.read(foundLaterProvider.notifier).found(await later());
+      await frames(tester);
+      await tester.tap(find.bySemanticsIdentifier('restore.later.restore'));
+      // The card is gone before the database answers.
+      await frames(tester);
+      await tester.pump(const Duration(seconds: 3));
+      await frames(tester);
+
+      expect(engine.restored, ['b1']);
+    });
+
+    testWidgets('found later: a restore left at the password is offered again', (tester) async {
+      engine.resolve = (_) => const PasswordNeeded();
+      final c = await home(tester);
+      c.read(foundLaterProvider.notifier).found(await later());
+      await frames(tester);
+      await tester.tap(find.bySemanticsIdentifier('restore.later.restore'));
+      await frames(tester);
+      await tester.binding.handlePopRoute();
+      await frames(tester);
+
+      expect(find.text(r().later_title), findsOneWidget);
+      expect(state.backup.restoreAsked(await backupOwnerTag('srv-1')), isFalse);
+    });
+
     testWidgets("another account's found backup is not shown", (tester) async {
       final c = await home(tester);
       final f = await later();
@@ -3232,7 +3403,7 @@ void main() {
       when(() => remover.remove()).thenAnswer((_) async => order.add('remove'));
     });
 
-    Future<void> pumpRemove(WidgetTester tester, {String? kept}) async {
+    Future<void> pumpRemove(WidgetTester tester, {String? kept, Future<String?>? looking}) async {
       useScreen(tester, TargetPlatform.android);
       state
         ..route = AppRoutes.app
@@ -3243,7 +3414,7 @@ void main() {
           overrides: [
             ...overrides(current: const UserId.value('dev-1'), backup: service),
             deviceAccountRemoverProvider.overrideWithValue(remover),
-            keptBackupIdProvider.overrideWithValue(() async => kept),
+            keptBackupIdProvider.overrideWithValue(() => looking ?? Future.value(kept)),
           ],
           child: AppScope(
             state: state,
@@ -3268,6 +3439,26 @@ void main() {
       await tester.tap(find.text('remove'));
       await frames(tester);
     }
+
+    testWidgets('the pause fails: nothing is removed, and it says so', (tester) async {
+      when(() => service.pauseAutomatic()).thenThrow(StateError('keychain'));
+      await pumpRemove(tester, kept: 'b1');
+      await tester.tap(find.bySemanticsIdentifier('backup.guardRemove'));
+      await frames(tester);
+
+      expect(find.text(r().guard_pause_failed), findsOneWidget);
+      expect(order, isEmpty);
+    });
+
+    testWidgets('the spinner while looking for a backup is named', (tester) async {
+      final handle = tester.ensureSemantics();
+      final kept = Completer<String?>();
+      await pumpRemove(tester, looking: kept.future);
+      expect(find.bySemanticsLabel(state.strings.common.loading), findsOneWidget);
+      kept.complete(null);
+      await frames(tester);
+      handle.dispose();
+    });
 
     testWidgets('no backup: removes without asking', (tester) async {
       await pumpRemove(tester);

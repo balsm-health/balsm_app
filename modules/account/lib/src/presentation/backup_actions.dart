@@ -107,31 +107,54 @@ class BackupActions {
     final password = protection.password;
     final prefs = _prefs;
     onBusy?.call(migrating: false);
+    final before = prefs.target;
     await prefs.setTarget(cloud);
+    // Before backup is on: it never runs without the lock the patient chose.
+    if (password != null && !await _saveFirstPassword(service, password, before: before, wasPaused: wasPaused)) {
+      return false;
+    }
     await prefs.setEnabled(true);
     _analytics.logEvent('backup_enabled', props: {'target': cloud.name}, key: true);
     final now = await mayUseMobileData();
     // The first run can take minutes: it goes on in the background and the
     // status and progress providers report it.
-    unawaited(_firstRun(service, password: password, resume: wasPaused, now: now));
+    unawaited(_firstRun(service, resume: wasPaused && password == null, now: now));
     // "Moving between iPhone and Android?": the key is made for the backup
     // just turned on.
     if (protection.recoveryKey && context.mounted) unawaited(openRecoveryKey(context));
     return true;
   }
 
-  Future<void> _firstRun(
-    BackupService service, {
-    required String? password,
-    required bool resume,
-    required bool now,
+  /// Saves the chosen password. When it cannot be, the cloud and the pause go
+  /// back as they were, backup stays off, and the patient is told.
+  Future<bool> _saveFirstPassword(
+    BackupService service,
+    String password, {
+    required BackupTarget before,
+    required bool wasPaused,
   }) async {
     try {
       // First: a password cannot be set on a backup that is not this phone's.
-      if (resume) await service.liftPause();
-      if (password == null) return await service.flush(manual: now);
-      await service.setPassword(password, manual: now);
+      if (wasPaused) await service.liftPause();
+      await service.setPassword(password);
       await _prefs.setPasswordSet(true);
+      return true;
+    } on Object {
+      try {
+        if (wasPaused) await service.pauseAutomatic();
+        await _prefs.setTarget(before);
+      } on Object {
+        // Backup is off either way.
+      }
+      _say(m.firstPasswordFailed);
+      return false;
+    }
+  }
+
+  Future<void> _firstRun(BackupService service, {required bool resume, required bool now}) async {
+    try {
+      if (resume) await service.liftPause();
+      await service.flush(manual: now);
     } on Object {
       _say(m.backupFailed);
     }
@@ -389,6 +412,7 @@ class BackupActions {
             BackupScopeLine(text: m.whatsInFiles, included: true),
             const SizedBox(height: 12),
             _Eyebrow(m.whatsInNo),
+            BackupScopeLine(text: m.whatsInAppPreferences, included: false),
             BackupScopeLine(text: m.whatsInPhoneSettings, included: false),
             BackupScopeLine(text: m.whatsInMaps, included: false),
             const SizedBox(height: 12),
@@ -444,7 +468,7 @@ class BackupActions {
     try {
       await _service.revokeRecoveryKey();
       _container.invalidate(recoveryKeyStatusProvider);
-      _say(m.recoveryKeyRemoved);
+      _say(await _service.keysOwed() ? m.keysOwed : m.recoveryKeyRemoved);
       return true;
     } on Object {
       _say(m.backupFailed);
@@ -506,7 +530,7 @@ class BackupActions {
       );
       if (removed != true) return;
       await prefs.setPasswordSet(false);
-      _say(m.passwordRemoved);
+      _say(await _service.keysOwed() ? m.keysOwed : m.passwordRemoved);
       return;
     }
     final required = await _service.passwordRequired();
@@ -521,9 +545,9 @@ class BackupActions {
     try {
       await _service.setPassword(password);
       await prefs.setPasswordSet(true);
-      _say(m.passwordSaved);
+      _say(await _service.keysOwed() ? m.keysOwed : m.passwordSaved);
     } on Object {
-      _say(prefs.second == null ? m.backupFailed : m.passwordNotInBoth);
+      _say(m.backupFailed);
     }
     _refreshKeyState();
   }

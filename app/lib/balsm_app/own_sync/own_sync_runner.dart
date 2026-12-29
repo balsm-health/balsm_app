@@ -3,6 +3,7 @@ import 'package:core/own_sync.dart';
 
 import '../storage_target.dart';
 import 'own_sync.dart';
+import 'own_sync_keys.dart';
 import 'own_sync_owed.dart';
 import 'own_sync_ports.dart';
 
@@ -23,6 +24,11 @@ class OwnSyncRunner {
   final String userId;
 
   OwnSyncOwed get owed => OwnSyncOwed(ports, db);
+  OwnSyncKeys get keys => OwnSyncKeys(ports, db, userId);
+
+  /// The key of the copy in use in [cloud], as far as it is this account's.
+  Future<SyncKeys?> keysIn(StorageTarget cloud, String setId) =>
+      keys.ofCopyInUse(setId, copies: () => withStore(cloud, findSyncedCopies));
 
   /// Does [body] with nothing else sending, receiving or restoring.
   Future<T> alone<T>(Future<T> Function() body, {bool waits = true}) async {
@@ -152,7 +158,7 @@ class OwnSyncRunner {
         final result = await engine.run(
           cloud: copy.cloud.id,
           store: store,
-          keys: await ports.vault.read(copy.setId),
+          keys: await keys.ofCopyInUse(copy.setId, copies: () => findSyncedCopies(store)),
           watch: watch,
           mayTransfer: mayTransfer,
         );

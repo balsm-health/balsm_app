@@ -153,6 +153,8 @@ class AuthStrings implements i69n.I69nMessageBundle {
   String get device_title => "Account on this device";
   String get device_help =>
       "No internet or code needed. Your data stays on this device only. You can go online later in Settings.";
+  String get device_help_backup =>
+      "No internet or code needed. Your data stays on this device, and in your own cloud if you choose. You can go online later in Settings.";
   String get device_pw_label => "Password to lock the app";
   String get device_warning =>
       "Your email isn't confirmed yet. You can't reset your password until you go online. If you lose this device first, you lose your data.";
@@ -267,6 +269,8 @@ class AuthStrings implements i69n.I69nMessageBundle {
         return device_title;
       case 'device_help':
         return device_help;
+      case 'device_help_backup':
+        return device_help_backup;
       case 'device_pw_label':
         return device_pw_label;
       case 'device_warning':
@@ -756,6 +760,8 @@ class CareStrings implements i69n.I69nMessageBundle {
   String get care_empty => "No care team yet";
   String care_add_help(Gender gender) =>
       "Add the doctors, pharmacies and caregivers you deal with. Everything you add stays on this device.";
+  String care_add_help_backup(Gender gender) =>
+      "Add the doctors, pharmacies and caregivers you deal with. Everything you add stays on this device, and in your own cloud if you turn on backup.";
   String get care_search_ph => "Search name, specialty or clinic";
   String get care_all => "All";
   String get care_no_match => "No matches";
@@ -764,6 +770,8 @@ class CareStrings implements i69n.I69nMessageBundle {
   String get care_import_title => "Review contacts";
   String care_import_note(Gender gender) =>
       "Check each contact's type, then add them. We save care-team records to your Balsm account, so you keep them if you lose this phone.";
+  String care_import_note_backup(Gender gender) =>
+      "Check each contact's type, then add them. They stay on your device, and in your own cloud if you turn on backup.";
   String get care_import_pick => "Choose from contacts";
   String get care_import_more => "Choose more contacts";
   String get care_import_empty => "No contacts chosen yet.";
@@ -795,6 +803,8 @@ class CareStrings implements i69n.I69nMessageBundle {
   String get care_t_other => "Other";
   String get care_add_title => "Add a provider";
   String get care_add_note => "Only the name is needed. What you add stays on your device.";
+  String get care_add_note_backup =>
+      "Only the name is needed. What you add stays on your device, and in your own cloud if you turn on backup.";
   String get care_f_type => "Type";
   String get care_f_name => "Name";
   String get care_ph_name_person => "Dr. Sara Kamal";
@@ -921,6 +931,8 @@ class CareStrings implements i69n.I69nMessageBundle {
         return care_empty;
       case 'care_add_help':
         return care_add_help;
+      case 'care_add_help_backup':
+        return care_add_help_backup;
       case 'care_search_ph':
         return care_search_ph;
       case 'care_all':
@@ -935,6 +947,8 @@ class CareStrings implements i69n.I69nMessageBundle {
         return care_import_title;
       case 'care_import_note':
         return care_import_note;
+      case 'care_import_note_backup':
+        return care_import_note_backup;
       case 'care_import_pick':
         return care_import_pick;
       case 'care_import_more':
@@ -993,6 +1007,8 @@ class CareStrings implements i69n.I69nMessageBundle {
         return care_add_title;
       case 'care_add_note':
         return care_add_note;
+      case 'care_add_note_backup':
+        return care_add_note_backup;
       case 'care_f_type':
         return care_f_type;
       case 'care_f_name':
@@ -1664,6 +1680,7 @@ class CommonStrings implements i69n.I69nMessageBundle {
   String get finish => "Finish check-in";
   String get saved_t => "Check-in saved";
   String get saved_local => "Saved locally. Will sync when you reconnect.";
+  String get saved_local_backup => "Saved on this device.";
   String get profile => "Profile";
   String get your_accounts => "Your accounts";
   String get pages => "pages";
@@ -1797,6 +1814,8 @@ class CommonStrings implements i69n.I69nMessageBundle {
         return saved_t;
       case 'saved_local':
         return saved_local;
+      case 'saved_local_backup':
+        return saved_local_backup;
       case 'profile':
         return profile;
       case 'your_accounts':
@@ -2865,6 +2884,7 @@ class OnboardingStrings implements i69n.I69nMessageBundle {
   String get pf_create => "Create my profile";
   String get pf_creating => "Creating your account…";
   String get pf_secure => "Your details stay on this device.";
+  String get pf_secure_backup => "Your details stay on this device, and in your own cloud if you turn on backup.";
   String get dob_title => "Date of birth";
   String get dob_confirm => "Confirm";
   String get age_gate_body =>
@@ -2927,6 +2947,8 @@ class OnboardingStrings implements i69n.I69nMessageBundle {
         return pf_creating;
       case 'pf_secure':
         return pf_secure;
+      case 'pf_secure_backup':
+        return pf_secure_backup;
       case 'dob_title':
         return dob_title;
       case 'dob_confirm':
@@ -3123,8 +3145,14 @@ class PrivacyStrings implements i69n.I69nMessageBundle {
   String get pv_agree => "I agree & continue";
   String get pv_intro_body =>
       "Before you continue, please review how we handle your data. Your health data stays on your device.";
+  String get pv_notice_collect_backup =>
+      "Your health profile, medications and dose history are kept on this device, and in your own iCloud or Google Drive if you choose. That copy is encrypted: Balsm, Apple and Google can’t read it. Balsm's cloud stores only your account identity, never your medical data.";
+  String get pv_intro_body_backup =>
+      "Before you continue, please review how we handle your data. Your health data stays on your device, unless you choose to back it up to your own cloud. Then it is encrypted first.";
   String get pv_collect_body =>
       "Only basic account details: email, country and language. Your health records stay locked on your device.";
+  String get pv_collect_body_backup =>
+      "Only basic account details: email, country and language. Your health records are kept on your device. If you turn on backup, an encrypted copy goes to your own iCloud or Google Drive. Balsm, Apple and Google can’t read it.";
   String get pv_protect_body => "Locked on your device. Sent safely. Seen only by people who need it.";
   String get pv_rights_body => "Access, correct, or delete your data at any time from account settings.";
   String pv_authority_body(String authority) =>
@@ -3284,8 +3312,14 @@ class PrivacyStrings implements i69n.I69nMessageBundle {
         return pv_agree;
       case 'pv_intro_body':
         return pv_intro_body;
+      case 'pv_notice_collect_backup':
+        return pv_notice_collect_backup;
+      case 'pv_intro_body_backup':
+        return pv_intro_body_backup;
       case 'pv_collect_body':
         return pv_collect_body;
+      case 'pv_collect_body_backup':
+        return pv_collect_body_backup;
       case 'pv_protect_body':
         return pv_protect_body;
       case 'pv_rights_body':
@@ -3552,6 +3586,8 @@ class EcosystemStrings implements i69n.I69nMessageBundle {
   String get eco_a4b => "Developers, translators, doctors — the code and our plans are open to everyone.";
   String get eco_share_text =>
       "I use Balsm to track my health — free, open, and your data stays on your phone. Get it here:";
+  String get eco_share_text_backup =>
+      "I use Balsm to track my health: free and open. My data stays on my device, and in my own cloud if I choose. Get it here:";
   String get eco_link_copied => "Link copied";
   String get eco_follow_t => "Follow Balsm";
   String get eco_follow_sub => "Project news, the open code, and ways to support it.";
@@ -3601,6 +3637,8 @@ class EcosystemStrings implements i69n.I69nMessageBundle {
         return eco_a4b;
       case 'eco_share_text':
         return eco_share_text;
+      case 'eco_share_text_backup':
+        return eco_share_text_backup;
       case 'eco_link_copied':
         return eco_link_copied;
       case 'eco_follow_t':
@@ -3631,6 +3669,8 @@ class FeedbackStrings implements i69n.I69nMessageBundle {
   String get fb_ph => "What worked well? What didn't?";
   String get fb_privacy =>
       "Sent to the Balsm team, not an app store. Please don't include health details — your health data stays on your device.";
+  String get fb_privacy_backup =>
+      "Sent to the Balsm team, not an app store. Please don't include health details. Balsm can't read your health data.";
   String fb_failed(Gender gender) => "Couldn't send your feedback. Please try again.";
   String get fb_send => "Send feedback";
   String get fb_thanks => "Received. Thank you.";
@@ -3675,6 +3715,8 @@ class FeedbackStrings implements i69n.I69nMessageBundle {
         return fb_ph;
       case 'fb_privacy':
         return fb_privacy;
+      case 'fb_privacy_backup':
+        return fb_privacy_backup;
       case 'fb_failed':
         return fb_failed;
       case 'fb_send':
@@ -4469,6 +4511,8 @@ class RestoreStrings implements i69n.I69nMessageBundle {
   String get consent_p3_t => "New device? It all comes back";
   String get consent_p3_b => "Sign in and restore your backup in minutes.";
   String get consent_foot => "You can turn it off or delete the backup any time.";
+  String get consent_pw_failed =>
+      "We couldn't save your backup password, so backup is still off. Try again from Profile › Storage & cloud.";
   String get where_title => "Where should your backup go?";
   String get where_body => "It goes into your own account.";
   String get where_label => "Where to back up";
@@ -4533,11 +4577,12 @@ class RestoreStrings implements i69n.I69nMessageBundle {
   String get guard_backing_up => "Backing up…";
   String guard_stays(String target) => "The backup stays in $target after removing, and can be restored later.";
   String get guard_backup_failed => "The backup didn’t finish, so nothing was removed. Try again.";
+  String get guard_pause_failed => "We couldn't pause your backups, so nothing was removed. Try again.";
   String get forgot_title => "Forgot your Balsm password?";
   String get forgot_body =>
       "To protect your data, Balsm has to be erased from this device to reset it. But you have a backup: restore it right after, and you’ll lose nothing up to your last backup.";
   String get forgot_restore => "Erase Balsm, then restore from backup";
-  String get forgot_erase => "Erase this device and start fresh";
+  String get forgot_erase => "Erase Balsm on this device and start fresh";
   String get setup_restore_link => "Restore from a backup";
   String get pick_title => "Where is your backup?";
   String get pick_body =>
@@ -4841,6 +4886,8 @@ class RestoreStrings implements i69n.I69nMessageBundle {
         return consent_p3_b;
       case 'consent_foot':
         return consent_foot;
+      case 'consent_pw_failed':
+        return consent_pw_failed;
       case 'where_title':
         return where_title;
       case 'where_body':
@@ -4951,6 +4998,8 @@ class RestoreStrings implements i69n.I69nMessageBundle {
         return guard_stays;
       case 'guard_backup_failed':
         return guard_backup_failed;
+      case 'guard_pause_failed':
+        return guard_pause_failed;
       case 'forgot_title':
         return forgot_title;
       case 'forgot_body':
@@ -5282,12 +5331,16 @@ class OfflineStrings implements i69n.I69nMessageBundle {
   const OfflineStrings(this._parent);
   String get go_title => "Go online";
   String get go_help => "We'll send a code to your email to verify it. Your data stays on this device.";
+  String get go_help_backup =>
+      "We'll send a code to your email to verify it. Your data stays on this device, and in your own cloud if you turn on backup.";
   String get go_send => "Send code";
   String go_code_help(Gender gender) => "Enter the 6-digit code we sent to";
   String go_verify(Gender gender) => "Verify and go online";
   String go_done_title(Gender gender) => "You're online";
   String get go_done_help =>
       "Email verified. Your account is now on Balsm and your password can be recovered. Your health data stays on this device.";
+  String get go_done_help_backup =>
+      "Email verified. Your account is now on Balsm and your password can be recovered. Your health data stays on this device, and in your own cloud if you turn on backup.";
   String get go_done => "Done";
   String get go_row => "Go online";
   String get go_row_sub => "Verify your email to recover your password and use sharing";
@@ -5315,6 +5368,8 @@ class OfflineStrings implements i69n.I69nMessageBundle {
         return go_title;
       case 'go_help':
         return go_help;
+      case 'go_help_backup':
+        return go_help_backup;
       case 'go_send':
         return go_send;
       case 'go_code_help':
@@ -5325,6 +5380,8 @@ class OfflineStrings implements i69n.I69nMessageBundle {
         return go_done_title;
       case 'go_done_help':
         return go_done_help;
+      case 'go_done_help_backup':
+        return go_done_help_backup;
       case 'go_done':
         return go_done;
       case 'go_row':
@@ -5740,6 +5797,7 @@ class PregnancyStrings implements i69n.I69nMessageBundle {
   String get file => "File";
   String get file_pick => "Take a photo or choose a file";
   String get file_local => "Saved on this phone only";
+  String get file_local_backup => "Saved on this device";
   String get file_attached => "File attached";
   String birth_title(String baby) => "$baby's profile";
   String get birth_title_one => "Baby's profile";
@@ -6010,6 +6068,8 @@ class PregnancyStrings implements i69n.I69nMessageBundle {
         return file_pick;
       case 'file_local':
         return file_local;
+      case 'file_local_backup':
+        return file_local_backup;
       case 'file_attached':
         return file_attached;
       case 'birth_title':
@@ -6078,6 +6138,8 @@ class FamilyStrings implements i69n.I69nMessageBundle {
   String get empty_t => "No family members yet";
   String empty_b(Gender gender) => "Add your children or parents to keep an emergency card for each.";
   String get stays_local => "Your family's data stays on this phone.";
+  String get stays_local_backup =>
+      "Your family's data stays on this device, and in your own cloud if you turn on backup.";
   String get manual_t => "Enter details manually";
   String manual_b(Gender gender) =>
       "For your child, or someone without a Balsm account. You manage their profile from your phone.";
@@ -6189,6 +6251,7 @@ class FamilyStrings implements i69n.I69nMessageBundle {
   String consent_body_m(String name, Gender gender) =>
       "$name is an adult, and his health information belongs to him. Make sure he agrees that you can manage it on your phone.";
   String get consent_stays => "Their data stays on your phone and isn't sent anywhere.";
+  String get consent_stays_backup => "Their data stays on your device, and in your encrypted backup if you turn it on.";
   String consent_close(Gender gender) => "You can close the profile at any time.";
   String consent_check_f(String name) => "I have their consent to manage their health information";
   String consent_check_m(String name) => "I have their consent to manage their health information";
@@ -6291,6 +6354,8 @@ class FamilyStrings implements i69n.I69nMessageBundle {
         return empty_b;
       case 'stays_local':
         return stays_local;
+      case 'stays_local_backup':
+        return stays_local_backup;
       case 'manual_t':
         return manual_t;
       case 'manual_b':
@@ -6505,6 +6570,8 @@ class FamilyStrings implements i69n.I69nMessageBundle {
         return consent_body_m;
       case 'consent_stays':
         return consent_stays;
+      case 'consent_stays_backup':
+        return consent_stays_backup;
       case 'consent_close':
         return consent_close;
       case 'consent_check_f':
@@ -6989,6 +7056,7 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
       "Forgot it? Scan a code, or choose a new password on the phone that still syncs: open Storage & cloud, then the cloud.";
   String get jo_no_password =>
       "This data has no password. It opens by itself when iCloud Keychain is on, on both iPhones. That can take a few minutes. Or scan a code from the iPhone that syncs.";
+  String get jo_no_password_code => "This data has no password. To open it, scan a code from the iPhone that syncs.";
   String get jo_open => "Open";
   String get jo_what => "What will happen";
   String jo_in(int n, String kind) =>
@@ -7593,6 +7661,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return jo_pw_lost;
       case 'jo_no_password':
         return jo_no_password;
+      case 'jo_no_password_code':
+        return jo_no_password_code;
       case 'jo_open':
         return jo_open;
       case 'jo_what':
@@ -8076,6 +8146,8 @@ class RvFieldsOwnSyncStrings implements i69n.I69nMessageBundle {
   String get display_name => "Name";
   String get date_of_birth => "Date of birth";
   String get sex => "Sex";
+  String get gender => "Gender";
+  String get national_id => "National ID";
   String get relationship => "Relationship";
   String get created_at => "Date added";
   String get title => "Title";
@@ -8146,6 +8218,10 @@ class RvFieldsOwnSyncStrings implements i69n.I69nMessageBundle {
         return date_of_birth;
       case 'sex':
         return sex;
+      case 'gender':
+        return gender;
+      case 'national_id':
+        return national_id;
       case 'relationship':
         return relationship;
       case 'created_at':

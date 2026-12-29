@@ -90,6 +90,7 @@ class Messages implements i69n.I69nMessageBundle {
   String get cancel => "Cancel";
   String get backingUp => "Backing up…";
   String get backupComplete => "Backup complete";
+  String get firstPasswordFailed => "We couldn't save your backup password, so backup is still off. Try again.";
   String get backupFailed => "The backup didn't finish.";
   String get replaceTitle => "Replace your backup?";
   String replaceBody(String date) => "Your backup from $date will be replaced. Restore it instead?";
@@ -247,8 +248,8 @@ class Messages implements i69n.I69nMessageBundle {
   String get secondReplaceWarn => "If you still use that device, its backup there stops.";
   String disconnectLineSecond(String second, String target) =>
       "Your backup carries on in $second only. The last copy stays in $target, but gets no newer.";
-  String get passwordNotInBoth =>
-      "The password change isn't finished. Check that both clouds can be reached and have space, then try again.";
+  String get keysOwed =>
+      "Done for your backup. One copy in the cloud still opens with the old password or recovery key. Balsm updates it as soon as it can.";
   String get moveHere => "Move your backup here";
   String moveHereSub(String target) => "Only here, instead of $target.";
   String backUpTo(String target) => "Back up to $target";
@@ -295,6 +296,7 @@ class Messages implements i69n.I69nMessageBundle {
   String get whatsInMeds => "Medicines, their times and dose history";
   String get whatsInRecords => "Records, lab tests, scans, reports and prescriptions";
   String get whatsInFiles => "Every file and photo you've attached";
+  String get whatsInAppPreferences => "App preferences, such as language and appearance";
   String get whatsInPhoneSettings => "Settings tied to this device, such as notification permissions";
   String get whatsInMaps => "Offline maps: never backed up; download them again after a restore";
   String get whatsInDeleted =>
@@ -377,6 +379,12 @@ class Messages implements i69n.I69nMessageBundle {
   String get rkDone => "Done";
   String get rkInsteadAndroid => "Turn on a screen lock instead";
   String get rkInsteadIos => "Turn on iCloud Keychain instead";
+  String get rkKeychainTitle => "Turn on iCloud Keychain";
+  String get rkKeychainHowTo =>
+      "On this device, open Settings › your name › iCloud › Passwords & Keychain and turn it on. Your backup’s key is then kept there, and you may not need this recovery key.";
+  String get rkScreenLockTitle => "Turn on a screen lock";
+  String get rkScreenLockHowTo =>
+      "On this device, open Settings › Security › Screen lock and choose a PIN, pattern or password. The names may differ on your device.";
   String get rkError => "Couldn't make a recovery key. Check your connection and try again.";
   String get keyCardTitle => "Your backup needs a lock";
   String get keyCardIos =>
@@ -583,6 +591,8 @@ class Messages implements i69n.I69nMessageBundle {
         return backingUp;
       case 'backupComplete':
         return backupComplete;
+      case 'firstPasswordFailed':
+        return firstPasswordFailed;
       case 'backupFailed':
         return backupFailed;
       case 'replaceTitle':
@@ -857,8 +867,8 @@ class Messages implements i69n.I69nMessageBundle {
         return secondReplaceWarn;
       case 'disconnectLineSecond':
         return disconnectLineSecond;
-      case 'passwordNotInBoth':
-        return passwordNotInBoth;
+      case 'keysOwed':
+        return keysOwed;
       case 'moveHere':
         return moveHere;
       case 'moveHereSub':
@@ -935,6 +945,8 @@ class Messages implements i69n.I69nMessageBundle {
         return whatsInRecords;
       case 'whatsInFiles':
         return whatsInFiles;
+      case 'whatsInAppPreferences':
+        return whatsInAppPreferences;
       case 'whatsInPhoneSettings':
         return whatsInPhoneSettings;
       case 'whatsInMaps':
@@ -1077,6 +1089,14 @@ class Messages implements i69n.I69nMessageBundle {
         return rkInsteadAndroid;
       case 'rkInsteadIos':
         return rkInsteadIos;
+      case 'rkKeychainTitle':
+        return rkKeychainTitle;
+      case 'rkKeychainHowTo':
+        return rkKeychainHowTo;
+      case 'rkScreenLockTitle':
+        return rkScreenLockTitle;
+      case 'rkScreenLockHowTo':
+        return rkScreenLockHowTo;
       case 'rkError':
         return rkError;
       case 'keyCardTitle':

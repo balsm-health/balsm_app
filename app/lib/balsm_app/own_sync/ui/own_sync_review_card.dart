@@ -104,7 +104,7 @@ const _reading = 'check_in_vitals';
 const _growth = 'growth_entry';
 
 /// What is about the person as a whole: it has no name of its own.
-const _details = {'profile_card', 'profile_medical'};
+const _details = {'profile_card', 'profile_medical', 'account_details'};
 
 /// "Changed on two phones": deleted on one and changed on the other, or two
 /// versions of which nothing says which is right.
@@ -304,6 +304,8 @@ class OwnSyncReviewCard extends ConsumerWidget {
         recordTypeLabelOne(s, RecordType.values.byName(v)),
       ('type', final String v) => careTypeLabel(s.strings.care, CareProviderType.fromId(v)),
       ('relation' || 'relationship', final String v) => Relationship.tryFromCode(v)?.label(kCatalog, locale: lang) ?? v,
+      ('sex' || 'gender', 'female') => s.strings.family.sex_female,
+      ('sex' || 'gender', 'male') => s.strings.family.sex_male,
       ('is_primary' || 'is_controlled_substance', final v) => v == 1 ? t.rv_yes : t.rv_no,
       ('created_at' || 'date_of_birth' || 'recorded_on' || 'taken_at' || 'issued_at' || 'valid_until', final v) =>
         _dateOf(context, field.key, v, all),
