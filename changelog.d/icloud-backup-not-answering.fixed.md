@@ -1,1 +1,0 @@
-Backup and restore no longer wait for ever when iCloud gives no answer, for example while the iPhone wants the password of your Apple Account: they stop, say so, and never take it for "no backup" ([#230](https://github.com/balsm-health/balsm_app/pull/230))

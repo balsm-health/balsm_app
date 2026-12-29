@@ -1,1 +1,0 @@
-Syncing to your own clouds, still switched off for now: deleting or leaving a cloud while data moves to it keeps that data in the former one, a cloud that was just joined cannot be ticked before it is read, and a medicine that an older Balsm started again can be stopped. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

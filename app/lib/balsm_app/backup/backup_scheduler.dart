@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:workmanager/workmanager.dart';
 
@@ -54,9 +55,21 @@ Future<void> registerBackupScheduler({required bool enabled, required bool cellu
         existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
       );
     case TargetPlatform.iOS:
+      await _keepReadableWhenLocked();
       await _scheduleIosRun(kv);
     case TargetPlatform.fuchsia || TargetPlatform.linux || TargetPlatform.macOS || TargetPlatform.windows:
       return;
+  }
+}
+
+/// iOS mostly starts the run while the device is locked, when it could not
+/// read the database key (AppDelegate). Best effort: without it a run then
+/// does nothing.
+Future<void> _keepReadableWhenLocked() async {
+  try {
+    await const MethodChannel('balsm/disk').invokeMethod<void>('keepReadableWhenLocked');
+  } on Object {
+    // See above.
   }
 }
 
@@ -116,6 +129,12 @@ DateTime? _changedAt(File db) {
   return times.isEmpty ? null : times.reduce((a, b) => a.isAfter(b) ? a : b);
 }
 
+/// How long one background run may take. The system ends longer ones by
+/// force (Android after 10 minutes), and counts them against the app. What was
+/// uploaded by then stays, so the next run goes on from there.
+@visibleForTesting
+const kBackgroundRunLimit = Duration(minutes: 9);
+
 /// Entry point of the background engine. Sets up only what a backup and a
 /// sync need (see [runBackgroundBackup] and [runBackgroundSync]); the UI is
 /// never booted.
@@ -129,16 +148,27 @@ void backupCallbackDispatcher() {
       final kv = await SharedPrefsKVDataSource.create();
       await kv.delete(_kNextRun);
       cellular = await PatientAppPrefs(kv).backupCellular();
-      enabled = await runBackgroundBackup();
+      // iOS runs a request once: ask for the next one first, in case this run
+      // is ended by force.
+      if (defaultTargetPlatform == TargetPlatform.iOS) await _scheduleIosRun(kv);
     } on Object {
       // Nothing to report from here: the next trigger tries again.
     }
-    try {
-      // Even when the backup failed.
-      await runBackgroundSync();
-    } on Object {
-      // The same.
+    Future<void> work() async {
+      try {
+        enabled = await runBackgroundBackup();
+      } on Object {
+        // The same.
+      }
+      try {
+        // Even when the backup failed.
+        await runBackgroundSync();
+      } on Object {
+        // The same.
+      }
     }
+
+    await work().timeout(kBackgroundRunLimit, onTimeout: () {});
     // Backup turned off since the task was scheduled: stop waking the phone.
     await registerBackupScheduler(enabled: enabled, cellular: cellular);
     return true;

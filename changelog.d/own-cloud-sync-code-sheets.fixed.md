@@ -1,1 +1,0 @@
-Adding a phone with a code: a good code works again after the connection broke, Balsm says so when a code could not be stopped, and typing it is offered where the camera may not be used ([#230](https://github.com/balsm-health/balsm_app/pull/230))

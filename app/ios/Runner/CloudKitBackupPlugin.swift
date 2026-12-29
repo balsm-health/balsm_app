@@ -245,6 +245,9 @@ final class CloudKitBackupPlugin {
       return FlutterError(code: "noAccount", message: error.localizedDescription, details: nil)
     case .networkUnavailable, .networkFailure:
       return FlutterError(code: "network", message: error.localizedDescription, details: nil)
+    // Too many requests at once, or iCloud is busy: with the seconds to wait.
+    case .requestRateLimited, .serviceUnavailable, .zoneBusy:
+      return FlutterError(code: "busy", message: nil, details: (error as? CKError)?.retryAfterSeconds)
     default:
       return FlutterError(code: "cloudkit", message: error.localizedDescription, details: nil)
     }

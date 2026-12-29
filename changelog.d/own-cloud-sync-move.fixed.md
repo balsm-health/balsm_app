@@ -1,1 +1,0 @@
-Moving data between clouds, still switched off for now: turning the new cloud off while Balsm checks it no longer takes the data out of both, joining a copy no longer keeps its sheet open for the first sync, and a choice that could not be saved is told even when the sheet is closed. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

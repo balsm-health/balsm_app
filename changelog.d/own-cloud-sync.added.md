@@ -1,0 +1,1 @@
+A preview behind a switch that is off: the kinds of data you choose sync between your own devices, encrypted, through your own iCloud or Google Drive. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

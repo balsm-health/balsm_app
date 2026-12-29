@@ -1,1 +1,0 @@
-Own-cloud sync: "Add another phone" shows a code, after the phone's own lock, that your other phone scans or types instead of the password. It works once, for 5 minutes ([#230](https://github.com/balsm-health/balsm_app/pull/230))

@@ -1,1 +1,0 @@
-Own-cloud sync: iCloud can tell an iPhone at once that another phone sent something, behind a switch of its own that is off until the app has Apple's push capability ([#230](https://github.com/balsm-health/balsm_app/pull/230))

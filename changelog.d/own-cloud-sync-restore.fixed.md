@@ -1,1 +1,0 @@
-**Add what's missing** from a backup no longer brings back, on one phone only, an item you deleted while syncing between phones. Groundwork: phones that use the same synced copy keep agreeing. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

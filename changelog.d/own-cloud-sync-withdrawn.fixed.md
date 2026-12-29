@@ -1,1 +1,0 @@
-Own-cloud sync (off by default): a record whose type was changed on one phone, and which was edited on another before it knew, is now the same on every phone and reaches a new phone too ([#230](https://github.com/balsm-health/balsm_app/pull/230))

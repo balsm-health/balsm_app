@@ -1,1 +1,0 @@
-Adding a phone with a code: the same phone can go on with its code after the connection broke, a new code that your cloud shows late is tried again by itself, and what an older version left of a code in your cloud is removed ([#230](https://github.com/balsm-health/balsm_app/pull/230))

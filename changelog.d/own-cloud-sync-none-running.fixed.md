@@ -1,1 +1,0 @@
-If one of your phones keeps a medicine and the other stops just that one, Balsm now asks whether the medicine is really stopped, instead of leaving it out of your list without a word ([#230](https://github.com/balsm-health/balsm_app/pull/230))

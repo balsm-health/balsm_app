@@ -1,1 +1,0 @@
-Sync between your own phones, still switched off for now: it stops waiting and says so when iCloud does not answer, never deletes a synced copy that is still in use after something went wrong, goes on receiving while iCloud is full, and shows everyone and every cloud as they really are. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

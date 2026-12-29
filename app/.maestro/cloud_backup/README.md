@@ -20,7 +20,7 @@ flows stay for Android.
   `export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"`.
 - One Android phone over adb, unlocked, with a Google account already on it
   (the Drive backup target). The flows never add or remove accounts.
-  `SERIAL=<adb serial>` selects it (default `RKGL900W6FN`).
+  `SERIAL=<adb serial>` selects it; there is no default, as the runs wipe Balsm on it.
 - The **dev flavor debug APK**, built from `app/`:
 
   ```sh

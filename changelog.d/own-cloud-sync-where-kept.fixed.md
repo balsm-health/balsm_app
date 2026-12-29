@@ -1,1 +1,0 @@
-Own-cloud sync (off by default): a lab test, scan or report that syncs no longer says "Local only": its page, its storage sheet, the list and Profile name the cloud it is kept in ([#230](https://github.com/balsm-health/balsm_app/pull/230))

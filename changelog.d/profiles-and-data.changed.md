@@ -1,1 +1,1 @@
-Storage & cloud and each cloud's screen now have one "Profiles and data" row that says how many profiles are in your backup and opens a list of every kind of data, with lab tests, scans and reports listed separately and each saying where it is kept. ([#230](https://github.com/balsm-health/balsm_app/pull/230))
+Storage lists lab tests, scans and reports separately, each saying where it is kept. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

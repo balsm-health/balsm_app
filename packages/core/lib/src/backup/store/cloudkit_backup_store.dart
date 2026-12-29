@@ -10,12 +10,23 @@ import 'backup_store.dart';
 /// `CloudKitBackupPlugin`. Native `quota` and `noAccount` errors surface as the
 /// store's own exceptions and `network` as a [SocketException]; any other [PlatformException] propagates.
 ///
+/// Asked too often, iCloud says how long to wait: the call waits that long and
+/// tries again, up to [_maxRetries] times.
+///
 /// iCloud may give no answer at all: every call has limits, and past them it
 /// is a [BackupNotAnsweringException], never "not there".
 class CloudKitBackupStore implements BackupStore {
-  CloudKitBackupStore({MethodChannel? channel}) : _channel = channel ?? const MethodChannel('balsm/cloudkit');
+  CloudKitBackupStore({MethodChannel? channel, Future<void> Function(Duration)? pause})
+      : _channel = channel ?? const MethodChannel('balsm/cloudkit'),
+        _pause = pause ?? Future<void>.delayed;
 
   final MethodChannel _channel;
+  final Future<void> Function(Duration) _pause;
+
+  static const _maxRetries = 3;
+
+  /// A longer wait is left to the next run.
+  static const _maxPause = Duration(minutes: 1);
 
   static const _Limit _accountLimit = (quiet: Duration(seconds: 30), atMost: Duration(seconds: 30));
 
@@ -53,7 +64,7 @@ class CloudKitBackupStore implements BackupStore {
   /// 'available', 'noAccount', 'restricted' or 'temporarilyUnavailable'.
   Future<String> accountStatus() async => (await _call<String>('accountStatus', const {}, _accountLimit))!;
 
-  Future<T?> _call<T>(String method, Map<String, Object?> args, [_Limit limit = _limit]) async {
+  Future<T?> _call<T>(String method, Map<String, Object?> args, [_Limit limit = _limit, int tried = 0]) async {
     try {
       final answer = _channel.invokeMethod<T>(method, {
         ...args,
@@ -64,6 +75,11 @@ class CloudKitBackupStore implements BackupStore {
     } on TimeoutException {
       throw const BackupNotAnsweringException();
     } on PlatformException catch (e) {
+      final wait = Duration(milliseconds: (((e.details as num?) ?? 5) * 1000).ceil());
+      if (e.code == 'busy' && tried < _maxRetries && wait <= _maxPause) {
+        await _pause(wait);
+        return _call(method, args, limit, tried + 1);
+      }
       throw switch (e.code) {
         'quota' => const BackupStoreQuotaException(),
         'noAccount' => BackupUnavailableException(e.message ?? 'No iCloud account'),

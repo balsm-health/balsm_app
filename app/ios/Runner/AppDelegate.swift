@@ -64,6 +64,30 @@ import workmanager_apple
     }
   }
 
+  private static var locksObserver: NSObjectProtocol?
+
+  /// Lets the daily background run read what secure storage holds while the
+  /// device is locked: from the first unlock after a restart on. Changed in
+  /// place, never deleted and written again, so no key can get lost. Repeated
+  /// each time the app leaves the screen, for what was saved meanwhile (every
+  /// attached file has its own key).
+  private static func keepReadableWhenLocked() {
+    let items: [CFString: Any] = [
+      kSecClass: kSecClassGenericPassword,
+      // flutter_secure_storage's own; the items iCloud Keychain syncs are
+      // saved this way already.
+      kSecAttrService: "flutter_secure_storage_service",
+      kSecAttrSynchronizable: false,
+    ]
+    let readable: [CFString: Any] = [kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlock]
+    // Fails while locked or with nothing saved: the next time does it.
+    SecItemUpdate(items as CFDictionary, readable as CFDictionary)
+    guard locksObserver == nil else { return }
+    locksObserver = NotificationCenter.default.addObserver(
+      forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
+    ) { _ in keepReadableWhenLocked() }
+  }
+
   /// Answers lib/balsm_app/backup/backup_wiring.dart (diskFreeBytes): bytes
   /// free for important (user-initiated) data on the documents volume.
   private static func registerDisk(messenger: FlutterBinaryMessenger) {
@@ -82,6 +106,10 @@ import workmanager_apple
         if let id = call.arguments as? NSNumber {
           UIApplication.shared.endBackgroundTask(UIBackgroundTaskIdentifier(rawValue: id.intValue))
         }
+        result(nil)
+        return
+      case "keepReadableWhenLocked":
+        keepReadableWhenLocked()
         result(nil)
         return
       case "freeBytes":

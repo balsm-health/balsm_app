@@ -17,7 +17,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../../.." && pwd)"
-SERIAL="${SERIAL:-RKGL900W6FN}"
+SERIAL="${SERIAL:?set SERIAL to the adb serial of a test phone that may be wiped}"
 PKG="app.balsm.health"
 APK="${APK:-$ROOT/app/build/app/outputs/flutter-apk/app-balsm-debug.apk}"
 EVIDENCE="${EVIDENCE:-$ROOT/docs/qa/evidence/cloud-backup/maestro}"

@@ -1,0 +1,1 @@
+A preview behind a switch that is off: an encrypted backup of everything in Balsm to your own iCloud or Google Drive, or both, and restoring from it. Only you can open it: not Balsm, Apple or Google. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

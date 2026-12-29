@@ -1,1 +1,0 @@
-If each of your phones keeps a different one of two medicines with the same name, neither is lost any more: one stays in your list and Balsm asks you again ([#230](https://github.com/balsm-health/balsm_app/pull/230))

@@ -50,7 +50,12 @@ type, `BackupObject`: `recordName` = object path, an `asset` field holds the
 bytes (`app/ios/Runner/CloudKitBackupPlugin.swift`).
 
 1. Apple Developer → Identifiers → the App ID: enable **iCloud** with
-   **CloudKit**, and add the container `iCloud.app.balsm.health`.
+   **CloudKit**, and add the container `iCloud.app.balsm.health`. Then
+   generate the **ad-hoc and App Store provisioning profiles** again and put
+   them in the GitHub secrets (`APPLE_PROVISIONING_PROFILE`,
+   `APPSTORE_PROVISIONING_PROFILE`). Do this **before merging to develop**,
+   whatever the flags say: the app is signed with the entitlement, and
+   `tool/ios_manual_signing.py` stops a build whose profile lacks it.
 2. `Runner.entitlements` already lists the container. Keep it out of
    `Runner-Personal.entitlements` (a personal team cannot use CloudKit).
 3. In the [CloudKit Console](https://icloud.developer.apple.com) open the
@@ -88,7 +93,14 @@ The daily background backup is a `BGProcessingTask`:
   `AppDelegate`).
 - `Info.plist` → `UIBackgroundModes` contains **`processing`**.
 
-Android uses WorkManager periodic work under the same name; no manifest change.
+Android uses WorkManager periodic work under the same name. The manifest removes the
+notification and foreground-service permissions the plugin brings: the run never shows a notification.
+
+iOS mostly runs it while the device is locked. Once backup is on, `AppDelegate` (`keepReadableWhenLocked`) makes what
+secure storage holds readable from the first unlock after a restart, in place. A build from before this change cannot
+find those items, so never install an older build over a newer one on a device whose data matters.
+
+One run stops after 9 minutes (`kBackgroundRunLimit`); what it uploaded stays and the next run goes on from there.
 
 When backups run:
 
@@ -144,16 +156,17 @@ console steps are described in sections 1-5 above.
 - [ ] Privacy policy updated, English and Arabic, in the `website` repo (separate
       PR): backup to the user's own iCloud / Google Drive, end-to-end encrypted,
       Balsm cannot read it, how to delete it.
+- [ ] In-app privacy, consent and disclosure texts approved, English and Arabic:
+      with the flag on they say that health data also goes, encrypted, to the
+      patient's own cloud.
+- [ ] Release notes and store listing no longer say that data only stays on the device.
+- [ ] A daily background backup seen to run on a real iPhone that stayed locked.
 - [ ] App Store privacy labels updated.
 - [ ] Google Play Data safety form updated.
 - [ ] CHANGELOG has a line for this feature ending with the PR as a full
       Markdown link.
 - [ ] Device test matrix passed:
       [qa/cloud-backup-test-matrix.md](qa/cloud-backup-test-matrix.md).
-
-Known unrelated failures on this branch (not caused by cloud backup): 20
-pre-existing kit golden test failures and 3 failures in
-`deletion_email_confirmation_test`.
 
 ## Notes
 

@@ -144,4 +144,48 @@ void main() {
       await outcome;
     });
   });
+
+  group('iCloud is busy', () {
+    final pauses = <Duration>[];
+    final patient = CloudKitBackupStore(pause: (d) async => pauses.add(d));
+    PlatformException busy(num? seconds) => PlatformException(code: 'busy', details: seconds);
+
+    /// [refusals] first, then an answer.
+    void refuse(List<PlatformException> refusals) {
+      final left = [...refusals];
+      reply = (_) => left.isEmpty ? null : throw left.removeAt(0);
+    }
+
+    setUp(pauses.clear);
+
+    test('waits as long as it says, then asks again', () async {
+      refuse([busy(2.5)]);
+      await patient.put('p', Uint8List(1));
+      expect(pauses, [const Duration(milliseconds: 2500)]);
+    });
+
+    test('sends the same call again', () async {
+      refuse([busy(1)]);
+      await patient.put('p', Uint8List(1));
+      expect(calls.map((c) => c.method), ['put', 'put']);
+    });
+
+    test('waits a little when it does not say how long', () async {
+      refuse([busy(null)]);
+      await patient.delete('p');
+      expect(pauses, [const Duration(seconds: 5)]);
+    });
+
+    test('gives up after three more tries', () async {
+      reply = (_) => throw busy(1);
+      await expectLater(patient.delete('p'), throwsA(isA<PlatformException>()));
+      expect(calls, hasLength(4));
+    });
+
+    test('a long wait is left to the next run', () async {
+      reply = (_) => throw busy(300);
+      await expectLater(patient.delete('p'), throwsA(isA<PlatformException>()));
+      expect(pauses, isEmpty);
+    });
+  });
 }

@@ -1,1 +1,0 @@
-Sync between your own phones, still switched off for now: when a record comes back that another phone had deleted, its file comes back with it, and files that no record has used for 30 days are deleted and stay out of new backups ([#230](https://github.com/balsm-health/balsm_app/pull/230))

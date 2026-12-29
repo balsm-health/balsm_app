@@ -1,1 +1,0 @@
-On iPhone, the daily background backup is no longer put off each time Balsm is opened, and a backup under way gets time to finish when you leave. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

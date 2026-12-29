@@ -10,6 +10,10 @@ The certificate itself must already be in a keychain on the search list.
 
     python3 tool/ios_manual_signing.py <profile.mobileprovision>
 
+Stops with what is missing when the profile lacks a capability the app is
+signed with (Sign in with Apple, iCloud): Xcode says so only after the whole
+build, and less clearly.
+
 Prints the profile's name (for the export options' provisioningProfiles).
 Changes app/ios/Runner.xcodeproj/project.pbxproj in place: CI only, never
 commit the result.
@@ -22,11 +26,24 @@ import sys
 from pathlib import Path
 
 BUNDLE_ID = "app.balsm.health"
+ICLOUD_CONTAINER = "iCloud.app.balsm.health"
 PBXPROJ = Path(__file__).resolve().parent.parent / "app/ios/Runner.xcodeproj/project.pbxproj"
 PROFILE_DIRS = [
     Path.home() / "Library/MobileDevice/Provisioning Profiles",
     Path.home() / "Library/Developer/Xcode/UserData/Provisioning Profiles",
 ]
+
+
+def missing_capabilities(entitlements: dict) -> list[str]:
+    """What app/ios/Runner/Runner.entitlements needs and the profile lacks."""
+    services = entitlements.get("com.apple.developer.icloud-services", [])
+    containers = entitlements.get("com.apple.developer.icloud-container-identifiers", [])
+    checks = {
+        "Sign in with Apple": bool(entitlements.get("com.apple.developer.applesignin")),
+        "iCloud (CloudKit)": services == "*" or "CloudKit" in services,
+        f"the iCloud container {ICLOUD_CONTAINER}": ICLOUD_CONTAINER in containers,
+    }
+    return [name for name, is_there in checks.items() if not is_there]
 
 
 def main(profile_path: str) -> None:
@@ -35,6 +52,13 @@ def main(profile_path: str) -> None:
     ).stdout
     profile = plistlib.loads(decoded)
     name, uuid, team = profile["Name"], profile["UUID"], profile["TeamIdentifier"][0]
+    missing = missing_capabilities(profile["Entitlements"])
+    if missing:
+        sys.exit(
+            f"The provisioning profile \"{name}\" lacks: {', '.join(missing)}. Turn it on for the "
+            f"App ID {BUNDLE_ID} in the Apple Developer portal, generate the profile again and "
+            "update its GitHub secret (docs/cloud-backup-setup.md)."
+        )
 
     for d in PROFILE_DIRS:
         d.mkdir(parents=True, exist_ok=True)
