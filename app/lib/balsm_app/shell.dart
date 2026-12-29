@@ -17,6 +17,7 @@ import 'package:profile/profile.dart';
 import 'package:self_report/self_report.dart' show checkInHistoryProvider;
 
 import '../update/update_gate.dart';
+import 'account_settings.dart';
 import 'app_state.dart';
 import 'assets.dart';
 import 'database_tab_claim.dart';
@@ -186,6 +187,8 @@ class _PatientAppState extends ConsumerState<PatientApp> with WidgetsBindingObse
   /// [OtherTabScreen] when another tab holds it.
   bool _needsDatabaseTab = false;
 
+  late final AccountSettingsKeeper _settings;
+
   @override
   void initState() {
     super.initState();
@@ -214,6 +217,7 @@ class _PatientAppState extends ConsumerState<PatientApp> with WidgetsBindingObse
     WidgetsBinding.instance.addObserver(this);
     _day = _dayOf(widget.now());
     _armMidnight();
+    _settings = AccountSettingsKeeper(ref, state);
     // Family links have no push: pull them on sign-in (and on a cold start
     // that is already signed in) and on every resume — see below.
     ref.listenManual<UserId?>(
@@ -269,6 +273,7 @@ class _PatientAppState extends ConsumerState<PatientApp> with WidgetsBindingObse
 
   @override
   void dispose() {
+    _settings.dispose();
     _midnight?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();

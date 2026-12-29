@@ -394,6 +394,17 @@ const _phiSchema = <String>[
     national_id TEXT,
     updated_at INTEGER NOT NULL
   )''',
+  // The app settings that go with the account rather than the device:
+  // language and country. Here, and not only in the preferences, so
+  // that they are in the backup and sync. `updated_at` is epoch milliseconds,
+  // 0 until the patient changes one of them.
+  '''
+  CREATE TABLE IF NOT EXISTS account_settings (
+    user_id TEXT PRIMARY KEY,
+    lang TEXT,
+    country TEXT,
+    updated_at INTEGER NOT NULL
+  )''',
   // The profile each account last selected on this device (the profile
   // switcher). Not PHI, but it names a PHI partition, so it lives in the
   // encrypted database and is re-keyed / merged / discarded with the owner's

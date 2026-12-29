@@ -100,7 +100,7 @@ class CloudIds {
         'health_profile' => profileOut(localId),
         'member_group' => groupOut(localId),
         // There is one, though the account has another id on each phone.
-        'account_details' => localId == _userId ? SyncPolicy.selfProfile : null,
+        'account_details' || 'account_settings' => localId == _userId ? SyncPolicy.selfProfile : null,
         _ => localId,
       };
 
@@ -108,7 +108,7 @@ class CloudIds {
   String? itemIn(SyncEntity entity, String itemId) => switch (entity.table) {
         'health_profile' => profileIn(itemId),
         'member_group' => groupIn(itemId),
-        'account_details' => itemId == SyncPolicy.selfProfile ? _userId : null,
+        'account_details' || 'account_settings' => itemId == SyncPolicy.selfProfile ? _userId : null,
         _ => itemId,
       };
 }

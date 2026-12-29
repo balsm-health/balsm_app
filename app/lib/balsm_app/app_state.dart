@@ -255,6 +255,14 @@ class PatientAppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The account's own, from its database (`AccountSettingsKeeper`).
+  void takeSettings({required LanguageCode lang, required CountryCode country}) {
+    this.lang = lang;
+    this.country = country;
+    _save();
+    notifyListeners();
+  }
+
   void setAccent(Accent a) {
     accent = a;
     _save();

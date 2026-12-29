@@ -70,6 +70,7 @@ export 'src/data_source/profile_data_source.dart';
 export 'src/data_source/storage_exceptions.dart';
 export 'src/data_source/user_data_source.dart';
 export 'src/data_source/vault_references.dart';
+export 'src/db/account_settings_store.dart';
 export 'src/db/app_database.dart';
 export 'src/db/db_key_check.dart';
 export 'src/db/entry_provenance_store.dart';

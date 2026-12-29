@@ -100,11 +100,18 @@ engine must compare the item's real state. The app bundles its own SQLCipher; th
   profile as soon as any of its kinds syncs to a cloud, because the other phone cannot show data without knowing whose
   it is. The screen says so. Date of birth stays inside the encryption like everything else.
 - **Account details** (`account_details`): first and last name, handle, bio, gender, nationality, phone, date of birth
-  and national ID of an account that is only on the patient's phones. They go with the account holder's own card (kind
-  `card`, no switch of its own), never with a family member's. The item is called `self`; the account's id is not sent.
+  and national ID of an account that is only on the patient's phones. They go with the account holder's medical profile
+  (kind `medical`), never with a family member's. The item is called `self`; the account's id is not sent.
   An online account's details are kept by Balsm's server: it neither sends its own nor writes any here. What another
   phone sent it passes on unread, like an item only a newer app knows, or that phone's details would leave the cloud.
   Removing the row on a phone (going online, removing the account) removes nothing elsewhere.
+- **Account settings** (`account_settings`): language and country, for every account, also with the medical profile. What
+  the app only started with is dated 0, so a choice made on any device beats it. What belongs to the device (permissions,
+  analytics consent, backup settings) is not in it.
+- **One cloud at a time (user, 2026-12-29).** The medical profile, with the details and settings above, syncs to one cloud
+  only, so that two cannot disagree (`SyncKind.isInOneCloud`). Choosing another cloud moves it. "Sync all" to a second
+  cloud leaves it where it is. Two devices that each chose another cloud end in the one chosen last. The profile card
+  (name, date of birth, sex) still goes wherever any kind syncs. Balsm Cloud follows the same rule once it opens.
 - **Family groups** (`member_group`): sent when a family member's profile card is.
 - **The least a dependent item needs**: a pregnancy item takes its pregnancy's row; a half check-in takes only its id
   and time.

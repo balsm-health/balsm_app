@@ -52,7 +52,7 @@ final List<SyncEntity> kSyncEntities = List.unmodifiable(<SyncEntity>[
     // online account's are kept by Balsm's server.
     name: 'account_details',
     table: 'account_details',
-    kindOf: (_) => SyncKind.card,
+    kindOf: (_) => SyncKind.medical,
     profileSql: _self,
     groups: [
       ..._fields(['first_name', 'last_name', 'handle', 'bio', 'nationality', 'phone']),
@@ -65,6 +65,17 @@ final List<SyncEntity> kSyncEntities = List.unmodifiable(<SyncEntity>[
     localColumns: const ['user_id', 'updated_at'],
     idColumn: 'user_id',
     isForDeviceOnly: true,
+  ),
+  SyncEntity(
+    name: 'account_settings',
+    table: 'account_settings',
+    kindOf: (_) => SyncKind.medical,
+    profileSql: _self,
+    groups: _fields(['lang', 'country']),
+    deletion: DeletionRule.never,
+    dateColumn: 'updated_at',
+    localColumns: const ['user_id', 'updated_at'],
+    idColumn: 'user_id',
   ),
   SyncEntity(
     name: 'allergy',

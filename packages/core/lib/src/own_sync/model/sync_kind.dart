@@ -29,6 +29,11 @@ enum SyncKind {
 
   bool get isChoice => this != card && this != groups;
 
+  /// Whether it goes to one of the patient's clouds at a time, so that two
+  /// cannot disagree: the medical profile, which has the personal details and
+  /// the app settings with it.
+  bool get isInOneCloud => this == medical;
+
   static final choices = List<SyncKind>.unmodifiable(values.where((k) => k.isChoice));
 
   /// Null for a kind a newer app version knows and this one does not.

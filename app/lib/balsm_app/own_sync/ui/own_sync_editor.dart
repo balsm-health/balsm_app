@@ -99,9 +99,26 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
 
   /// Whether all of it goes to [cloud] now; null when only some does.
   bool? _saved(OwnSyncChoices choices, StorageTarget cloud) {
-    final all = _syncKinds.map((k) => choices.inCloud(cloud, k)).toSet();
+    // What is in one cloud at a time is not missing in the others.
+    final here = _syncKinds.where((k) => _isOne || !k.isInOneCloud || !_isElsewhere(choices, cloud, k));
+    final all = (here.isEmpty ? _syncKinds : here).map((k) => choices.inCloud(cloud, k)).toSet();
     return all.length == 1 && all.single != SyncSelection.mixed ? all.single == SyncSelection.on : null;
   }
+
+  /// Only one cloud at a time can be ticked.
+  bool get _isOne => _syncKinds.isNotEmpty && _syncKinds.every((k) => k.isInOneCloud);
+
+  static bool _isElsewhere(OwnSyncChoices choices, StorageTarget cloud, SyncKind kind) =>
+      _clouds.any((c) => c != cloud && choices.inCloud(c, kind) == SyncSelection.on);
+
+  /// [draft] with [cloud] ticked; where there can be one only, the others go.
+  Map<StorageTarget, bool> _ticked(OwnSyncChoices choices, Map<StorageTarget, bool> draft, StorageTarget cloud) => {
+        if (_isOne)
+          for (final other in _clouds.where((c) => c != cloud && _saved(choices, c) != false)) other: false
+        else
+          ...draft,
+        cloud: true,
+      };
 
   @override
   void dispose() {
@@ -118,14 +135,23 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
       true => saved == null ? false : null,
       false => null,
     };
-    _view.value = _View(draft: next == null ? (Map.of(draft)..remove(cloud)) : {...draft, cloud: next});
+    _view.value = _View(
+      draft: switch (next) {
+        true => _ticked(choices, draft, cloud),
+        // As it was again: so is what went for it.
+        null when _isOne => const {},
+        null => Map.of(draft)..remove(cloud),
+        false => {...draft, cloud: false},
+      },
+    );
   }
 
   Future<void> _connect(StorageTarget cloud) async {
     final result = await showOwnSyncSetUp(context, s, cloud);
     if (!mounted) return;
     // A copy that was joined comes with its choices.
-    if (result == OwnSyncSetUp.turnedOn) _view.value = _View(draft: {..._view.value.draft, cloud: true});
+    if (result != OwnSyncSetUp.turnedOn) return;
+    _view.value = _View(draft: _ticked(_people.choices(ref.read(ownSyncProvider)), _view.value.draft, cloud));
   }
 
   Future<void> _work(Future<void> Function(OwnSyncController controller) body, {StorageTarget? cloud}) async {
@@ -342,6 +368,9 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
                       ),
                     ),
                   ),
+                  if (_isOne) _Note(s: s, icon: LucideIcons.cloud, text: t.ed_one),
+                  if (!_isOne && chosen.length > 1 && _syncKinds.any((k) => k.isInOneCloud))
+                    _Note(s: s, icon: LucideIcons.cloud, text: t.ed_one_all),
                   if (isMixed && scope != null) _Note(s: s, icon: LucideIcons.users, text: t.ed_differ),
                   if (canSync && (isOwn || choices.waitingFor(_syncKinds).isNotEmpty)) ...[
                     const SizedBox(height: 8),

@@ -97,6 +97,26 @@ class OwnSyncChoices {
   Set<StorageTarget> cloudsOf(SyncKind kind) =>
       _policies.keys.where((cloud) => inCloud(cloud, kind) == SyncSelection.on).toSet();
 
+  /// What ticking [clouds] means for [kind], which is in one cloud at a time:
+  /// it goes to the one that is ticked and leaves the others. Chosen together
+  /// with other kinds (not [isAlone]) it stays where it is, unless that cloud
+  /// is turned off.
+  Map<StorageTarget, bool> inOneCloud(Map<StorageTarget, bool> clouds, SyncKind kind, {required bool isAlone}) {
+    final on = clouds.keys.where((c) => clouds[c]!).toList();
+    if (on.isEmpty) return clouds;
+    final has = _policies.keys.where((c) => inCloud(c, kind) != SyncSelection.off || movingTo(c, kind) != null);
+    final stays = _policies.keys
+        .where((c) => inCloud(c, kind) == SyncSelection.on)
+        .where((c) => clouds[c] ?? !isAlone)
+        .firstOrNull;
+    final one = isAlone ? on.last : stays ?? on.first;
+    return {
+      for (final cloud in {...has, ...clouds.keys})
+        if (cloud != one) cloud: false,
+      one: true,
+    };
+  }
+
   bool isMixed(SyncKind kind) => _policies.keys.any((cloud) => inCloud(cloud, kind) == SyncSelection.mixed);
 
   /// Whether one of them does not follow "All profiles" for [kind].
@@ -117,6 +137,37 @@ class OwnSyncChoices {
   /// sync is set up.
   bool get addsNewProfiles =>
       _policies.isEmpty ? sync.addsNewProfiles : _policies.values.every((policy) => policy.addsNewProfiles);
+}
+
+/// Where [kind], which is in one cloud at a time, is on in more than one of
+/// [policies]: the one chosen last keeps it. Empty when all is well.
+Iterable<({SyncKind kind, Set<String> profiles, Set<StorageTarget> from, StorageTarget to})> movesToOneCloud(
+  Map<StorageTarget, SyncPolicy?> policies,
+  SyncKind kind,
+) {
+  final known = {
+    for (final MapEntry(key: cloud, value: policy) in policies.entries)
+      if (policy != null) cloud: policy,
+  };
+  final withOwn = known.values
+      .expand((p) => p.own.entries.where((e) => e.value[kind.name]?.choice != null).map((e) => e.key))
+      .toSet()
+      .where((p) => known.values.where((policy) => policy.isOn(p, kind)).length > 1);
+  SyncChoice? choiceIn(StorageTarget cloud, String? profile) =>
+      known[cloud]!.own[profile]?[kind.name]?.choice ?? known[cloud]!.defaults[kind.name];
+  return <String?>[null, ...withOwn]
+      .map((profile) {
+        final on = known.keys.where((c) => choiceIn(c, profile)?.isOn ?? false).toList()
+          ..sort((a, b) {
+            final byTime = choiceIn(b, profile)!.at.encode().compareTo(choiceIn(a, profile)!.at.encode());
+            return byTime != 0 ? byTime : a.id.compareTo(b.id);
+          });
+        return (profile: profile, on: on);
+      })
+      .where((c) => c.on.length > 1)
+      .map(
+        (c) => (kind: kind, profiles: {if (c.profile case final p?) p}, from: c.on.skip(1).toSet(), to: c.on.first),
+      );
 }
 
 extension OwnSyncUse on OwnSync {

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../flags.dart';
@@ -503,7 +504,9 @@ class OwnSyncController extends Notifier<OwnSync> {
         state = state.copyWith(isStopped: false);
         Future<bool> run() => _run(work, waits: isAsked, onAnyNetwork: onAnyNetwork);
         // What was taken off a cloud is deleted there right away.
-        if (await run() && await _finishMoves(work)) await run();
+        if (!await run()) return;
+        await _keepInOneCloud(work);
+        if (await _finishMoves(work)) await run();
       });
 
   /// Gives whether it ran to its end.
@@ -627,9 +630,24 @@ class OwnSyncController extends Notifier<OwnSync> {
     Iterable<SyncKind> kinds, {
     Set<String> profiles = const {},
   }) async {
-    final work = _mustWork;
-    _mustHaveRead(clouds.keys);
+    // What is in one cloud at a time goes its own way.
+    final jobs = [
+      (clouds: clouds, kinds: kinds.where((k) => !k.isInOneCloud).toSet()),
+      ...kinds.where((k) => k.isInOneCloud).map(
+            (k) => (
+              clouds: OwnSyncChoices(state, profiles: profiles).inOneCloud(clouds, k, isAlone: kinds.length == 1),
+              kinds: {k},
+            ),
+          ),
+    ].where((job) => job.kinds.isNotEmpty && job.clouds.isNotEmpty).toList();
+    _mustHaveRead(jobs.expand((job) => job.clouds.keys));
     _choices++;
+    await _inTurn(() => Future.forEach(jobs, (job) => _chooseIn(job.clouds, job.kinds, profiles)));
+    await syncOnWifi();
+  }
+
+  Future<void> _chooseIn(Map<StorageTarget, bool> clouds, Set<SyncKind> kinds, Set<String> profiles) async {
+    final work = _mustWork;
     final on = clouds.keys.where((cloud) => clouds[cloud]!).toSet();
     final off = clouds.keys.toSet().difference(on);
     Map<StorageTarget, String> copies(Set<StorageTarget> of) => {
@@ -637,18 +655,40 @@ class OwnSyncController extends Notifier<OwnSync> {
             if (state.clouds[cloud]?.setId case final setId?) cloud: setId,
         };
     final isMove = on.isNotEmpty && off.isNotEmpty;
-    await _inTurn(() async {
-      // Noted first: cut short before anything is on in the new cloud, there
-      // is nothing to move, and the note goes.
-      await work.moves.keep([
-        ...await _movesWithout(kinds, profiles, clouds.keys),
-        if (isMove) OwnSyncMove(kinds: kinds.toSet(), profiles: profiles, from: copies(off), to: copies(on)),
-      ]);
-      await _choosing(on, kinds, profiles, isOn: true);
-      if (!isMove) await _choosing(off, kinds, profiles, isOn: false);
-    });
-    await syncOnWifi();
+    // Noted first: cut short before anything is on in the new cloud, there
+    // is nothing to move, and the note goes.
+    await work.moves.keep([
+      ...await _movesWithout(kinds, profiles, clouds.keys),
+      if (isMove) OwnSyncMove(kinds: kinds, profiles: profiles, from: copies(off), to: copies(on)),
+    ]);
+    await _choosing(on, kinds, profiles, isOn: true);
+    if (!isMove) await _choosing(off, kinds, profiles, isOn: false);
   }
+
+  /// Two devices may each have chosen another cloud, or a cloud came with its
+  /// own choices: what is in one cloud at a time then moves to the one chosen
+  /// last. Every device finds the same one.
+  Future<void> _keepInOneCloud(_Work work) => _inTurn(() async {
+        final policies = state.clouds.map((cloud, c) => MapEntry(cloud, c.policy));
+        final found = SyncKind.choices.where((k) => k.isInOneCloud).expand((k) => movesToOneCloud(policies, k));
+        if (found.isEmpty) return;
+        final moves = await work.moves.all();
+        String setOf(StorageTarget cloud) => state.clouds[cloud]!.setId;
+        final added = found
+            .map(
+              (m) => OwnSyncMove(
+                kinds: {m.kind},
+                profiles: m.profiles,
+                from: {for (final cloud in m.from) cloud: setOf(cloud)},
+                to: {m.to: setOf(m.to)},
+              ),
+            )
+            // On its way already, by the patient's own choice.
+            .where((m) => !moves.any((old) => old.kinds.containsAll(m.kinds) && setEquals(old.profiles, m.profiles)));
+        if (added.isEmpty) return;
+        await work.moves.keep([...moves, ...added]);
+        await refresh();
+      });
 
   /// Until a copy that was joined is read, what is chosen in it is not known,
   /// and a choice would be lost without a word.

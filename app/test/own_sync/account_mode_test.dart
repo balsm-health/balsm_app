@@ -18,6 +18,7 @@ void main() {
     await a.sql("INSERT INTO account_details (user_id, first_name, updated_at) VALUES ('user', 'Test', 1)");
     await a.addProvider('x');
     await a.turnOn();
+    await a.controller.choose({drive: true}, [SyncKind.medical]);
     await b.joinWith();
     final rows = await b.db.customSelect('SELECT first_name FROM account_details').get();
     return rows.map((r) => r.readNullable<String>('first_name')).toList();
