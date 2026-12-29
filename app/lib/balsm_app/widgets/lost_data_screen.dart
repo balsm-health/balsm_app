@@ -22,8 +22,8 @@ Future<void> recoverLostData({required String lang}) {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       supportedLocales: const [Locale('en'), Locale('ar', 'EG')],
       locale: Locale(lang),
-      theme: balsmTheme(),
-      highContrastTheme: balsmTheme(highContrast: true),
+      theme: balsmTheme(ar: lang == LanguageCode.ar.value),
+      highContrastTheme: balsmTheme(ar: lang == LanguageCode.ar.value, highContrast: true),
       home: LostDataScreen(
         lang: lang,
         onStartFresh: () async {

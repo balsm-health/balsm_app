@@ -38,8 +38,14 @@ import 'tokens.dart';
 /// the colour scheme, dividers, the outline of a stock text field and its focus ring, at the widths and inks of
 /// [ContrastPalette.high] (MASTER.md §7.5: border weights to 2px). The standard theme leaves them at Material's
 /// defaults, unchanged.
-ThemeData balsmTheme({bool highContrast = false}) => ThemeData(
+///
+/// [ar] picks the bundled face for text that names none, such as the screens of the account module: without it they
+/// are drawn in the phone's own font.
+ThemeData balsmTheme({bool ar = false, bool highContrast = false}) => ThemeData(
       useMaterial3: true,
+      fontFamily: Typo.bodyFace(ar).fontFamily,
+      // An Arabic name in an English screen, and the other way round.
+      fontFamilyFallback: [if (Typo.bodyFace(!ar).fontFamily case final other?) other],
       scaffoldBackgroundColor: AppColors.surface,
       canvasColor: AppColors.surface,
       popupMenuTheme: const PopupMenuThemeData(color: AppColors.surface, surfaceTintColor: Colors.transparent),

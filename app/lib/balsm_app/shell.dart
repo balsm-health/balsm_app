@@ -539,8 +539,8 @@ class _PatientAppState extends ConsumerState<PatientApp> with WidgetsBindingObse
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           supportedLocales: kAppSupportedLocales,
           locale: Locale(state.lang.value),
-          theme: balsmTheme(),
-          highContrastTheme: balsmTheme(highContrast: true),
+          theme: balsmTheme(ar: state.lang == LanguageCode.ar),
+          highContrastTheme: balsmTheme(ar: state.lang == LanguageCode.ar, highContrast: true),
           // System text size, honoured up to 200% for low-vision users
           // (MASTER.md §7.4: "Dynamic Type 200% — layout wraps, doesn't
           // truncate"); every screen is swept at 2.0 by
