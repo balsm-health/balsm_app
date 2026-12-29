@@ -200,7 +200,17 @@ class DataKindList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final status = ref.watch(syncStatusProvider);
     if (ref.watch(ownSyncProvider.select((v) => v.isAllowed))) {
-      return OwnSyncKindList(s: s, onOpen: (kind) => showCategoryStorage(context, s, kind));
+      return OwnSyncKindList(
+        s: s,
+        onOpen: (kind, {required isForSelf}) => isForSelf
+            ? showOwnSyncEditor(
+                context,
+                s,
+                kind,
+                people: ref.read(ownSyncPeopleProvider).where((p) => p.isSelf).toList(),
+              )
+            : showCategoryStorage(context, s, kind),
+      );
     }
     return Container(
       decoration: BoxDecoration(

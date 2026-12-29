@@ -6994,6 +6994,11 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String ed_who(String names) => "for $names";
   String get ed_one =>
       "Includes your personal info, language and country. Kept in one cloud at a time, so that two can’t disagree.";
+  String get ed_one_title => "Medical profile, personal info and settings";
+  String get ed_one_other => "Kept in one cloud at a time, so that two can’t disagree.";
+  String get part_personal => "Personal info";
+  String get part_settings => "Settings: language and country";
+  String get part_online => "Saved in your Balsm account";
   String get ed_one_all => "Your medical profile, personal info and settings stay in one cloud at a time.";
   String get ed_differ => "Their choices differ. Tick a cloud to make them the same there.";
   String get ed_save => "Save & sync";
@@ -7552,6 +7557,16 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return ed_who;
       case 'ed_one':
         return ed_one;
+      case 'ed_one_title':
+        return ed_one_title;
+      case 'ed_one_other':
+        return ed_one_other;
+      case 'part_personal':
+        return part_personal;
+      case 'part_settings':
+        return part_settings;
+      case 'part_online':
+        return part_online;
       case 'ed_one_all':
         return ed_one_all;
       case 'ed_differ':

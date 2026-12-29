@@ -78,7 +78,8 @@ class _DataSheet extends ConsumerStatefulWidget {
 class _DataSheetState extends ConsumerState<_DataSheet> {
   /// The people picked, by their id in the cloud, and the editor that is
   /// open; its scope is null for "Sync all".
-  final _view = ValueNotifier<({Set<String> picked, ({DataScope? scope})? open})>((picked: const {}, open: null));
+  final _view =
+      ValueNotifier<({Set<String> picked, ({DataScope? scope, bool isForSelf})? open})>((picked: const {}, open: null));
 
   @override
   void dispose() {
@@ -88,7 +89,7 @@ class _DataSheetState extends ConsumerState<_DataSheet> {
 
   void _pick(Set<String> picked) => _view.value = (picked: picked, open: null);
 
-  void _show(({DataScope? scope})? open) => _view.value = (picked: _view.value.picked, open: open);
+  void _show(({DataScope? scope, bool isForSelf})? open) => _view.value = (picked: _view.value.picked, open: open);
 
   @override
   Widget build(BuildContext context) {
@@ -106,7 +107,7 @@ class _DataSheetState extends ConsumerState<_DataSheet> {
             key: ValueKey(open),
             s: s,
             scope: open.scope,
-            people: people,
+            people: open.isForSelf ? everyone.where((p) => p.isSelf).toList() : people,
             onBack: () => _show(null),
             sheet: (body, footer) => StorageSheetChrome(
               isSteady: true,
@@ -155,7 +156,7 @@ class _DataSheetState extends ConsumerState<_DataSheet> {
                   id: 'ownSync.all',
                   label: t.sync_all,
                   icon: LucideIcons.refreshCw,
-                  onTap: () => _show((scope: null)),
+                  onTap: () => _show((scope: null, isForSelf: false)),
                 ),
               ],
             ),
@@ -175,7 +176,11 @@ class _DataSheetState extends ConsumerState<_DataSheet> {
               OwnSyncLeftOut(s: s, picked: people),
               const SizedBox(height: 12),
             ],
-            OwnSyncKindList(s: s, people: people, onOpen: (kind) => _show((scope: kind))),
+            OwnSyncKindList(
+              s: s,
+              people: people,
+              onOpen: (kind, {required isForSelf}) => _show((scope: kind, isForSelf: isForSelf)),
+            ),
             _NewProfiles(s: s),
           ],
         );

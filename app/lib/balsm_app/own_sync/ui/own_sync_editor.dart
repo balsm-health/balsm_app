@@ -108,6 +108,9 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
   /// Only one cloud at a time can be ticked.
   bool get _isOne => _syncKinds.isNotEmpty && _syncKinds.every((k) => k.isInOneCloud);
 
+  /// Whether the account holder's personal details and settings go with it.
+  bool get _isWithParts => _isOne && (_people.isEmpty || _people.any((p) => p.isSelf));
+
   static bool _isElsewhere(OwnSyncChoices choices, StorageTarget cloud, SyncKind kind) =>
       _clouds.any((c) => c != cloud && choices.inCloud(c, kind) == SyncSelection.on);
 
@@ -283,7 +286,8 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
         final places = canSync ? choices.syncingPlaces(_syncKinds) : const <StorageTarget>{};
         final state = s.kindStateLine(choices, _kinds, everyone: ref.watch(ownSyncPeopleProvider));
         final kindNames = _kinds.map((k) => k.label(s.strings.storage)).join(t.comma);
-        final label = scope?.label(s.strings.storage) ?? s.strings.storage.store_all_data;
+        final label =
+            _isWithParts ? t.ed_one_title : scope?.label(s.strings.storage) ?? s.strings.storage.store_all_data;
         return PopScope(
           canPop: widget.onBack == null && (view.draft.isEmpty || view.isBusy),
           onPopInvokedWithResult: (didPop, result) {
@@ -367,7 +371,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
                       ),
                     ),
                   ),
-                  if (_isOne) _Note(s: s, icon: LucideIcons.cloud, text: t.ed_one),
+                  if (_isOne) _Note(s: s, icon: LucideIcons.cloud, text: _isWithParts ? t.ed_one : t.ed_one_other),
                   if (!_isOne && chosen.length > 1 && _syncKinds.any((k) => k.isInOneCloud))
                     _Note(s: s, icon: LucideIcons.cloud, text: t.ed_one_all),
                   if (isMixed && scope != null) _Note(s: s, icon: LucideIcons.users, text: t.ed_differ),

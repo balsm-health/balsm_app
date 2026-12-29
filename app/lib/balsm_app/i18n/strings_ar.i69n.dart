@@ -7155,6 +7155,11 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String ed_failed(String kind) => "لم يكتمل: $kind";
   String ed_who(String names) => "لـ $names";
   String get ed_one => "يشمل بياناتك الشخصية واللغة والبلد. يُحفظ في سحابة واحدة فقط في كل مرة، حتى لا تتعارض نسختان.";
+  String get ed_one_title => "الملف الطبي والبيانات الشخصية والإعدادات";
+  String get ed_one_other => "يُحفظ في سحابة واحدة فقط في كل مرة، حتى لا تتعارض نسختان.";
+  String get part_personal => "البيانات الشخصية";
+  String get part_settings => "الإعدادات: اللغة والبلد";
+  String get part_online => "محفوظة في حسابك على بلسم";
   String get ed_one_all => "ملفك الطبي وبياناتك الشخصية وإعداداتك تبقى في سحابة واحدة فقط في كل مرة.";
   String get ed_differ => "اختياراتهم مختلفة. تحديد سحابة يجعلها واحدة فيها.";
   String get ed_save => "حفظ ومزامنة";
@@ -7719,6 +7724,16 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return ed_who;
       case 'ed_one':
         return ed_one;
+      case 'ed_one_title':
+        return ed_one_title;
+      case 'ed_one_other':
+        return ed_one_other;
+      case 'part_personal':
+        return part_personal;
+      case 'part_settings':
+        return part_settings;
+      case 'part_online':
+        return part_online;
       case 'ed_one_all':
         return ed_one_all;
       case 'ed_differ':
