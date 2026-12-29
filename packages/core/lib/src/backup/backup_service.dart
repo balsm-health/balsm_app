@@ -733,8 +733,9 @@ class BackupService {
           // Erasure owed: every other copy this phone wrote or kept still
           // holds the deleted accounts, so they go whole (a failure throws:
           // owed, and the next run tries again).
-          if (purge.isNotEmpty && written != null && !beforeRestore)
+          if (purge.isNotEmpty && written != null && !beforeRestore) {
             await _deleteOtherCopies(keep: written, second: second);
+          }
           // Confirmed only once no older generation of theirs is left (GC
           // done); otherwise the next run, which purges again, confirms it.
           // With a second backup only once both are clean.

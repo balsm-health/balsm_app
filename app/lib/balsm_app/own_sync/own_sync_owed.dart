@@ -25,7 +25,7 @@ class OwnSyncOwed {
 
   static const _toDelete = 'balsm.own_sync.to_delete';
   static const _password = 'balsm.own_sync.password.';
-  static const _owner = OwnSyncPorts.ownerEntry;
+  static const String _owner = OwnSyncPorts.ownerEntry;
 
   /// Copies of an account that is gone, that a new one took the place of, or
   /// that never came into use.

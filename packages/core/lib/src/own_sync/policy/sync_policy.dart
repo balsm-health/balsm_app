@@ -75,14 +75,7 @@ class SyncChoice {
 class SyncOwnChoice {
   const SyncOwnChoice({required this.at, this.choice, this.unknown = const {}});
 
-  final SyncStamp at;
-  final SyncChoice? choice;
-  final Map<String, Object?> unknown;
-
-  SyncOwnChoice clampedTo(DateTime ceiling) =>
-      SyncOwnChoice(at: at.clampedTo(ceiling), choice: choice?.clampedTo(ceiling), unknown: unknown);
-
-  static SyncOwnChoice later(SyncOwnChoice a, SyncOwnChoice b) {
+  factory SyncOwnChoice.later(SyncOwnChoice a, SyncOwnChoice b) {
     final (chosen, choice) = switch ((a.choice, b.choice)) {
       (final x?, final y?) => (SyncChoice._later(x, y) == x ? a : b, SyncChoice.later(x, y)),
       _ when a.at >= b.at => (a, a.choice),
@@ -94,6 +87,13 @@ class SyncOwnChoice {
       unknown: a.at == b.at ? _joinUnknown(a.unknown, b.unknown) : chosen.unknown,
     );
   }
+
+  final SyncStamp at;
+  final SyncChoice? choice;
+  final Map<String, Object?> unknown;
+
+  SyncOwnChoice clampedTo(DateTime ceiling) =>
+      SyncOwnChoice(at: at.clampedTo(ceiling), choice: choice?.clampedTo(ceiling), unknown: unknown);
 }
 
 /// A switch with the time it was last set. When two phones set it at the same
