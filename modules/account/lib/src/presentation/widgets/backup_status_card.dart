@@ -464,7 +464,8 @@ class _StatusIconState extends State<_StatusIcon> with SingleTickerProviderState
 
   @override
   Widget build(BuildContext context) => RotationTransition(
-        turns: _turn,
+        // The arrows of [Icons.sync] point counter-clockwise: it turns their way.
+        turns: ReverseAnimation(_turn),
         child: Icon(widget.icon, size: 21, color: widget.color),
       );
 }
