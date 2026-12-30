@@ -117,6 +117,8 @@ engine must compare the item's real state. The app bundles its own SQLCipher; th
   time: who the family is, basic info, medical profiles and settings. It is the kind `medical` in the policy, chosen for
   the whole account: a person has no choice of their own for it, and choosing it clears one made before. Moving it is
   asked once more. "Sync all" is about the records only and does not change it.
+- **The Home cloud row has one icon (user, 2026-12-31; not in the design):** the home cloud's, or this device's while
+  there is none. The copies are in its text, the backup in what is spoken.
 - **iCloud as the home cloud (user, 2026-12-30; not in the design).** iCloud syncs on iPhone only, so an Android device
   never gets the medical profile from there. The sheet says so while iCloud is ticked.
 - **Copies of basic info.** The design calls the copy that goes with records in another cloud read-only. It is not: a

@@ -1,4 +1,6 @@
 import 'package:app/balsm_app/own_sync/ui/own_sync_data_sheet.dart';
+import 'package:app/balsm_app/storage_target.dart';
+import 'package:app/balsm_app/widgets/storage_locations.dart';
 import 'package:core/own_sync.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -38,6 +40,30 @@ void main() {
       labelOf(tester, 'storage.category.home'),
       allOf(startsWith('Home cloud, Family profiles'), contains('Google Drive'), endsWith('Synced 5 min ago')),
     );
+  });
+
+  LocIcons iconsOf(WidgetTester tester) => tester.widget<LocIcons>(
+        find.descendant(of: byId('storage.category.home'), matching: find.byType(LocIcons)),
+      );
+
+  testWidgets('it has the icon of the home cloud, not of the clouds with copies', variant: onIPhone, (tester) async {
+    await SyncScreen.pump(
+      tester,
+      syncing(policy, inICloud: emptyPolicy.all(SyncKind.care)),
+      home: (s) => Opener((context) => showOwnSyncData(context, s)),
+    );
+    await tapId(tester, 'open');
+    expect(iconsOf(tester).targets, [StorageTarget.gdrive]);
+  });
+
+  testWidgets('and not of this device', variant: onIPhone, (tester) async {
+    await open(tester);
+    expect(iconsOf(tester).hasDevice, isFalse);
+  });
+
+  testWidgets('without a home cloud it has the icon of this device', variant: onIPhone, (tester) async {
+    await open(tester, inDrive: emptyPolicy.all(SyncKind.care));
+    expect(iconsOf(tester).hasDevice, isTrue);
   });
 
   testWidgets('it comes before the records', variant: onIPhone, (tester) async {
