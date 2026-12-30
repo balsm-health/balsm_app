@@ -433,51 +433,6 @@ void main() {
     });
   });
 
-  group('the medical profile, in one cloud at a time', () {
-    final inDrive = syncing(emptyPolicy.all(SyncKind.medical), inICloud: emptyPolicy);
-
-    testWidgets('ticking the other cloud takes it off the first', variant: onIPhone, (tester) async {
-      final screen = await open(tester, inDrive, kind: 'medical');
-      await tapId(tester, 'storage.in.icloud');
-      await save(tester);
-      expect(screen.sync.asked, ['choose icloud on, off medical for all']);
-    });
-
-    testWidgets('a second tap leaves it as it was', variant: onIPhone, (tester) async {
-      final screen = await open(tester, inDrive, kind: 'medical');
-      await tapId(tester, 'storage.in.icloud');
-      await tapId(tester, 'storage.in.icloud');
-      expect((labelOf(tester, 'storage.in.gdrive'), screen.sync.asked.length), ('Google Drive, Syncing here', 0));
-    });
-
-    testWidgets('says what goes with it', variant: onIPhone, (tester) async {
-      await open(tester, inDrive, kind: 'medical');
-      expect(find.textContaining('to one cloud only'), findsOneWidget);
-    });
-
-    testWidgets('a cloud is one of a group, of which one is chosen', variant: onIPhone, (tester) async {
-      await open(tester, inDrive, kind: 'medical');
-      expect(tester.getSemantics(byId('storage.in.icloud')), isSemantics(isInMutuallyExclusiveGroup: true));
-    });
-
-    testWidgets('another kind says nothing of it', variant: onIPhone, (tester) async {
-      await open(tester, syncing(careForAll, inICloud: emptyPolicy));
-      expect(find.textContaining('to one cloud only'), findsNothing);
-    });
-
-    for (final guideline in [
-      textContrastGuideline,
-      androidTapTargetGuideline,
-      iOSTapTargetGuideline,
-      labeledTapTargetGuideline,
-    ]) {
-      testWidgets('is clear and easy to tap: ${guideline.description}', variant: onIPhone, (tester) async {
-        await open(tester, inDrive, kind: 'medical');
-        await expectLater(tester, meetsGuideline(guideline));
-      });
-    }
-  });
-
   group('moving to iCloud', () {
     final before = syncing(careForAll, inICloud: emptyPolicy);
     const move = OwnSyncMove(

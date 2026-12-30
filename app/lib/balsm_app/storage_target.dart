@@ -131,11 +131,11 @@ enum DataCategory implements DataScope {
       };
 }
 
-/// What goes with the account holder's medical profile, to the same cloud, and
-/// has a row of its own beside it (`DATA_CATS`).
-enum DataPart implements DataScope {
-  personal,
-  settings;
+/// The one cloud that keeps, for the whole account, what is in one cloud at a
+/// time: who the family is, basic info, medical profiles and the app settings
+/// (`HOME_CAT`).
+enum HomeCloud implements DataScope {
+  home;
 
   @override
   String get id => name;
@@ -144,10 +144,7 @@ enum DataPart implements DataScope {
   List<DataCategory> get kinds => const [DataCategory.medical];
 
   @override
-  String label(StorageStrings s) => switch (this) {
-        personal => s.cat_personal,
-        settings => s.cat_settings,
-      };
+  String label(StorageStrings s) => s.cat_home;
 }
 
 /// Kinds of data that one screen holds together, so its pill opens one sheet.

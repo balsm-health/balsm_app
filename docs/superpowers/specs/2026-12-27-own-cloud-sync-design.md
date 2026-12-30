@@ -112,11 +112,12 @@ engine must compare the item's real state. The app bundles its own SQLCipher; th
   only, so that two cannot disagree (`SyncKind.isInOneCloud`). Choosing another cloud moves it. "Sync all" to a second
   cloud leaves it where it is. Two devices that each chose another cloud end in the one chosen last. The profile card
   (name, date of birth, sex) still goes wherever any kind syncs. Balsm Cloud follows the same rule once it opens.
-- **Rows of their own (design 1798560250-3099).** "Profiles and data" has two groups: "One cloud only" (Personal info,
-  Medical profile, App settings) and "Records and history". The design gives each of the three its own cloud; here they
-  share one choice, as the user decided on 2026-12-29, and the editor says that they move together. Personal info and
-  settings are the account holder's alone, so they are hidden when only family members are picked. An online account's
-  personal info says "Saved in your Balsm account" and opens nothing.
+- **Home cloud (design 1798620469-2932).** One row, "Home cloud", under "Whole account" holds what is in one cloud at a
+  time: who the family is, basic info, medical profiles and settings. It is the kind `medical` in the policy, chosen for
+  the whole account: a person has no choice of their own for it, and choosing it clears one made before. Moving it is
+  asked once more. "Sync all" is about the records only and does not change it.
+- **Copies of basic info.** The design calls the copy that goes with records in another cloud read-only. It is not: a
+  device that only has that cloud can edit it, and the edit is merged like any other. So the app says "a copy".
 - **Family groups** (`member_group`): sent when a family member's profile card is.
 - **The least a dependent item needs**: a pregnancy item takes its pregnancy's row; a half check-in takes only its id
   and time.

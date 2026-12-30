@@ -120,8 +120,7 @@ IconData categoryIcon(DataScope c) => switch (c) {
       DataCategory.checkins || DataGroup.symptoms => LucideIcons.clipboardCheck,
       DataCategory.vitals => LucideIcons.heartPulse,
       DataCategory.medical => LucideIcons.clipboardList,
-      DataPart.personal => LucideIcons.user,
-      DataPart.settings => LucideIcons.settings,
+      HomeCloud.home => LucideIcons.house,
       DataCategory.care => LucideIcons.users,
       DataCategory.appts => LucideIcons.calendar,
       DataGroup.records => LucideIcons.folder,
@@ -130,13 +129,14 @@ IconData categoryIcon(DataScope c) => switch (c) {
 /// Overlapping location glyphs: the device, then each cloud the category syncs
 /// to (`LocIcons` in `storage.jsx`).
 class LocIcons extends StatelessWidget {
-  const LocIcons({required this.targets, super.key, this.size = 22});
+  const LocIcons({required this.targets, super.key, this.size = 22, this.hasDevice = true});
+  final bool hasDevice;
   final List<StorageTarget> targets;
   final double size;
 
   @override
   Widget build(BuildContext context) {
-    final all = [StorageTarget.local, ...targets];
+    final all = [if (hasDevice) StorageTarget.local, ...targets];
     return ExcludeSemantics(
       child: SizedBox(
         width: size + (all.length - 1) * (size - 6),

@@ -72,10 +72,9 @@ void main() {
     expect(places(a, SyncKind.medical), [on, off]);
   });
 
-  test("one person's own choice is in one cloud as well", () async {
+  test('it is for the whole account, whoever is asked for', () async {
     await a.controller.choose({drive: true}, [SyncKind.medical]);
     await a.controller.choose({icloud: true}, [SyncKind.medical], profiles: {SyncPolicy.selfProfile});
-    final self = OwnSyncChoices(a.sync, profiles: const {SyncPolicy.selfProfile});
-    expect([drive, icloud].map((c) => self.inCloud(c, SyncKind.medical)), [off, on]);
+    expect(places(a, SyncKind.medical), [off, on]);
   });
 }

@@ -117,13 +117,14 @@ class OwnSyncChoices {
     };
   }
 
-  /// The cloud that [kind], which is in one at a time, will be in once [draft]
-  /// is saved with other kinds; null for none.
-  StorageTarget? oneCloudFor(Map<StorageTarget, bool> draft, SyncKind kind) {
-    if (draft.containsValue(true)) {
-      return inOneCloud(draft, kind, isAlone: false).entries.where((e) => e.value).firstOrNull?.key;
-    }
-    return _policies.keys.where((c) => inCloud(c, kind) == SyncSelection.on && draft[c] != false).firstOrNull;
+  /// The clouds that get a copy of basic info with the records: all that
+  /// records sync with, except the home cloud.
+  Set<StorageTarget> get homeCopies {
+    bool has(StorageTarget cloud, SyncKind kind) => inCloud(cloud, kind) != SyncSelection.off;
+    return _policies.keys
+        .where((c) => kOwnSyncKinds.any((k) => !k.isInOneCloud && has(c, k)))
+        .where((c) => !kOwnSyncKinds.any((k) => k.isInOneCloud && has(c, k)))
+        .toSet();
   }
 
   bool isMixed(SyncKind kind) => _policies.keys.any((cloud) => inCloud(cloud, kind) == SyncSelection.mixed);
@@ -139,8 +140,9 @@ class OwnSyncChoices {
       policy.hasOwnChoice(profile, kind) || (!policy.takesPart(profile) && _isDefault(policy, kind));
 
   /// Whether [profile] has an own choice for anything.
-  static bool hasOwn(OwnSync sync, String profile) =>
-      kOwnSyncKinds.any((kind) => OwnSyncChoices(sync, profiles: {profile}).isOwn(kind));
+  static bool hasOwn(OwnSync sync, String profile) => kOwnSyncKinds
+      .where((kind) => !kind.isInOneCloud)
+      .any((kind) => OwnSyncChoices(sync, profiles: {profile}).isOwn(kind));
 
   /// "Add new profiles automatically": as the clouds have it, or for when
   /// sync is set up.
@@ -211,6 +213,12 @@ extension OwnSyncEdits on SyncPolicy {
         );
   }
 
+  /// [kind] is for the whole account: nobody who takes part has a choice of
+  /// their own.
+  SyncPolicy withoutOwnChoices(PolicyEdits edits, SyncKind kind) => own.keys
+      .where((profile) => takesPart(profile) && hasOwnChoice(profile, kind))
+      .fold(this, (all, profile) => edits.same(all, profile, kind));
+
   /// "Use the same as all profiles", for those among [mayTakePart].
   SyncPolicy followingAll(
     PolicyEdits edits, {
@@ -231,7 +239,8 @@ extension OwnSyncEdits on SyncPolicy {
   SyncPolicy _takingPart(PolicyEdits edits, String profile) {
     if (takesPart(profile)) return this;
     return SyncKind.choices
-        .where((kind) => !hasOwnChoice(profile, kind))
+        // The home cloud is for the whole account.
+        .where((kind) => !kind.isInOneCloud && !hasOwnChoice(profile, kind))
         .where((kind) => defaults[kind.name]?.isOn ?? false)
         .fold(edits.member(this, profile, isOn: true), (all, kind) => edits.own(all, profile, kind, isOn: false));
   }

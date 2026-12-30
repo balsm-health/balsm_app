@@ -1,1 +1,1 @@
-In the sync preview, the medical profile syncs to one cloud at a time, together with your personal details, language and country, so that two clouds can't disagree. ([#230](https://github.com/balsm-health/balsm_app/pull/230))
+In the sync preview, one home cloud keeps your family profiles, basic info, medical profiles and app settings, so that two clouds can't disagree. Moving it asks first, and "Sync all" is about your records only. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

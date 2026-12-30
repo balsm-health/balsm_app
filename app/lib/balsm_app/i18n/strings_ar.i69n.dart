@@ -4190,9 +4190,8 @@ class StorageStrings_ar extends StorageStrings {
   String get cat_meds => "الأدوية وسجل الجرعات";
   String get cat_vitals => "المؤشرات والقياسات";
   String get cat_checkins => "المتابعة اليومية والأعراض";
-  String get cat_personal => "البيانات الشخصية";
+  String get cat_home => "السحابة الرئيسية";
   String get cat_medical => "الملف الطبي";
-  String get cat_settings => "إعدادات التطبيق";
   String get cat_care => "فريق الرعاية";
   String get cat_appts => "المواعيد";
   String get store_all_data => "كل بياناتك";
@@ -4333,12 +4332,10 @@ class StorageStrings_ar extends StorageStrings {
         return cat_vitals;
       case 'cat_checkins':
         return cat_checkins;
-      case 'cat_personal':
-        return cat_personal;
+      case 'cat_home':
+        return cat_home;
       case 'cat_medical':
         return cat_medical;
-      case 'cat_settings':
-        return cat_settings;
       case 'cat_care':
         return cat_care;
       case 'cat_appts':
@@ -7160,12 +7157,23 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get ed_phones_first => "تلزم مزامنة هواتفك أولًا";
   String ed_failed(String kind) => "لم يكتمل: $kind";
   String ed_who(String names) => "لـ $names";
-  String get group_one => "سحابة واحدة فقط";
+  String get group_home => "للحساب كله";
+  String get home_has => "ملفات العائلة، البيانات الأساسية، الملف الطبي، الإعدادات";
+  String get home_copied => "نسخ مع السجلات";
+  String get home_locked => "للحساب كله · غيّرها من «كل الملفات»";
+  String get home_in => "ما فيها";
+  String get home_family => "ملفات العائلة";
+  String get home_basic => "البيانات الأساسية";
+  String get home_settings => "إعدادات التطبيق";
+  String home_move(String from, String to) =>
+      "ننقل ملفات العائلة والبيانات الأساسية والملف الطبي والإعدادات من $from إلى $to، ونحذفها من القديمة بعد الانتهاء.";
+  String home_move_btn(String to) => "انقل الكل إلى $to";
+  String home_copy_in(String clouds) => "نسخة من البيانات الأساسية في $clouds مع سجلاتك";
+  String get home_note =>
+      "سحابة واحدة للحساب كله، فلا تختلف نسختان أبدًا. تذهب نسخة من البيانات الأساسية مع السجلات أينما زُومنت، حتى تعرف السجلات صاحبها.";
+  String get home_not_here => "هذا للسجلات فقط. السحابة الرئيسية لا تتغير من هنا.";
+  String ed_backup_note(String cloud) => "النسخة الاحتياطية في $cloud منفصلة وتشمل هذا دائمًا.";
   String get group_rest => "السجلات والمتابعة";
-  String get ed_one => "يُزامَن مع سحابة واحدة فقط، حتى لا تختلف نسختان من البيانات نفسها.";
-  String get ed_one_moves => "البيانات الشخصية والملف الطبي وإعدادات التطبيق تنتقل معًا.";
-  String ed_one_all(String cloud) => "البيانات الشخصية والملف الطبي والإعدادات تُزامَن مع $cloud فقط.";
-  String get part_online => "محفوظة في حسابك على بلسم";
   String get ed_differ => "اختياراتهم مختلفة. تحديد سحابة يجعلها واحدة فيها.";
   String get ed_save => "حفظ ومزامنة";
   String get ed_sync_now => "مزامنة الآن";
@@ -7173,7 +7181,6 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get ed_syncing_btn => "جارٍ المزامنة…";
   String ed_pick(Gender gender) => "${_select(gender, {'female': 'اختاري', 'other': 'اختر'})} سحابة أولًا";
   String get ed_same_btn => "استخدم نفس اختيار كل الملفات";
-  String ed_backup_note(String cloud) => "نسختك الاحتياطية في $cloud منفصلة: تضم كل الملفات وكل بياناتها.";
   String get ed_encrypted => "تُشفَّر بياناتك على هذا الهاتف قبل رفعها. ومكانها من اختيارك.";
   String get ed_saved => "تم الحفظ";
   String ed_applies(String kinds) => "ينطبق على: $kinds";
@@ -7727,18 +7734,36 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return ed_failed;
       case 'ed_who':
         return ed_who;
-      case 'group_one':
-        return group_one;
+      case 'group_home':
+        return group_home;
+      case 'home_has':
+        return home_has;
+      case 'home_copied':
+        return home_copied;
+      case 'home_locked':
+        return home_locked;
+      case 'home_in':
+        return home_in;
+      case 'home_family':
+        return home_family;
+      case 'home_basic':
+        return home_basic;
+      case 'home_settings':
+        return home_settings;
+      case 'home_move':
+        return home_move;
+      case 'home_move_btn':
+        return home_move_btn;
+      case 'home_copy_in':
+        return home_copy_in;
+      case 'home_note':
+        return home_note;
+      case 'home_not_here':
+        return home_not_here;
+      case 'ed_backup_note':
+        return ed_backup_note;
       case 'group_rest':
         return group_rest;
-      case 'ed_one':
-        return ed_one;
-      case 'ed_one_moves':
-        return ed_one_moves;
-      case 'ed_one_all':
-        return ed_one_all;
-      case 'part_online':
-        return part_online;
       case 'ed_differ':
         return ed_differ;
       case 'ed_save':
@@ -7753,8 +7778,6 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return ed_pick;
       case 'ed_same_btn':
         return ed_same_btn;
-      case 'ed_backup_note':
-        return ed_backup_note;
       case 'ed_encrypted':
         return ed_encrypted;
       case 'ed_saved':

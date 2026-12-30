@@ -78,8 +78,7 @@ class _DataSheet extends ConsumerStatefulWidget {
 class _DataSheetState extends ConsumerState<_DataSheet> {
   /// The people picked, by their id in the cloud, and the editor that is
   /// open; its scope is null for "Sync all".
-  final _view =
-      ValueNotifier<({Set<String> picked, ({DataScope? scope, bool isForSelf})? open})>((picked: const {}, open: null));
+  final _view = ValueNotifier<({Set<String> picked, ({DataScope? scope})? open})>((picked: const {}, open: null));
 
   @override
   void dispose() {
@@ -89,7 +88,7 @@ class _DataSheetState extends ConsumerState<_DataSheet> {
 
   void _pick(Set<String> picked) => _view.value = (picked: picked, open: null);
 
-  void _show(({DataScope? scope, bool isForSelf})? open) => _view.value = (picked: _view.value.picked, open: open);
+  void _show(({DataScope? scope})? open) => _view.value = (picked: _view.value.picked, open: open);
 
   @override
   Widget build(BuildContext context) {
@@ -107,7 +106,7 @@ class _DataSheetState extends ConsumerState<_DataSheet> {
             key: ValueKey(open),
             s: s,
             scope: open.scope,
-            people: open.isForSelf ? everyone.where((p) => p.isSelf).toList() : people,
+            people: people,
             onBack: () => _show(null),
             sheet: (body, footer) => StorageSheetChrome(
               isSteady: true,
@@ -156,7 +155,7 @@ class _DataSheetState extends ConsumerState<_DataSheet> {
                   id: 'ownSync.all',
                   label: t.sync_all,
                   icon: LucideIcons.refreshCw,
-                  onTap: () => _show((scope: null, isForSelf: false)),
+                  onTap: () => _show((scope: null)),
                 ),
               ],
             ),
@@ -179,7 +178,7 @@ class _DataSheetState extends ConsumerState<_DataSheet> {
             OwnSyncKindList(
               s: s,
               people: people,
-              onOpen: (scope, {required isForSelf}) => _show((scope: scope, isForSelf: isForSelf)),
+              onOpen: (scope) => _show((scope: scope)),
             ),
             _NewProfiles(s: s),
           ],

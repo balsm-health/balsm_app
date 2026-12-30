@@ -4084,9 +4084,8 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String get cat_meds => "Medicines and doses";
   String get cat_vitals => "Vitals and readings";
   String get cat_checkins => "Check-ins and symptoms";
-  String get cat_personal => "Personal info";
+  String get cat_home => "Home cloud";
   String get cat_medical => "Medical profile";
-  String get cat_settings => "App settings";
   String get cat_care => "Care team";
   String get cat_appts => "Appointments";
   String get store_all_data => "All your data";
@@ -4228,12 +4227,10 @@ class StorageStrings implements i69n.I69nMessageBundle {
         return cat_vitals;
       case 'cat_checkins':
         return cat_checkins;
-      case 'cat_personal':
-        return cat_personal;
+      case 'cat_home':
+        return cat_home;
       case 'cat_medical':
         return cat_medical;
-      case 'cat_settings':
-        return cat_settings;
       case 'cat_care':
         return cat_care;
       case 'cat_appts':
@@ -6998,12 +6995,23 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get ed_phones_first => "Sync all phones first";
   String ed_failed(String kind) => "Not finished: $kind";
   String ed_who(String names) => "for $names";
-  String get group_one => "One cloud only";
+  String get group_home => "Whole account";
+  String get home_has => "Family profiles, basic info, medical profile, settings";
+  String get home_copied => "copied with records";
+  String get home_locked => "Whole account · change it in All profiles";
+  String get home_in => "What’s in it";
+  String get home_family => "Family profiles";
+  String get home_basic => "Basic info";
+  String get home_settings => "App settings";
+  String home_move(String from, String to) =>
+      "We move family profiles, basic info, medical profile and settings from $from to $to, then remove them from the old one.";
+  String home_move_btn(String to) => "Move everything to $to";
+  String home_copy_in(String clouds) => "Copy of basic info in $clouds, with your records";
+  String get home_note =>
+      "One cloud for the whole account, so two copies never disagree. A copy of basic info goes wherever records sync, so they always say whose they are.";
+  String get home_not_here => "This is for records only. The home cloud isn’t changed here.";
+  String ed_backup_note(String cloud) => "Your backup in $cloud is separate and always includes this.";
   String get group_rest => "Records and history";
-  String get ed_one => "Syncs to one cloud only, so two copies can never disagree.";
-  String get ed_one_moves => "Personal info, medical profile and app settings move together.";
-  String ed_one_all(String cloud) => "Personal info, medical profile and settings sync to $cloud only.";
-  String get part_online => "Saved in your Balsm account";
   String get ed_differ => "Their choices differ. Tick a cloud to make them the same there.";
   String get ed_save => "Save & sync";
   String get ed_sync_now => "Sync now";
@@ -7011,8 +7019,6 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get ed_syncing_btn => "Syncing…";
   String ed_pick(Gender gender) => "Tick a cloud first";
   String get ed_same_btn => "Use the same as all profiles";
-  String ed_backup_note(String cloud) =>
-      "Your backup in $cloud is separate: it includes every profile and all its data.";
   String get ed_encrypted => "Encrypted on this phone before upload. You choose where it goes.";
   String get ed_saved => "Saved";
   String ed_applies(String kinds) => "Applies to $kinds";
@@ -7559,18 +7565,36 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return ed_failed;
       case 'ed_who':
         return ed_who;
-      case 'group_one':
-        return group_one;
+      case 'group_home':
+        return group_home;
+      case 'home_has':
+        return home_has;
+      case 'home_copied':
+        return home_copied;
+      case 'home_locked':
+        return home_locked;
+      case 'home_in':
+        return home_in;
+      case 'home_family':
+        return home_family;
+      case 'home_basic':
+        return home_basic;
+      case 'home_settings':
+        return home_settings;
+      case 'home_move':
+        return home_move;
+      case 'home_move_btn':
+        return home_move_btn;
+      case 'home_copy_in':
+        return home_copy_in;
+      case 'home_note':
+        return home_note;
+      case 'home_not_here':
+        return home_not_here;
+      case 'ed_backup_note':
+        return ed_backup_note;
       case 'group_rest':
         return group_rest;
-      case 'ed_one':
-        return ed_one;
-      case 'ed_one_moves':
-        return ed_one_moves;
-      case 'ed_one_all':
-        return ed_one_all;
-      case 'part_online':
-        return part_online;
       case 'ed_differ':
         return ed_differ;
       case 'ed_save':
@@ -7585,8 +7609,6 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return ed_pick;
       case 'ed_same_btn':
         return ed_same_btn;
-      case 'ed_backup_note':
-        return ed_backup_note;
       case 'ed_encrypted':
         return ed_encrypted;
       case 'ed_saved':

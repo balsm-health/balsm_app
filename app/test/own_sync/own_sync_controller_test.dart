@@ -635,7 +635,7 @@ void main() {
 
     test('a first choice for someone brings only that kind', () async {
       await a.controller.agreeFor('adult', follows: false);
-      await a.controller.choose({drive: true}, [SyncKind.medical], profiles: {'adult'});
+      await a.controller.choose({drive: true}, [SyncKind.labs], profiles: {'adult'});
       expect(of({'adult'}).cloudsOf(SyncKind.care), isEmpty);
     });
 

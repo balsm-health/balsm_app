@@ -202,14 +202,9 @@ class DataKindList extends ConsumerWidget {
     if (ref.watch(ownSyncProvider.select((v) => v.isAllowed))) {
       return OwnSyncKindList(
         s: s,
-        onOpen: (scope, {required isForSelf}) => switch (scope) {
+        onOpen: (scope) => switch (scope) {
           DataCategory() => showCategoryStorage(context, s, scope),
-          _ => showOwnSyncEditor(
-              context,
-              s,
-              scope,
-              people: isForSelf ? ref.read(ownSyncPeopleProvider).where((p) => p.isSelf).toList() : const [],
-            ),
+          _ => showOwnSyncEditor(context, s, scope),
         },
       );
     }

@@ -630,19 +630,28 @@ class OwnSyncController extends Notifier<OwnSync> {
     Iterable<SyncKind> kinds, {
     Set<String> profiles = const {},
   }) async {
-    // What is in one cloud at a time goes its own way.
+    // What is in one cloud at a time goes its own way, for the whole account.
     final jobs = [
-      (clouds: clouds, kinds: kinds.where((k) => !k.isInOneCloud).toSet()),
+      (clouds: clouds, kinds: kinds.where((k) => !k.isInOneCloud).toSet(), profiles: profiles),
       ...kinds.where((k) => k.isInOneCloud).map(
             (k) => (
-              clouds: OwnSyncChoices(state, profiles: profiles).inOneCloud(clouds, k, isAlone: kinds.length == 1),
+              clouds: OwnSyncChoices(state).inOneCloud(clouds, k, isAlone: kinds.length == 1),
               kinds: {k},
+              profiles: const <String>{},
             ),
           ),
     ].where((job) => job.kinds.isNotEmpty && job.clouds.isNotEmpty).toList();
     _mustHaveRead(jobs.expand((job) => job.clouds.keys));
     _choices++;
-    await _inTurn(() => Future.forEach(jobs, (job) => _chooseIn(job.clouds, job.kinds, profiles)));
+    await _inTurn(() async {
+      await Future.forEach(jobs, (job) => _chooseIn(job.clouds, job.kinds, job.profiles));
+      final forAll = kinds.where((k) => k.isInOneCloud);
+      if (forAll.isEmpty) return;
+      await _editChoices(
+        state.clouds.keys,
+        (_, policy, edits) => forAll.fold(policy, (all, kind) => all.withoutOwnChoices(edits, kind)),
+      );
+    });
     await syncOnWifi();
   }
 

@@ -210,7 +210,7 @@ void main() {
     testWidgets('is not waited for where nothing syncs', (tester) async {
       await open(tester, syncing(careForAll));
       await tapId(tester, 'ownSync.for.test-adult');
-      expect(labelOf(tester, 'storage.category.medical'), isNot(contains('agree')));
+      expect(labelOf(tester, 'storage.category.labs'), isNot(contains('agree')));
     });
 
     group('picked together with someone', () {
@@ -346,7 +346,7 @@ void main() {
       await openAll(tester, syncing(careForAll));
       expect(
         find.textContaining(
-          'Applies to Lab tests, Scans and X-rays, Reports and visit notes, Prescriptions, Medicines and doses, Vitals and readings, Check-ins and symptoms, Medical profile, Care team',
+          'Applies to Lab tests, Scans and X-rays, Reports and visit notes, Prescriptions, Medicines and doses, Vitals and readings, Check-ins and symptoms, Care team',
         ),
         findsOneWidget,
       );

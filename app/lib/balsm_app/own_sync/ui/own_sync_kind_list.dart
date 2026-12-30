@@ -1,5 +1,5 @@
 import 'package:core/core.dart';
-import 'package:core/own_sync.dart' show SyncPolicy;
+import 'package:core/own_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,13 +14,6 @@ import '../own_sync_controller.dart';
 import 'own_sync_people.dart';
 import 'own_sync_words.dart';
 
-/// Whether the account's personal details are kept by Balsm's server. They are
-/// then in neither the backup nor sync.
-final FutureProvider<bool> _isOnlineAccountProvider = FutureProvider.autoDispose<bool>(
-  (ref) async =>
-      AccountMode.fromWire(await ref.watch(secureStorageProvider).readToken(kAccountModeKey)) != AccountMode.deviceOnly,
-);
-
 /// Every kind of data with where it is for [people] and how it stands
 /// (`storage.jsx` KindLocList). Tapped, [onOpen] opens its editor.
 class OwnSyncKindList extends ConsumerWidget {
@@ -28,39 +21,24 @@ class OwnSyncKindList extends ConsumerWidget {
   final PatientAppState s;
   final List<OwnSyncPerson> people;
 
-  /// `isForSelf`: for the account holder only, whoever is picked.
-  final void Function(DataScope scope, {required bool isForSelf}) onOpen;
+  final ValueChanged<DataScope> onOpen;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final backup = ref.watch(syncStatusProvider);
     final everyone = ref.watch(ownSyncPeopleProvider);
-    final isOnline = ref.watch(_isOnlineAccountProvider).value ?? false;
     final sync = ref.watch(ownSyncProvider);
-    final medical = DataCategory.medical.syncKind;
-    // The details and settings are the account holder's alone.
-    final isForSelf =
-        people.length > 1 || OwnSyncChoices(sync, profiles: const {SyncPolicy.selfProfile}).isOwn(medical);
-    final hasParts = people.isEmpty || people.any((p) => p.isSelf);
-    _KindRow row(
-      DataCategory kind,
-      Iterable<OwnSyncPerson> people, {
-      required bool isFirst,
-      DataScope? part,
-      bool isForSelf = false,
-    }) {
+    final t = s.strings.own_sync;
+    _KindRow row(DataCategory kind, {required bool isFirst}) {
       final choices = people.choices(sync);
       final names = people.names(s);
-      final isKeptOnline = part == DataPart.personal && isOnline;
-      final scope = part ?? kind;
       return _KindRow(
         s: s,
-        scope: scope,
+        scope: kind,
         isFirst: isFirst,
         line: switch (null) {
-          _ when isKeptOnline => s.strings.own_sync.part_online,
           _ when !kind.canOwnSync => s.kindStatus(kind, backup, null, isSyncing: false),
-          _ when choices.isMixed(kind.syncKind) => s.strings.own_sync.not_same(names),
+          _ when choices.isMixed(kind.syncKind) => t.not_same(names),
           _ => s.kindStatus(
               kind,
               backup,
@@ -68,47 +46,60 @@ class OwnSyncKindList extends ConsumerWidget {
               isSyncing: choices.syncingPlaces([kind.syncKind]).isNotEmpty,
             ),
         },
-        spoken: isKeptOnline
-            ? s.strings.own_sync.part_online
-            : s.kindLine(kind, backup, choices, names: names, everyone: everyone),
+        spoken: s.kindLine(kind, backup, choices, names: names, everyone: everyone),
         badge: switch (null) {
-          _ when isKeptOnline || !kind.canOwnSync => null,
+          _ when !kind.canOwnSync => null,
           _ when choices.isMixed(kind.syncKind) => _Badge.mixed,
           _ when choices.isOwn(kind.syncKind) => _Badge.own,
           _ => null,
         },
-        places: isKeptOnline
-            ? const []
-            : {
-                ...syncTargetsFor(kind, s, backup),
-                if (kind.canOwnSync) ...choices.placesOf([kind.syncKind]),
-              }.toList(),
-        onOpen: isKeptOnline ? null : () => onOpen(scope, isForSelf: isForSelf),
+        places: {
+          ...syncTargetsFor(kind, s, backup),
+          if (kind.canOwnSync) ...choices.placesOf([kind.syncKind]),
+        }.toList(),
+        onOpen: () => onOpen(kind),
       );
     }
 
-    _KindRow partRow(DataPart part, {required bool isFirst}) => row(
-          DataCategory.medical,
-          isForSelf ? everyone.where((p) => p.isSelf) : people,
-          part: part,
-          isForSelf: isForSelf,
-          isFirst: isFirst,
-        );
+    _KindRow homeRow() {
+      const kind = DataCategory.medical;
+      final choices = OwnSyncChoices(sync);
+      final state = sync.stateOf(kind.syncKind, choices.settled).state;
+      final isHeldUp = state != OwnSyncState.off && state.index < OwnSyncState.syncing.index;
+      final what = people.isNotEmpty
+          ? t.home_locked
+          : [
+              t.home_has,
+              if (choices.homeCopies.isNotEmpty) t.home_copied,
+              // Why it does not sync is never left out.
+              if (isHeldUp) s.kindStateLine(choices, [kind], everyone: everyone),
+            ].nonNulls.join(' · ');
+      return _KindRow(
+        s: s,
+        scope: HomeCloud.home,
+        isFirst: true,
+        line: what,
+        spoken: [what, s.kindLine(kind, backup, choices, names: '', everyone: everyone)].join(', '),
+        badge: null,
+        places: {
+          ...syncTargetsFor(kind, s, backup),
+          ...choices.placesOf([kind.syncKind]),
+          ...choices.homeCopies,
+        }.toList(),
+        // Set once, for the whole account.
+        onOpen: people.isNotEmpty ? null : () => onOpen(HomeCloud.home),
+      );
+    }
+
     final others = DataCategory.values.where((k) => !k.syncKind.isInOneCloud);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _GroupTitle(s: s, text: s.strings.own_sync.group_one, icon: LucideIcons.lock),
-        _Group(
-          rows: [
-            if (hasParts) partRow(DataPart.personal, isFirst: true),
-            row(DataCategory.medical, people, isFirst: !hasParts),
-            if (hasParts) partRow(DataPart.settings, isFirst: false),
-          ],
-        ),
+        _GroupTitle(s: s, text: t.group_home, icon: LucideIcons.house),
+        _Group(rows: [homeRow()]),
         const SizedBox(height: 6),
-        _GroupTitle(s: s, text: s.strings.own_sync.group_rest),
-        _Group(rows: others.map((k) => row(k, people, isFirst: k == others.first)).toList()),
+        _GroupTitle(s: s, text: t.group_rest),
+        _Group(rows: others.map((k) => row(k, isFirst: k == others.first)).toList()),
       ],
     );
   }
@@ -194,7 +185,8 @@ class _KindRow extends StatelessWidget {
     return Semantics(
       identifier: 'storage.category.${scope.id}',
       container: true,
-      button: onOpen != null,
+      button: true,
+      enabled: onOpen != null,
       label: [title, badgeText, spoken].nonNulls.join(', '),
       onTap: onOpen,
       excludeSemantics: true,
@@ -236,7 +228,10 @@ class _KindRow extends StatelessWidget {
                 const SizedBox(width: 8),
                 LocIcons(targets: places),
                 const SizedBox(width: 6),
-                if (onOpen != null) const Chevron(),
+                if (onOpen != null)
+                  const Chevron()
+                else
+                  Icon(LucideIcons.lock, size: 14, color: ContrastPalette.of(context).textTertiary),
               ],
             ),
           ),
