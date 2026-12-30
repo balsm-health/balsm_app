@@ -6,14 +6,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app_state.dart';
 
-/// Keeps the settings that go with the account (language and country) in its
-/// encrypted database as well, so that they are in the backup and sync.
+/// Keeps the language, which goes with the account, in its encrypted database
+/// as well, so that it is in the backup and sync. The country does not go
+/// along: it says where this device is.
 ///
 /// What the database has counts: after a restore, or once another of the
-/// patient's devices changed them, the app takes them over from there.
+/// patient's devices changed it, the app takes it over from there. Except
+/// for a language chosen while nobody was signed in: that is the later choice.
 class AccountSettingsKeeper {
   AccountSettingsKeeper(this._ref, this._state) {
-    _shown = _current;
+    _shown = _state.lang;
     _state.addListener(_changed);
     _subs = [
       _ref.listenManual(currentUserIdProvider, (_, __) => unawaited(_take()), fireImmediately: true),
@@ -26,12 +28,10 @@ class AccountSettingsKeeper {
   late final List<ProviderSubscription<Object?>> _subs;
 
   /// What the app shows and the database was told.
-  late ({LanguageCode lang, CountryCode country}) _shown;
+  late LanguageCode _shown;
   ProviderSubscription<Object?>? _database;
   Future<void> _last = Future.value();
   bool _isDone = false;
-
-  ({LanguageCode lang, CountryCode country}) get _current => (lang: _state.lang, country: _state.country);
 
   void dispose() {
     _isDone = true;
@@ -42,37 +42,34 @@ class AccountSettingsKeeper {
   static void _call(void Function() close) => close();
 
   void _changed() {
-    if (_current == _shown) return;
-    final chosen = _shown = _current;
-    unawaited(
-      _inTurn(
-        (store, user) =>
-            store.save(user, lang: chosen.lang.value, country: chosen.country.value, chosenAt: DateTime.now()),
-      ),
-    );
+    if (_state.lang == _shown) return;
+    final chosen = _shown = _state.lang;
+    // Kept until there is an account to save it for.
+    _state.hasUnsavedLang = true;
+    unawaited(_inTurn((store, user) => _save(store, user, chosen)));
+  }
+
+  Future<void> _save(AccountSettingsStore store, String user, LanguageCode chosen) async {
+    await store.saveLanguage(user, chosen.value, chosenAt: DateTime.now());
+    if (_state.lang == chosen) _state.hasUnsavedLang = false;
   }
 
   Future<void> _take() => _inTurn((store, user) async {
         // A restore puts another database in place.
         _database ??= _ref.listenManual(appDatabaseProvider, (_, __) => unawaited(_take()));
-        final saved = await store.read(user);
-        if (saved == null) return store.save(user, lang: _shown.lang.value, country: _shown.country.value);
+        if (_state.hasUnsavedLang) return _save(store, user, _state.lang);
+        final saved = await store.language(user);
+        if (saved == null) return store.saveLanguage(user, _shown.value);
         // Changed here meanwhile: that is written next.
-        if (_isDone || _current != _shown) return;
-        final next = (
-          lang: switch (saved.lang) {
-            final lang? => LanguageCode.resolveUi(saved: lang, deviceTags: [_shown.lang.value]),
-            null => _shown.lang,
-          },
-          country: CountryCode.tryFromCode(saved.country ?? '') ?? _shown.country,
-        );
+        if (_isDone || _state.lang != _shown) return;
+        final next = LanguageCode.resolveUi(saved: saved, deviceTags: [_shown.value]);
         if (next == _shown) return;
         _shown = next;
-        _state.takeSettings(lang: next.lang, country: next.country);
+        _state.setLang(next);
       });
 
-  /// One after the other. Without an account there is nobody to keep them for,
-  /// and a failure costs nothing: the preferences have them too.
+  /// One after the other. Without an account there is nobody to keep it for,
+  /// and a failure costs nothing: the preferences have it too.
   Future<void> _inTurn(Future<void> Function(AccountSettingsStore store, String user) body) =>
       _last = _last.then((_) async {
         if (_isDone) return;

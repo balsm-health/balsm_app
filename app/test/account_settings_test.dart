@@ -6,7 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Language and country are kept with the account. Invented data only.
+/// The language is kept with the account. Invented data only.
 void main() {
   late AppDatabase db;
   late PatientAppState state;
@@ -36,25 +36,56 @@ void main() {
 
   testWidgets('what the app started with is noted', (tester) async {
     await open(tester);
-    expect((await store().read('u1'))?.lang, 'en');
+    expect(await store().language('u1'), 'en');
   });
 
   testWidgets('a change is saved', (tester) async {
     await open(tester);
     state.setLang(LanguageCode.ar);
     await tester.runAsync(pumpEventQueue);
-    expect((await store().read('u1'))?.lang, 'ar');
+    expect(await store().language('u1'), 'ar');
   });
 
   testWidgets('what a backup brought is taken over', (tester) async {
-    await store().save('u1', lang: 'ar', country: 'SA', chosenAt: DateTime(2026));
+    await store().saveLanguage('u1', 'ar', chosenAt: DateTime(2026));
     await open(tester);
-    expect((state.lang, state.country.value), (LanguageCode.ar, 'SA'));
+    expect(state.lang, LanguageCode.ar);
+  });
+
+  group('a language chosen while signed out', () {
+    setUp(() async {
+      await store().saveLanguage('u1', 'en', chosenAt: DateTime(2026));
+      state
+        ..lang = LanguageCode.ar
+        ..hasUnsavedLang = true;
+    });
+
+    testWidgets('stays at sign-in', (tester) async {
+      await open(tester);
+      expect(state.lang, LanguageCode.ar);
+    });
+
+    testWidgets('is saved for the account', (tester) async {
+      await open(tester);
+      expect(await store().language('u1'), 'ar');
+    });
+
+    testWidgets('counts once', (tester) async {
+      await open(tester);
+      expect(state.hasUnsavedLang, isFalse);
+    });
+  });
+
+  testWidgets('the country stays as this device has it', (tester) async {
+    await store().saveLanguage('u1', 'ar', chosenAt: DateTime(2026));
+    final before = state.country;
+    await open(tester);
+    expect(state.country, before);
   });
 
   testWidgets('and so is what another device changed', (tester) async {
     final container = await open(tester);
-    await store().save('u1', lang: 'ar', country: 'EG', chosenAt: DateTime(2026));
+    await store().saveLanguage('u1', 'ar', chosenAt: DateTime(2026));
     container.read(dataRevisionProvider.notifier).dataChanged();
     await tester.runAsync(pumpEventQueue);
     expect(state.lang, LanguageCode.ar);

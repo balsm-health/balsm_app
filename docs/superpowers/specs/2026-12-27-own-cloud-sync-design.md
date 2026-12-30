@@ -105,7 +105,8 @@ engine must compare the item's real state. The app bundles its own SQLCipher; th
   An online account's details are kept by Balsm's server: it neither sends its own nor writes any here. What another
   phone sent it passes on unread, like an item only a newer app knows, or that phone's details would leave the cloud.
   Removing the row on a phone (going online, removing the account) removes nothing elsewhere.
-- **Account settings** (`account_settings`): language and country, for every account, also with the medical profile. What
+- **Account settings** (`account_settings`): the language, for every account, also with the medical profile. The country is
+  not in it (user, 2026-12-30): it says where a device is and which emergency numbers fit. What
   the app only started with is dated 0, so a choice made on any device beats it. What belongs to the device (permissions,
   analytics consent, backup settings) is not in it.
 - **One cloud at a time (user, 2026-12-29).** The medical profile, with the details and settings above, syncs to one cloud

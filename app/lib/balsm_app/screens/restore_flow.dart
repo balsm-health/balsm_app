@@ -873,7 +873,7 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
       if (pending == null) {
         final engine = container.read(restoreEngineProvider);
         _finishing = await engine.incompleteRestore();
-        _isOverOwnData = _finishing != null && _current != null && await engine.hasRolledBack();
+        _isOverOwnData = _finishing != null && await engine.hasRolledBack();
       }
     } on Object {
       _finishing = null;

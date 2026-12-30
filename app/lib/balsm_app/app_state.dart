@@ -176,7 +176,8 @@ class PatientAppState extends ChangeNotifier {
         // write, which pinned existing installs to a stale accent and silently
         // overrode the design. Restore this read only alongside a real picker.
         // Persisted as the bare ISO code; malformed values fall back to home.
-        ..country = CountryCode.tryFromCode(await prefs.country()) ?? kHomeCountry;
+        ..country = CountryCode.tryFromCode(await prefs.country()) ?? kHomeCountry
+        .._hasUnsavedLang = await prefs.hasUnsavedLang();
       // Cloud backup is disabled (see storage_sheet): only `local` is a real
       // target, so a target persisted before that change must not keep
       // claiming the record is backed up to a cloud that never received it.
@@ -255,12 +256,15 @@ class PatientAppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The account's own, from its database (`AccountSettingsKeeper`).
-  void takeSettings({required LanguageCode lang, required CountryCode country}) {
-    this.lang = lang;
-    this.country = country;
-    _save();
-    notifyListeners();
+  /// Whether the language was chosen and no account has it yet
+  /// (`AccountSettingsKeeper`). Outlives a restart.
+  bool get hasUnsavedLang => _hasUnsavedLang;
+  bool _hasUnsavedLang = false;
+  set hasUnsavedLang(bool value) {
+    if (value == _hasUnsavedLang) return;
+    _hasUnsavedLang = value;
+    final p = _prefs;
+    if (p != null) unawaited(p.setHasUnsavedLang(value));
   }
 
   void setAccent(Accent a) {

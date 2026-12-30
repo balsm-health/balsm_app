@@ -1447,6 +1447,17 @@ void main() {
       expect(find.text(r().onto_title), findsOneWidget);
     });
 
+    testWidgets('signed out, finishing it asks as well', (tester) async {
+      engine
+        ..candidates = [_candidate('b1')]
+        ..incomplete = 'b1'
+        ..isRolledBack = true;
+
+      await openFlow(tester);
+
+      expect(engine.restored, isEmpty);
+    });
+
     testWidgets('and replaces nothing before that', (tester) async {
       engine
         ..candidates = [_candidate('b1')]

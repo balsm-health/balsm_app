@@ -294,10 +294,10 @@ void main() {
     svc.dispose();
   });
 
-  test('a completed run owes nothing', () async {
+  test('a completed run owes nothing, and keeps the item: a locked iPhone could not make a new one', () async {
     final svc = build();
     await svc.flush();
-    expect(await local.readToken(BackupService.owedStorageKey), isNull);
+    expect(await local.readToken(BackupService.owedStorageKey), '0');
     svc.dispose();
   });
 
@@ -474,7 +474,7 @@ void main() {
     await pumpEventQueue();
     expect(drive().runs, hasLength(2));
     expect(status.state.state, SyncState.synced);
-    expect(await local.readToken('balsm.backup.dirty'), isNull);
+    expect(await local.readToken('balsm.backup.dirty'), '0');
     svc.dispose();
   });
 

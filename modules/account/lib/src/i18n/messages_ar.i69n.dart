@@ -285,8 +285,8 @@ class Messages_ar extends Messages {
   String get whatsInMeds => "الأدوية ومواعيدها وسجل الجرعات";
   String get whatsInRecords => "السجلات والتحاليل والأشعة والتقارير والوصفات";
   String get whatsInFiles => "كل ملف وصورة أرفقتها";
-  String get whatsInAppPreferences => "تفضيلات التطبيق، مثل اللغة والمظهر";
-  String get whatsInPhoneSettings => "إعدادات خاصة بهذا الجهاز، مثل أذونات التنبيهات";
+  String get whatsInLanguage => "لغة التطبيق";
+  String get whatsInPhoneSettings => "إعدادات خاصة بهذا الجهاز، مثل أذونات التنبيهات ومكانك الحالي";
   String get whatsInMaps => "خرائط بلا إنترنت: لا تُنسخ؛ نزّلها من جديد بعد الاسترجاع";
   String get whatsInDeleted => "حين تحذف ملفًا أو حسابًا، يُزال من النسخة أيضًا في النسخ التالي.";
   String get gotIt => "حسنًا";
@@ -924,8 +924,8 @@ class Messages_ar extends Messages {
         return whatsInRecords;
       case 'whatsInFiles':
         return whatsInFiles;
-      case 'whatsInAppPreferences':
-        return whatsInAppPreferences;
+      case 'whatsInLanguage':
+        return whatsInLanguage;
       case 'whatsInPhoneSettings':
         return whatsInPhoneSettings;
       case 'whatsInMaps':

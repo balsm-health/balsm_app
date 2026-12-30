@@ -395,14 +395,13 @@ const _phiSchema = <String>[
     updated_at INTEGER NOT NULL
   )''',
   // The app settings that go with the account rather than the device:
-  // language and country. Here, and not only in the preferences, so
+  // the language. Here, and not only in the preferences, so
   // that they are in the backup and sync. `updated_at` is epoch milliseconds,
   // 0 until the patient changes one of them.
   '''
   CREATE TABLE IF NOT EXISTS account_settings (
     user_id TEXT PRIMARY KEY,
     lang TEXT,
-    country TEXT,
     updated_at INTEGER NOT NULL
   )''',
   // The profile each account last selected on this device (the profile

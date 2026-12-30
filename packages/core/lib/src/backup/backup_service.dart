@@ -172,6 +172,10 @@ class BackupService {
   static const owedStorageKey = 'balsm.backup.dirty';
   static const String _kDirty = owedStorageKey;
 
+  /// Nothing is owed. Kept rather than deleted: while an iPhone is locked, a
+  /// new keychain item could not be made for the next background run.
+  Future<void> _settled() => _local.writeToken(_kDirty, '0');
+
   /// [SyncStatus.message] of an offline status that waits for Wi-Fi only:
   /// the phone is on mobile data, which backups may not use.
   static const waitingForWifi = 'wifi';
@@ -508,7 +512,7 @@ class BackupService {
       giveBackTime?.call();
       _onProgress?.call(null);
     }
-    if (!wasOwed && !retries) await _local.deleteToken(_kDirty);
+    if (!wasOwed && !retries) await _settled();
     return isCollected;
   }
 
@@ -629,7 +633,7 @@ class BackupService {
       final at = v?.at;
       if (at != null) await _local.writeToken(lastSuccessStorageKey, at.toIso8601String());
       if (v?.bytes case final bytes?) await _cacheBytes(second, bytes);
-      if (at != null && v?.state == SyncState.synced) await _local.deleteToken(_kDirty);
+      if (at != null && v?.state == SyncState.synced) await _settled();
       await _forgetSecond();
       // The date shown was the other cloud's.
       _status.current = const SyncStatus();
@@ -726,7 +730,7 @@ class BackupService {
           if (written != null) await _track(written);
           await _local.writeToken(lastSuccessStorageKey, at.toIso8601String());
           await _cacheBytes(target, totalBytes);
-          await _local.deleteToken(_kDirty);
+          await _settled();
           await _local.deleteToken(_kMainOwesKeys);
           // This cloud is clean, whatever becomes of the copies elsewhere.
           if (purge.isNotEmpty && collected) await _local.writeToken(_kCleanInMain, jsonEncode(purge.toList()));
@@ -756,13 +760,13 @@ class BackupService {
           );
           return true;
         case BackupOwnedElsewhere(:final deviceModel):
-          await _local.deleteToken(_kDirty);
+          await _settled();
           await _setStatus(SyncState.ownedElsewhere, message: deviceModel);
         case BackupNeedsPassword():
-          await _local.deleteToken(_kDirty);
+          await _settled();
           await _setStatus(SyncState.needsPassword);
         case BackupInsufficientSpace(:final neededBytes):
-          await _local.deleteToken(_kDirty);
+          await _settled();
           await _setStatus(SyncState.lowSpace, message: '$neededBytes');
         case BackupBusy():
           // Another isolate (e.g. the daily background task) is backing up:
@@ -778,7 +782,7 @@ class BackupService {
       return false;
     } on BackupStoreQuotaException {
       // Not retried on reconnect: only the user freeing space fixes it.
-      await _local.deleteToken(_kDirty);
+      await _settled();
       await _setStatus(SyncState.quotaFull);
       _logFailed(target, 'quota');
       return false;

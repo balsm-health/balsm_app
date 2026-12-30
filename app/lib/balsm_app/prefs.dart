@@ -26,6 +26,10 @@ class PatientAppPrefs extends ModulePreferences {
       LanguageCode.resolveUi(saved: await read<String>('lang'), deviceTags: deviceLanguages()).value;
   Future<void> setLang(String v) => write('lang', v);
 
+  /// The language was chosen while no account could keep it.
+  Future<bool> hasUnsavedLang() async => await read<bool>('langUnsaved') ?? false;
+  Future<void> setHasUnsavedLang(bool v) => write('langUnsaved', v);
+
   Future<String?> accent() => read<String>('accent');
   Future<void> setAccent(String v) => write('accent', v);
 

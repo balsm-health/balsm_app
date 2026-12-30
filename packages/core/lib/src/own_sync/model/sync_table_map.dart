@@ -71,7 +71,7 @@ final List<SyncEntity> kSyncEntities = List.unmodifiable(<SyncEntity>[
     table: 'account_settings',
     kindOf: (_) => SyncKind.medical,
     profileSql: _self,
-    groups: _fields(['lang', 'country']),
+    groups: _fields(['lang']),
     deletion: DeletionRule.never,
     dateColumn: 'updated_at',
     localColumns: const ['user_id', 'updated_at'],

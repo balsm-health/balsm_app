@@ -1,1 +1,0 @@
-In the sync preview, one home cloud keeps your family profiles, basic info, medical profiles and app settings, so that two clouds can't disagree. Moving it asks first, and "Sync all" is about your records only. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

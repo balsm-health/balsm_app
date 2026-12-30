@@ -296,8 +296,9 @@ class Messages implements i69n.I69nMessageBundle {
   String get whatsInMeds => "Medicines, their times and dose history";
   String get whatsInRecords => "Records, lab tests, scans, reports and prescriptions";
   String get whatsInFiles => "Every file and photo you've attached";
-  String get whatsInAppPreferences => "App preferences, such as language and appearance";
-  String get whatsInPhoneSettings => "Settings tied to this device, such as notification permissions";
+  String get whatsInLanguage => "The app's language";
+  String get whatsInPhoneSettings =>
+      "Settings tied to this device, such as notification permissions and where you are now";
   String get whatsInMaps => "Offline maps: never backed up; download them again after a restore";
   String get whatsInDeleted =>
       "When you delete a profile or an account, it's removed from the backup too, at the next backup.";
@@ -945,8 +946,8 @@ class Messages implements i69n.I69nMessageBundle {
         return whatsInRecords;
       case 'whatsInFiles':
         return whatsInFiles;
-      case 'whatsInAppPreferences':
-        return whatsInAppPreferences;
+      case 'whatsInLanguage':
+        return whatsInLanguage;
       case 'whatsInPhoneSettings':
         return whatsInPhoneSettings;
       case 'whatsInMaps':
