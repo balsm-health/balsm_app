@@ -21,9 +21,6 @@ final FutureProvider<bool> _isOnlineAccountProvider = FutureProvider.autoDispose
       AccountMode.fromWire(await ref.watch(secureStorageProvider).readToken(kAccountModeKey)) != AccountMode.deviceOnly,
 );
 
-/// What goes with the account holder's medical profile, as rows of its own.
-enum _Part { personal, settings }
-
 /// Every kind of data with where it is for [people] and how it stands
 /// (`storage.jsx` KindLocList). Tapped, [onOpen] opens its editor.
 class OwnSyncKindList extends ConsumerWidget {
@@ -32,7 +29,7 @@ class OwnSyncKindList extends ConsumerWidget {
   final List<OwnSyncPerson> people;
 
   /// `isForSelf`: for the account holder only, whoever is picked.
-  final void Function(DataCategory kind, {required bool isForSelf}) onOpen;
+  final void Function(DataScope scope, {required bool isForSelf}) onOpen;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -45,24 +42,21 @@ class OwnSyncKindList extends ConsumerWidget {
     final isForSelf =
         people.length > 1 || OwnSyncChoices(sync, profiles: const {SyncPolicy.selfProfile}).isOwn(medical);
     final hasParts = people.isEmpty || people.any((p) => p.isSelf);
-    _KindRow row(DataCategory kind, Iterable<OwnSyncPerson> people, {_Part? part, bool isForSelf = false}) {
+    _KindRow row(
+      DataCategory kind,
+      Iterable<OwnSyncPerson> people, {
+      required bool isFirst,
+      DataScope? part,
+      bool isForSelf = false,
+    }) {
       final choices = people.choices(sync);
       final names = people.names(s);
-      final isKeptOnline = part == _Part.personal && isOnline;
+      final isKeptOnline = part == DataPart.personal && isOnline;
+      final scope = part ?? kind;
       return _KindRow(
         s: s,
-        id: part?.name ?? kind.id,
-        icon: switch (part) {
-          _Part.personal => LucideIcons.user,
-          _Part.settings => LucideIcons.settings,
-          null => categoryIcon(kind),
-        },
-        title: switch (part) {
-          _Part.personal => s.strings.own_sync.part_personal,
-          _Part.settings => s.strings.own_sync.part_settings,
-          null => kind.label(s.strings.storage),
-        },
-        isFirst: kind == DataCategory.values.first,
+        scope: scope,
+        isFirst: isFirst,
         line: switch (null) {
           _ when isKeptOnline => s.strings.own_sync.part_online,
           _ when !kind.canOwnSync => s.kindStatus(kind, backup, null, isSyncing: false),
@@ -89,37 +83,77 @@ class OwnSyncKindList extends ConsumerWidget {
                 ...syncTargetsFor(kind, s, backup),
                 if (kind.canOwnSync) ...choices.placesOf([kind.syncKind]),
               }.toList(),
-        onOpen: isKeptOnline ? null : () => onOpen(kind, isForSelf: isForSelf),
+        onOpen: isKeptOnline ? null : () => onOpen(scope, isForSelf: isForSelf),
       );
     }
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadii.lg),
-        border: Border.all(color: AppColors.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: DataCategory.values
-            .expand(
-              (kind) => [
-                row(kind, people),
-                if (kind == DataCategory.medical && hasParts)
-                  ..._Part.values.map(
-                    (part) => row(
-                      kind,
-                      isForSelf ? everyone.where((p) => p.isSelf) : people,
-                      part: part,
-                      isForSelf: isForSelf,
-                    ),
-                  ),
-              ],
-            )
-            .toList(),
+    _KindRow partRow(DataPart part, {required bool isFirst}) => row(
+          DataCategory.medical,
+          isForSelf ? everyone.where((p) => p.isSelf) : people,
+          part: part,
+          isForSelf: isForSelf,
+          isFirst: isFirst,
+        );
+    final others = DataCategory.values.where((k) => !k.syncKind.isInOneCloud);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _GroupTitle(s: s, text: s.strings.own_sync.group_one, icon: LucideIcons.lock),
+        _Group(
+          rows: [
+            if (hasParts) partRow(DataPart.personal, isFirst: true),
+            row(DataCategory.medical, people, isFirst: !hasParts),
+            if (hasParts) partRow(DataPart.settings, isFirst: false),
+          ],
+        ),
+        const SizedBox(height: 6),
+        _GroupTitle(s: s, text: s.strings.own_sync.group_rest),
+        _Group(rows: others.map((k) => row(k, people, isFirst: k == others.first)).toList()),
+      ],
+    );
+  }
+}
+
+class _GroupTitle extends StatelessWidget {
+  const _GroupTitle({required this.s, required this.text, this.icon});
+  final PatientAppState s;
+  final String text;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = ContrastPalette.of(context).textTertiary;
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(4, 6, 4, 6),
+      child: Row(
+        children: [
+          if (icon != null) ...[ExcludeSemantics(child: Icon(icon, size: 12, color: color)), const SizedBox(width: 6)],
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(text, style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: color)),
+            ),
+          ),
+        ],
       ),
     );
   }
+}
+
+class _Group extends StatelessWidget {
+  const _Group({required this.rows});
+  final List<Widget> rows;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadii.lg),
+          border: Border.all(color: AppColors.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(children: rows),
+      );
 }
 
 enum _Badge { own, mixed }
@@ -127,9 +161,7 @@ enum _Badge { own, mixed }
 class _KindRow extends StatelessWidget {
   const _KindRow({
     required this.s,
-    required this.id,
-    required this.icon,
-    required this.title,
+    required this.scope,
     required this.isFirst,
     required this.line,
     required this.spoken,
@@ -138,9 +170,7 @@ class _KindRow extends StatelessWidget {
     required this.onOpen,
   });
   final PatientAppState s;
-  final String id;
-  final IconData icon;
-  final String title;
+  final DataScope scope;
   final bool isFirst;
   final String line;
 
@@ -155,13 +185,14 @@ class _KindRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = s.strings.own_sync;
+    final title = scope.label(s.strings.storage);
     final badgeText = switch (badge) {
       _Badge.own => t.own_choice,
       _Badge.mixed => t.mixed,
       null => null,
     };
     return Semantics(
-      identifier: 'storage.category.$id',
+      identifier: 'storage.category.${scope.id}',
       container: true,
       button: onOpen != null,
       label: [title, badgeText, spoken].nonNulls.join(', '),
@@ -179,7 +210,7 @@ class _KindRow extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Icon(icon, size: 18, color: ContrastPalette.of(context).textTertiary),
+                Icon(categoryIcon(scope), size: 18, color: ContrastPalette.of(context).textTertiary),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

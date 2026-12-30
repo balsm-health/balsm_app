@@ -32,14 +32,14 @@ void main() {
     await open(tester);
     expect(
       labelOf(tester, 'storage.category.settings'),
-      allOf(startsWith('Settings: language and country, '), endsWith('Synced 5 min ago')),
+      allOf(startsWith('App settings, '), endsWith('Synced 5 min ago')),
     );
   });
 
   testWidgets('either opens the one choice they share', (tester) async {
     await open(tester);
     await tapId(tester, 'storage.category.settings');
-    expect(find.text('Medical profile, personal info and settings'), findsOneWidget);
+    expect(find.textContaining('move together'), findsOneWidget);
   });
 
   testWidgets("an online account's details are in its Balsm account", (tester) async {
@@ -51,6 +51,20 @@ void main() {
     await open(tester, mode: AccountMode.online);
     expect(tester.getSemantics(byId('storage.category.personal')), isSemantics(isButton: false, hasTapAction: false));
   });
+
+  testWidgets('they come first, under "One cloud only"', (tester) async {
+    await open(tester);
+    final tops =
+        ['personal', 'medical', 'settings', 'labs'].map((id) => tester.getTopLeft(byId('storage.category.$id')).dy);
+    expect(tops, orderedEquals(tops.toList()..sort()));
+  });
+
+  for (final title in ['One cloud only', 'Records and history']) {
+    testWidgets('"$title" is a heading', (tester) async {
+      await open(tester);
+      expect(tester.getSemantics(find.text(title)), isSemantics(isHeader: true));
+    });
+  }
 
   for (final guideline in [
     textContrastGuideline,

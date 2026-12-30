@@ -286,8 +286,8 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
         final places = canSync ? choices.syncingPlaces(_syncKinds) : const <StorageTarget>{};
         final state = s.kindStateLine(choices, _kinds, everyone: ref.watch(ownSyncPeopleProvider));
         final kindNames = _kinds.map((k) => k.label(s.strings.storage)).join(t.comma);
-        final label =
-            _isWithParts ? t.ed_one_title : scope?.label(s.strings.storage) ?? s.strings.storage.store_all_data;
+        final label = scope?.label(s.strings.storage) ?? s.strings.storage.store_all_data;
+        final oneCloud = _isOne ? null : choices.oneCloudFor(view.draft, SyncKind.medical);
         return PopScope(
           canPop: widget.onBack == null && (view.draft.isEmpty || view.isBusy),
           onPopInvokedWithResult: (didPop, result) {
@@ -322,7 +322,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
                       if (scope == null) t.ed_applies(kindNames),
                       if (_people.isNotEmpty) names,
                       if (_people.isNotEmpty && canSync && how != null) how,
-                      if (scope case final DataCategory kind when !isMixed)
+                      if ((scope, scope?.kinds) case (DataCategory() || DataPart(), [final kind]) when !isMixed)
                         s.kindStatus(kind, backup, state, isSyncing: places.isNotEmpty)
                       else ...[
                         if (scope != null && !isMixed) s.placesLine(scope, backup, places),
@@ -359,6 +359,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
                                   place: p.cloud,
                                   status: p.place.status,
                                   others: p.place.others,
+                                  isOnlyOne: _isOne,
                                   tick: p.place.tick ?? OwnSyncTick.none,
                                   isAvailable: p.place.tick != null,
                                   isHeldUp: p.place.isHeldUp,
@@ -371,9 +372,9 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
                       ),
                     ),
                   ),
-                  if (_isOne) _Note(s: s, icon: LucideIcons.cloud, text: _isWithParts ? t.ed_one : t.ed_one_other),
-                  if (!_isOne && chosen.length > 1 && _syncKinds.any((k) => k.isInOneCloud))
-                    _Note(s: s, icon: LucideIcons.cloud, text: t.ed_one_all),
+                  if (_isOne) _OneCloudNote(s: s, text: _isWithParts ? '${t.ed_one} ${t.ed_one_moves}' : t.ed_one),
+                  if (oneCloud != null && chosen.length > 1 && _syncKinds.contains(SyncKind.medical))
+                    _OneCloudNote(s: s, text: t.ed_one_all(s.cloudName(oneCloud))),
                   if (isMixed && scope != null) _Note(s: s, icon: LucideIcons.users, text: t.ed_differ),
                   if (canSync && (isOwn || choices.waitingFor(_syncKinds).isNotEmpty)) ...[
                     const SizedBox(height: 8),
@@ -589,6 +590,33 @@ class _Note extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Text(text, style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.textPrimary, height: 1.5)),
+            ),
+          ],
+        ),
+      );
+}
+
+/// That something syncs to one cloud only.
+class _OneCloudNote extends StatelessWidget {
+  const _OneCloudNote({required this.s, required this.text});
+  final PatientAppState s;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsetsDirectional.only(top: 14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const ExcludeSemantics(
+              child: Padding(
+                padding: EdgeInsetsDirectional.only(top: 2),
+                child: Icon(LucideIcons.lock, size: 13, color: AppColors.textSecondary),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(text, style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.textSecondary, height: 1.5)),
             ),
           ],
         ),

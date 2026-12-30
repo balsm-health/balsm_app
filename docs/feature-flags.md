@@ -35,7 +35,7 @@ All off by default, so nothing syncs until someone turns it on.
 | `sync_meds` | Medicines and doses |
 | `sync_checkins` | Check-ins and symptoms |
 | `sync_vitals` | Vitals and readings |
-| `sync_medical` | Conditions, allergies and emergency card |
+| `sync_medical` | Medical profile |
 | `sync_appts` | Appointments |
 
 `sync_symptoms` is obsolete: symptoms are logged with the check-ins, so they are

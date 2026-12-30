@@ -93,7 +93,7 @@ without it, and the former one is deleted ten minutes later.
 ## What can sync now
 
 Lab tests; Scans and X-rays; Reports and visit notes; Prescriptions; Vitals and readings, with growth and pregnancy
-measurements; Check-ins and symptoms, with their photos; Conditions, allergies and emergency card, with vaccinations and
+measurements; Check-ins and symptoms, with their photos; Medical profile, with vaccinations and
 the pregnancy itself; Medicines and doses; Care team. Files sync with them, up to 25 MB each. Appointments have no screen
 in the app, so their row says "Nothing to sync yet". The list is `kOwnSyncKinds` in
 `app/lib/balsm_app/own_sync/own_sync.dart`.

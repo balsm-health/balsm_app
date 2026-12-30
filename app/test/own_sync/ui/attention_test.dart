@@ -119,7 +119,7 @@ void main() {
           ],
         ),
       );
-      expect(find.textContaining('emergency card: Invented Pollen'), findsOneWidget);
+      expect(find.textContaining('Medical profile: Invented Pollen'), findsOneWidget);
     });
 
     testWidgets('is counted after the first five', (tester) async {
@@ -435,7 +435,7 @@ void main() {
 
     testWidgets('an item without a name says of what kind it is', (tester) async {
       await attention(tester, syncing(careForAll, reviews: [differingReview]));
-      expect(find.textContaining('An item in Conditions, allergies and emergency card'), findsOneWidget);
+      expect(find.textContaining('An item in Medical profile'), findsOneWidget);
     });
 
     testWidgets('a date of birth is a day, without a time', (tester) async {

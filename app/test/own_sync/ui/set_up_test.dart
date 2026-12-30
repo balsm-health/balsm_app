@@ -362,7 +362,7 @@ void main() {
       await open(tester, prepare: copy());
       await unlock(tester, 'invented-password');
       expect(
-        find.text('Conditions, allergies and emergency card: 1 item goes to your other phones'),
+        find.text('Medical profile: 1 item goes to your other phones'),
         findsOneWidget,
       );
     });

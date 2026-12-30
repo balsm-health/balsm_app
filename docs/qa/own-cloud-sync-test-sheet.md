@@ -13,7 +13,7 @@ now**, first on the phone that changed something, then on the other.
 | 1 | A: add two invented care providers and one allergy | They are there | |
 | 2 | A: Storage & cloud → Profiles and data → Care team → Connect Google Drive. Agree and choose or enter the password | "Turn on sync" waits until you agree. Google asks for access once | |
 | 3 | A: tick Google Drive, Save & sync | Progress, then "Synced just now" | |
-| 4 | A: do the same for Conditions, allergies and emergency card | The same | |
+| 4 | A: do the same for Medical profile | The same | |
 | 5 | B: the same Connect | "You already sync here". It asks for the password | |
 | 6 | B: enter a wrong password, then the right one | "That password isn't right", then what will come and go | |
 | 7 | B: Join | The two providers and the allergy appear without restarting | |

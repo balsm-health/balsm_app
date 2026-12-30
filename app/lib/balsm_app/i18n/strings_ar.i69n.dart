@@ -4190,7 +4190,9 @@ class StorageStrings_ar extends StorageStrings {
   String get cat_meds => "الأدوية وسجل الجرعات";
   String get cat_vitals => "المؤشرات والقياسات";
   String get cat_checkins => "المتابعة اليومية والأعراض";
-  String get cat_medical => "الحالات والحساسية وكارت الطوارئ";
+  String get cat_personal => "البيانات الشخصية";
+  String get cat_medical => "الملف الطبي";
+  String get cat_settings => "إعدادات التطبيق";
   String get cat_care => "فريق الرعاية";
   String get cat_appts => "المواعيد";
   String get store_all_data => "كل بياناتك";
@@ -4331,8 +4333,12 @@ class StorageStrings_ar extends StorageStrings {
         return cat_vitals;
       case 'cat_checkins':
         return cat_checkins;
+      case 'cat_personal':
+        return cat_personal;
       case 'cat_medical':
         return cat_medical;
+      case 'cat_settings':
+        return cat_settings;
       case 'cat_care':
         return cat_care;
       case 'cat_appts':
@@ -7154,13 +7160,12 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get ed_phones_first => "تلزم مزامنة هواتفك أولًا";
   String ed_failed(String kind) => "لم يكتمل: $kind";
   String ed_who(String names) => "لـ $names";
-  String get ed_one => "يشمل بياناتك الشخصية واللغة والبلد. يُحفظ في سحابة واحدة فقط في كل مرة، حتى لا تتعارض نسختان.";
-  String get ed_one_title => "الملف الطبي والبيانات الشخصية والإعدادات";
-  String get ed_one_other => "يُحفظ في سحابة واحدة فقط في كل مرة، حتى لا تتعارض نسختان.";
-  String get part_personal => "البيانات الشخصية";
-  String get part_settings => "الإعدادات: اللغة والبلد";
+  String get group_one => "سحابة واحدة فقط";
+  String get group_rest => "السجلات والمتابعة";
+  String get ed_one => "يُزامَن مع سحابة واحدة فقط، حتى لا تختلف نسختان من البيانات نفسها.";
+  String get ed_one_moves => "البيانات الشخصية والملف الطبي وإعدادات التطبيق تنتقل معًا.";
+  String ed_one_all(String cloud) => "البيانات الشخصية والملف الطبي والإعدادات تُزامَن مع $cloud فقط.";
   String get part_online => "محفوظة في حسابك على بلسم";
-  String get ed_one_all => "ملفك الطبي وبياناتك الشخصية وإعداداتك تبقى في سحابة واحدة فقط في كل مرة.";
   String get ed_differ => "اختياراتهم مختلفة. تحديد سحابة يجعلها واحدة فيها.";
   String get ed_save => "حفظ ومزامنة";
   String get ed_sync_now => "مزامنة الآن";
@@ -7722,20 +7727,18 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return ed_failed;
       case 'ed_who':
         return ed_who;
+      case 'group_one':
+        return group_one;
+      case 'group_rest':
+        return group_rest;
       case 'ed_one':
         return ed_one;
-      case 'ed_one_title':
-        return ed_one_title;
-      case 'ed_one_other':
-        return ed_one_other;
-      case 'part_personal':
-        return part_personal;
-      case 'part_settings':
-        return part_settings;
-      case 'part_online':
-        return part_online;
+      case 'ed_one_moves':
+        return ed_one_moves;
       case 'ed_one_all':
         return ed_one_all;
+      case 'part_online':
+        return part_online;
       case 'ed_differ':
         return ed_differ;
       case 'ed_save':

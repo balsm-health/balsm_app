@@ -131,6 +131,25 @@ enum DataCategory implements DataScope {
       };
 }
 
+/// What goes with the account holder's medical profile, to the same cloud, and
+/// has a row of its own beside it (`DATA_CATS`).
+enum DataPart implements DataScope {
+  personal,
+  settings;
+
+  @override
+  String get id => name;
+
+  @override
+  List<DataCategory> get kinds => const [DataCategory.medical];
+
+  @override
+  String label(StorageStrings s) => switch (this) {
+        personal => s.cat_personal,
+        settings => s.cat_settings,
+      };
+}
+
 /// Kinds of data that one screen holds together, so its pill opens one sheet.
 enum DataGroup implements DataScope {
   /// Medical records: lab tests, scans and reports.

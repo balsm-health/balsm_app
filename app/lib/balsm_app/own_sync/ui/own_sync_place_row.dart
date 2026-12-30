@@ -21,6 +21,7 @@ class OwnSyncPlaceRow extends StatelessWidget {
     this.others = const [],
     this.tick = OwnSyncTick.none,
     this.isAvailable = true,
+    this.isOnlyOne = false,
     this.isHeldUp = false,
     this.isWarning = false,
     this.onTick,
@@ -34,6 +35,9 @@ class OwnSyncPlaceRow extends StatelessWidget {
   /// What [status] turns into when it is ticked, see [OwnSyncSteadyText].
   final List<String> others;
   final OwnSyncTick tick;
+
+  /// Ticking it takes the tick off the others: it is round.
+  final bool isOnlyOne;
 
   /// False: grey, and spoken as unavailable.
   final bool isAvailable;
@@ -88,6 +92,7 @@ class OwnSyncPlaceRow extends StatelessWidget {
               container: true,
               label: '$title, $status',
               enabled: isAvailable ? null : false,
+              inMutuallyExclusiveGroup: isOnlyOne && tick != OwnSyncTick.none ? true : null,
               checked: tick == OwnSyncTick.none || tick == OwnSyncTick.some ? null : isOn,
               mixed: tick == OwnSyncTick.some ? true : null,
               onTap: onTick,
@@ -117,7 +122,7 @@ class OwnSyncPlaceRow extends StatelessWidget {
                     ),
                     if (place.isLocal) const Icon(LucideIcons.lock, size: 16, color: AppColors.textSecondary),
                     if (tick != OwnSyncTick.none) const SizedBox(width: 6),
-                    if (tick != OwnSyncTick.none) _TickBox(tick: tick, color: color),
+                    if (tick != OwnSyncTick.none) _TickBox(tick: tick, color: color, isRound: isOnlyOne),
                   ],
                 ),
               ),
@@ -174,7 +179,8 @@ class _Tile extends StatelessWidget {
 }
 
 class _TickBox extends StatelessWidget {
-  const _TickBox({required this.tick, required this.color});
+  const _TickBox({required this.tick, required this.color, required this.isRound});
+  final bool isRound;
   final OwnSyncTick tick;
   final Color color;
 
@@ -184,7 +190,7 @@ class _TickBox extends StatelessWidget {
         height: 22,
         decoration: BoxDecoration(
           color: tick == OwnSyncTick.off ? AppColors.white : color,
-          borderRadius: BorderRadius.circular(AppRadii.sm),
+          borderRadius: BorderRadius.circular(isRound ? AppRadii.pill : AppRadii.sm),
           border: tick == OwnSyncTick.off ? Border.all(color: AppColors.ink500, width: 1.5) : null,
         ),
         child: switch (tick) {

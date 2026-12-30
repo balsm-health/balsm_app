@@ -4084,7 +4084,9 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String get cat_meds => "Medicines and doses";
   String get cat_vitals => "Vitals and readings";
   String get cat_checkins => "Check-ins and symptoms";
-  String get cat_medical => "Conditions, allergies and emergency card";
+  String get cat_personal => "Personal info";
+  String get cat_medical => "Medical profile";
+  String get cat_settings => "App settings";
   String get cat_care => "Care team";
   String get cat_appts => "Appointments";
   String get store_all_data => "All your data";
@@ -4226,8 +4228,12 @@ class StorageStrings implements i69n.I69nMessageBundle {
         return cat_vitals;
       case 'cat_checkins':
         return cat_checkins;
+      case 'cat_personal':
+        return cat_personal;
       case 'cat_medical':
         return cat_medical;
+      case 'cat_settings':
+        return cat_settings;
       case 'cat_care':
         return cat_care;
       case 'cat_appts':
@@ -6992,14 +6998,12 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get ed_phones_first => "Sync all phones first";
   String ed_failed(String kind) => "Not finished: $kind";
   String ed_who(String names) => "for $names";
-  String get ed_one =>
-      "Includes your personal info, language and country. Kept in one cloud at a time, so that two can’t disagree.";
-  String get ed_one_title => "Medical profile, personal info and settings";
-  String get ed_one_other => "Kept in one cloud at a time, so that two can’t disagree.";
-  String get part_personal => "Personal info";
-  String get part_settings => "Settings: language and country";
+  String get group_one => "One cloud only";
+  String get group_rest => "Records and history";
+  String get ed_one => "Syncs to one cloud only, so two copies can never disagree.";
+  String get ed_one_moves => "Personal info, medical profile and app settings move together.";
+  String ed_one_all(String cloud) => "Personal info, medical profile and settings sync to $cloud only.";
   String get part_online => "Saved in your Balsm account";
-  String get ed_one_all => "Your medical profile, personal info and settings stay in one cloud at a time.";
   String get ed_differ => "Their choices differ. Tick a cloud to make them the same there.";
   String get ed_save => "Save & sync";
   String get ed_sync_now => "Sync now";
@@ -7555,20 +7559,18 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return ed_failed;
       case 'ed_who':
         return ed_who;
+      case 'group_one':
+        return group_one;
+      case 'group_rest':
+        return group_rest;
       case 'ed_one':
         return ed_one;
-      case 'ed_one_title':
-        return ed_one_title;
-      case 'ed_one_other':
-        return ed_one_other;
-      case 'part_personal':
-        return part_personal;
-      case 'part_settings':
-        return part_settings;
-      case 'part_online':
-        return part_online;
+      case 'ed_one_moves':
+        return ed_one_moves;
       case 'ed_one_all':
         return ed_one_all;
+      case 'part_online':
+        return part_online;
       case 'ed_differ':
         return ed_differ;
       case 'ed_save':

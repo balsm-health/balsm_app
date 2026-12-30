@@ -179,7 +179,7 @@ class _DataSheetState extends ConsumerState<_DataSheet> {
             OwnSyncKindList(
               s: s,
               people: people,
-              onOpen: (kind, {required isForSelf}) => _show((scope: kind, isForSelf: isForSelf)),
+              onOpen: (scope, {required isForSelf}) => _show((scope: scope, isForSelf: isForSelf)),
             ),
             _NewProfiles(s: s),
           ],

@@ -36,7 +36,7 @@ void main() {
         'Medicines and doses',
         'Vitals and readings',
         'Check-ins and symptoms',
-        'Conditions, allergies and emergency card',
+        'Medical profile',
         'Care team',
         'Appointments',
       ]);
@@ -52,7 +52,7 @@ void main() {
         'الأدوية وسجل الجرعات',
         'المؤشرات والقياسات',
         'المتابعة اليومية والأعراض',
-        'الحالات والحساسية وكارت الطوارئ',
+        'الملف الطبي',
         'فريق الرعاية',
         'المواعيد',
       ]);

@@ -452,12 +452,17 @@ void main() {
 
     testWidgets('says what goes with it', variant: onIPhone, (tester) async {
       await open(tester, inDrive, kind: 'medical');
-      expect(find.textContaining('one cloud at a time'), findsOneWidget);
+      expect(find.textContaining('to one cloud only'), findsOneWidget);
+    });
+
+    testWidgets('a cloud is one of a group, of which one is chosen', variant: onIPhone, (tester) async {
+      await open(tester, inDrive, kind: 'medical');
+      expect(tester.getSemantics(byId('storage.in.icloud')), isSemantics(isInMutuallyExclusiveGroup: true));
     });
 
     testWidgets('another kind says nothing of it', variant: onIPhone, (tester) async {
       await open(tester, syncing(careForAll, inICloud: emptyPolicy));
-      expect(find.textContaining('one cloud at a time'), findsNothing);
+      expect(find.textContaining('to one cloud only'), findsNothing);
     });
 
     for (final guideline in [

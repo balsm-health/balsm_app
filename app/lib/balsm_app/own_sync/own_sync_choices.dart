@@ -117,6 +117,15 @@ class OwnSyncChoices {
     };
   }
 
+  /// The cloud that [kind], which is in one at a time, will be in once [draft]
+  /// is saved with other kinds; null for none.
+  StorageTarget? oneCloudFor(Map<StorageTarget, bool> draft, SyncKind kind) {
+    if (draft.containsValue(true)) {
+      return inOneCloud(draft, kind, isAlone: false).entries.where((e) => e.value).firstOrNull?.key;
+    }
+    return _policies.keys.where((c) => inCloud(c, kind) == SyncSelection.on && draft[c] != false).firstOrNull;
+  }
+
   bool isMixed(SyncKind kind) => _policies.keys.any((cloud) => inCloud(cloud, kind) == SyncSelection.mixed);
 
   /// Whether one of them does not follow "All profiles" for [kind].
