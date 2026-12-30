@@ -7009,6 +7009,7 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String home_copy_in(String clouds) => "Copy of basic info in $clouds, with your records";
   String get home_note =>
       "One cloud for the whole account, so two copies never disagree. A copy of basic info goes wherever records sync, so they always say whose they are.";
+  String get home_no_android => "Android devices won’t get this. Choose Google Drive if you use both.";
   String get home_not_here => "This is for records only. The home cloud isn’t changed here.";
   String ed_backup_note(String cloud) => "Your backup in $cloud is separate and always includes this.";
   String get group_rest => "Records and history";
@@ -7589,6 +7590,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return home_copy_in;
       case 'home_note':
         return home_note;
+      case 'home_no_android':
+        return home_no_android;
       case 'home_not_here':
         return home_not_here;
       case 'ed_backup_note':

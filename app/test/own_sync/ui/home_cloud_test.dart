@@ -87,6 +87,17 @@ void main() {
     expect(tester.getSemantics(byId('storage.in.icloud')), isSemantics(isInMutuallyExclusiveGroup: true));
   });
 
+  testWidgets('iCloud as the home cloud: Android devices are left out', variant: onIPhone, (tester) async {
+    await openHome(tester);
+    await tapId(tester, 'storage.in.icloud');
+    expect(find.textContaining('Android devices won’t get this'), findsOneWidget);
+  });
+
+  testWidgets('Google Drive reaches every device', variant: onIPhone, (tester) async {
+    await openHome(tester);
+    expect(find.textContaining('Android devices won’t get this'), findsNothing);
+  });
+
   group('moving it', () {
     testWidgets('is asked first', variant: onIPhone, (tester) async {
       final screen = await openHome(tester);

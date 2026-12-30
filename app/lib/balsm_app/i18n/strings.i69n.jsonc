@@ -2365,6 +2365,7 @@
     "home_move_btn(String to)": "Move everything to $to",
     "home_copy_in(String clouds)": "Copy of basic info in $clouds, with your records",
     "home_note": "One cloud for the whole account, so two copies never disagree. A copy of basic info goes wherever records sync, so they always say whose they are.",
+    "home_no_android": "Android devices won’t get this. Choose Google Drive if you use both.",
     "home_not_here": "This is for records only. The home cloud isn’t changed here.",
     "ed_backup_note(String cloud)": "Your backup in $cloud is separate and always includes this.",
     "group_rest": "Records and history",

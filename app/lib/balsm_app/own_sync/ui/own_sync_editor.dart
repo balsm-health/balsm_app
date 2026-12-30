@@ -135,6 +135,13 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
     super.dispose();
   }
 
+  /// The note on iCloud shows without a sound.
+  void _sayAndroid(StorageTarget cloud) {
+    if (_isHome && cloud == StorageTarget.icloud) {
+      ScreenReader.announce(context, s.strings.own_sync.home_no_android);
+    }
+  }
+
   /// On and off. Where only some of it syncs: on, off, and as it was again.
   void _tick(OwnSyncChoices choices, StorageTarget cloud) {
     final saved = _saved(choices, cloud);
@@ -153,6 +160,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
         false => {...draft, cloud: false},
       },
     );
+    if (next ?? false) _sayAndroid(cloud);
   }
 
   Future<void> _connect(StorageTarget cloud) async {
@@ -161,6 +169,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
     // A copy that was joined comes with its choices.
     if (result != OwnSyncSetUp.turnedOn) return;
     _view.value = _View(draft: _ticked(_people.choices(ref.read(ownSyncProvider)), _view.value.draft, cloud));
+    _sayAndroid(cloud);
   }
 
   Future<void> _work(Future<void> Function(OwnSyncController controller) body, {StorageTarget? cloud}) async {
@@ -389,6 +398,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
                     ),
                   ),
                   if (_isHome) ...[
+                    if (chosen.contains(StorageTarget.icloud)) _Note(s: s, text: t.home_no_android),
                     _HomeContents(s: s),
                     if (move != null)
                       _Box(

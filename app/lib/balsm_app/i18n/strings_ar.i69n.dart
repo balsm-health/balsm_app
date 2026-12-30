@@ -7171,6 +7171,7 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String home_copy_in(String clouds) => "نسخة من البيانات الأساسية في $clouds مع سجلاتك";
   String get home_note =>
       "سحابة واحدة للحساب كله، فلا تختلف نسختان أبدًا. تذهب نسخة من البيانات الأساسية مع السجلات أينما زُومنت، حتى تعرف السجلات صاحبها.";
+  String get home_no_android => "لن يصل هذا إلى أجهزة أندرويد. إن كنت تستخدم النوعين، فالأنسب Google Drive.";
   String get home_not_here => "هذا للسجلات فقط. السحابة الرئيسية لا تتغير من هنا.";
   String ed_backup_note(String cloud) => "النسخة الاحتياطية في $cloud منفصلة وتشمل هذا دائمًا.";
   String get group_rest => "السجلات والمتابعة";
@@ -7758,6 +7759,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return home_copy_in;
       case 'home_note':
         return home_note;
+      case 'home_no_android':
+        return home_no_android;
       case 'home_not_here':
         return home_not_here;
       case 'ed_backup_note':
