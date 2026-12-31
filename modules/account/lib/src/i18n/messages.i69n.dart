@@ -198,7 +198,7 @@ class Messages implements i69n.I69nMessageBundle {
       "You'll choose a password that locks your backup before it leaves this device, and opens it on a new one. If you forget it, we can't get it back for you.";
   String get pwChangeTitle => "New backup password";
   String get pwChangeBody =>
-      "Your backup will be locked with the new one from now on. The old password won't open it any more.";
+      "From now on, the new one locks your backup. The old one can still open a copy someone saved before.";
   String pwRuleLength(String min) => "At least $min characters";
   String get pwRuleMatch => "Both match";
   String get pwWarnTitle => "We can't get it back for you";
@@ -362,10 +362,10 @@ class Messages implements i69n.I69nMessageBundle {
   String get recoveryKeyTitle => "Recovery key";
   String recoveryKeySaved(String date) => "You saved it on $date. You can make a new one.";
   String get recoveryKeyRemove => "Remove recovery key";
-  String get recoveryKeyRemoveSub => "Only your password or the synced key will open the backup";
+  String get recoveryKeyRemoveSub => "New backups open only with your password or the synced key";
   String get recoveryKeyRemoveTitle => "Remove the recovery key?";
   String get recoveryKeyRemoveBody =>
-      "The key you saved stops working. After that, the backup opens only with your backup password, or with the backup key if it syncs to your new device.";
+      "New backups will open only with your backup password, or the backup key if it syncs to your new device. The old key can still open a copy someone saved before.";
   String get recoveryKeyRemoveConfirm => "Remove the key";
   String get recoveryKeyRemoveKeep => "Keep it";
   String get recoveryKeyRemoved => "Recovery key removed";

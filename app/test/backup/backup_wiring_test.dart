@@ -1,8 +1,10 @@
+import 'package:app/balsm_app/auth/go_online_controller.dart';
 import 'package:app/balsm_app/backup/backup_wiring.dart';
 import 'package:app/balsm_app/flags.dart';
 import 'package:app/balsm_app/prefs.dart';
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _MemoryKV implements KeyValueDataSource {
@@ -21,8 +23,12 @@ class _MemoryKV implements KeyValueDataSource {
 
 void main() {
   late PatientAppPrefs prefs;
+  late FakeSecureStorage keychain;
 
-  setUp(() => prefs = PatientAppPrefs(_MemoryKV()));
+  setUp(() {
+    prefs = PatientAppPrefs(_MemoryKV());
+    keychain = FakeSecureStorage();
+  });
   tearDown(() => debugDefaultTargetPlatformOverride = null);
 
   Future<FeatureFlags> flagsWith({required bool cloudBackup}) async {
@@ -36,20 +42,37 @@ void main() {
     return flags;
   }
 
+  group('currentBackupAccount', () {
+    setUp(() async {
+      await keychain.writeToken(GoOnlineController.kLocalId, 'device-id');
+      await keychain.writeToken(GoOnlineController.kUserId, 'server-id');
+    });
+
+    test('is the id the data is still under while a device-only account goes online', () async {
+      await keychain.writeToken(kAccountModeKey, AccountMode.deviceOnly.wire);
+      expect(await currentBackupAccount(keychain), 'device-id');
+    });
+
+    test('is the account signed in when an earlier try to go online was left', () async {
+      await keychain.writeToken(kAccountModeKey, AccountMode.online.wire);
+      expect(await currentBackupAccount(keychain), 'server-id');
+    });
+  });
+
   group('loadBackupSettings', () {
     test('flag off: disabled even when the patient turned backup on', () async {
       await prefs.setBackupEnabled(true);
-      final s = await loadBackupSettings(flags: await flagsWith(cloudBackup: false), prefs: prefs);
+      final s = await loadBackupSettings(flags: await flagsWith(cloudBackup: false), prefs: prefs, keychain: keychain);
       expect(s.enabled, isFalse);
     });
 
     test('flag on: follows the patient settings', () async {
       final flags = await flagsWith(cloudBackup: true);
-      expect((await loadBackupSettings(flags: flags, prefs: prefs)).enabled, isFalse);
+      expect((await loadBackupSettings(flags: flags, prefs: prefs, keychain: keychain)).enabled, isFalse);
       await prefs.setBackupEnabled(true);
       await prefs.setBackupCellular(true);
       await prefs.setBackupTarget(BackupTarget.drive);
-      final s = await loadBackupSettings(flags: flags, prefs: prefs);
+      final s = await loadBackupSettings(flags: flags, prefs: prefs, keychain: keychain);
       expect(s.enabled, isTrue);
       expect(s.cellular, isTrue);
       expect(s.target, BackupTarget.drive);
@@ -59,6 +82,61 @@ void main() {
       expect(AppFlags.all, contains(AppFlags.cloudBackup));
       expect(AppFlags.cloudBackup.key, 'cloud_backup');
       expect(AppFlags.cloudBackup.fallback, isFalse);
+    });
+  });
+
+  group('a backup that is one account’s', () {
+    Future<BackupSettings> settingsFor(Map<String, String> tokens) async {
+      await prefs.setBackupEnabled(true);
+      await prefs.setBackupTarget(BackupTarget.icloud);
+      await prefs.setBackupSecond(BackupTarget.drive);
+      await Future.forEach(tokens.entries, (e) => keychain.writeToken(e.key, e.value));
+      return loadBackupSettings(flags: await flagsWith(cloudBackup: true), prefs: prefs, keychain: keychain);
+    }
+
+    const ann = {BackupOwner.storageKey: 'ann'};
+
+    test('is on for them', () async {
+      expect((await settingsFor({...ann, 'balsm.user_id': 'ann'})).enabled, isTrue);
+    });
+
+    test('is on with nobody signed in', () async => expect((await settingsFor(ann)).enabled, isTrue));
+
+    test('is off for someone else', () async {
+      expect((await settingsFor({...ann, 'balsm.user_id': 'ben'})).enabled, isFalse);
+    });
+
+    test('has no second cloud for someone else', () async {
+      expect((await settingsFor({...ann, 'balsm.user_id': 'ben'})).second, isNull);
+    });
+
+    test('is on while the account is going online under another id', () async {
+      final s = await settingsFor({
+        ...ann,
+        'balsm.user_id': 'server-id',
+        'balsm.offline.local_id': 'ann',
+        kAccountModeKey: AccountMode.deviceOnly.wire,
+      });
+      expect(s.enabled, isTrue);
+    });
+
+    test('names the account while it is going online under another id', () async {
+      await settingsFor({
+        ...ann,
+        'balsm.user_id': 'server-id',
+        'balsm.offline.local_id': 'ann',
+        kAccountModeKey: AccountMode.deviceOnly.wire,
+      });
+      final accounts = await AppBackupAccountsReader(keychain: keychain).accounts();
+      expect(accounts.map((a) => a.id), ['ann']);
+    });
+
+    test('is not among what someone else can restore as their own', () async {
+      await settingsFor({...ann, 'balsm.user_id': 'ben'});
+      await BackupKeyVault(local: keychain).write(VaultedKey('b1', Uint8List(32)));
+      final container = ProviderContainer(overrides: [secureStorageProvider.overrideWithValue(keychain)]);
+      addTearDown(container.dispose);
+      expect(await container.read(keptBackupIdProvider)(), isNull);
     });
   });
 

@@ -11,6 +11,8 @@ import 'package:http/http.dart' as http;
 import '../event_bus/event_bus.dart';
 import '../secure_storage/secure_storage_wrapper.dart';
 import '../telemetry/analytics_logger.dart';
+import 'backup_exceptions.dart';
+import 'backup_owner.dart';
 import 'engine/backup_engine.dart';
 import 'engine/restore_engine.dart';
 import 'storage_usage.dart';
@@ -116,6 +118,13 @@ final backupProgressProvider = StateProvider<BackupProgress?>((_) => null);
 /// (dirty), and the user. A trigger during a run marks a re-run, done once
 /// after it. Quota-full is not retried until the next trigger.
 ///
+/// One phone, one backup, one account ([BackupOwner]): the first run makes
+/// it the signed-in account's. While someone else is signed in, it is left
+/// exactly as it is (nothing runs, is shown or can be changed) until its
+/// owner is back; turning backup on for them ([claim]) starts their own.
+/// With nobody signed in, the owner's automatic runs go on. Every run leaves
+/// the other accounts' rows and files out.
+///
 /// Telemetry carries only the target, duration and coarse buckets, never file
 /// names, ids or counts of medical items.
 class BackupService {
@@ -141,8 +150,12 @@ class BackupService {
     void Function(BackupProgress? progress)? onProgress,
     Future<bool> Function()? keySyncs,
     Future<void> Function(String password)? onPasswordSet,
+    Future<String?> Function()? currentAccount,
+    Future<void> Function()? onClaimed,
     DateTime Function()? now,
-  })  : _connectDrive = connectDrive,
+  })  : _currentAccount = currentAccount,
+        _onClaimed = onClaimed,
+        _connectDrive = connectDrive,
         _icloudAccountStatus = icloudAccountStatus,
         _keySyncs = keySyncs,
         _onPasswordSet = onPasswordSet,
@@ -263,6 +276,16 @@ class BackupService {
   final Future<void> Function(String password)? _onPasswordSet;
   final DateTime Function() _now;
 
+  /// The account signed in on this phone. Null function: accounts are not
+  /// told apart, and the backup is the whole phone's.
+  final Future<String?> Function()? _currentAccount;
+
+  /// Told once [claim] has left another account's backup behind, so that the
+  /// app forgets the choices made for it.
+  final Future<void> Function()? _onClaimed;
+
+  late final BackupOwner _owner = BackupOwner(_local);
+
   StreamSubscription<void>? _flushSub;
   StreamSubscription<void>? _onlineSub;
 
@@ -354,6 +377,8 @@ class BackupService {
   Future<void> _flushChain(bool manual) async {
     try {
       await _serial(() => _flushOnce(manual));
+      // Someone else signed in meanwhile: not theirs to see.
+      if (await isOthers()) _showNothing();
     } on Object catch (e) {
       // Never thrown at callers: they may be unawaited or have joined a run.
       await _reportUnexpected(e);
@@ -369,9 +394,16 @@ class BackupService {
 
   Future<void> _flushOnce(bool manual) async {
     final s = await _settings();
+    final isTheirs = await isOthers();
     // Owed: the next launch or online event after it settles runs it.
-    if (await _restorePending()) return _local.writeToken(_kDirty, '1');
+    if (await _restorePending()) return isTheirs ? null : await _local.writeToken(_kDirty, '1');
+    if (!isTheirs && s.enabled) await _bindIfUnowned();
+    await _eraseDeletedOthers();
     final purge = await _resolve();
+    if (isTheirs) {
+      // Their account was deleted: that is owed whoever is signed in.
+      return purge.wholeErase ? await _eraseWholeBackup(s.target, purge, report: false) : null;
+    }
     if (!s.enabled) return _eraseWhileDisabled(s.target, purge);
     if (purge.unreadable) return _purgeRecordUnreadable(s.target);
     // The phone's accounts cannot be told (e.g. a restore has the database
@@ -457,7 +489,7 @@ class BackupService {
     // Tracked before anything is written, so that what a cut-short run left
     // there is deleted with the rest.
     final id = await _engineFor(target).backupId();
-    final copy = id == null ? null : _Copy(target, id);
+    final copy = id == null ? null : await _ours(target, id);
     final wasOurs = copy != null && (await _copies()).contains(copy);
     if (copy != null) await _track(copy);
     // Another phone's copy there says nothing about this phone's own key.
@@ -474,10 +506,12 @@ class BackupService {
         keepHistory: purge.isNotEmpty && purge.difference(erased).isEmpty,
         isSecond: true,
         keysChanged: retries,
+        account: await _ownerId(),
+        otherAccounts: await _otherAccounts(),
       );
       switch (result) {
         case BackupCompleted(:final at, :final totalBytes, :final backupId, :final collected):
-          if (backupId != null) await _track(_Copy(target, backupId));
+          if (backupId != null) await _track(await _ours(target, backupId));
           await _saveSecond(
             (target: target, at: at, bytes: totalBytes, state: SyncState.synced, message: null, owesKeys: false),
           );
@@ -503,6 +537,9 @@ class BackupService {
     } on BackupStoreQuotaException {
       await say(SyncState.quotaFull);
       _logFailed(target, 'quota');
+    } on _OwnersUnknown {
+      retries = true;
+      await say(SyncState.offline, message: 'unavailable');
     } on Object catch (e) {
       final errorClass = _errorClass(e);
       retries = retries || errorClass == 'network';
@@ -555,7 +592,7 @@ class BackupService {
   }
 
   Future<bool> _isOurSecond(BackupTarget second) async =>
-      (await _copies()).any((c) => c.target == second) &&
+      (await _ourCopies()).any((c) => c.target == second) &&
       (await _readSecond(second))?.state != SyncState.ownedElsewhere;
 
   /// The main cloud whose copy the password or recovery key last changed
@@ -566,6 +603,7 @@ class BackupService {
   /// opens a copy in the main or the second cloud. Such a change is owed:
   /// tried again whenever the phone is online, whatever the frequency.
   Future<bool> keysOwed() async {
+    if (await isOthers()) return false;
     final s = await _settings();
     final second = s.second;
     if (await _local.readToken(_kMainOwesKeys) == s.target.name) return true;
@@ -595,6 +633,7 @@ class BackupService {
 
   /// The second backup's size when it was last written; null when it was not.
   Future<int?> secondBackupBytes() async {
+    if (await isOthers()) return null;
     final second = (await _settings()).second;
     return second == null ? null : (await _readSecond(second))?.bytes;
   }
@@ -603,9 +642,10 @@ class BackupService {
   /// the choice. The backup and its key stay. A copy another phone writes now
   /// is that phone's, so it is left. Throws when it could not be deleted.
   Future<void> stopSecond(Future<void> Function() save) => _serial(() async {
+        await _requireOurs();
         final second = (await _settings()).second;
         if (second == null) return;
-        final copies = (await _copies()).where((c) => c.target == second).toSet();
+        final copies = (await _ourCopies()).where((c) => c.target == second).toSet();
         final isOurs = (await _readSecond(second))?.state != SyncState.ownedElsewhere;
         final kept = await _engineFor((await _settings()).target).backupId();
         await Future.forEach(copies, (c) async {
@@ -621,6 +661,7 @@ class BackupService {
   /// has never been written.
   Future<void> promoteSecond(Future<void> Function() save) async {
     await _serial(() async {
+      await _requireOurs();
       final second = (await _settings()).second;
       if (second == null) return;
       final v = await _readSecond(second);
@@ -646,10 +687,11 @@ class BackupService {
   /// the main backup is whole, so there is always one.
   Future<void> replaceSecond() async {
     await _serial(() async {
+      await _requireOurs();
       final second = (await _settings()).second;
       if (second == null || _status.current.state != SyncState.synced) return;
       if ((await _readSecond(second))?.state != SyncState.ownedElsewhere) return;
-      await _engineFor(second).deleteStoredBackup();
+      await _engineFor(second).deleteStoredBackup(evenIfTakenOver: true);
     });
     await flush(manual: true);
   }
@@ -723,10 +765,12 @@ class BackupService {
         beforeRestore: beforeRestore,
         keepGeneration: keepGeneration,
         keepHistory: purge.isNotEmpty && purge.difference(erased).isEmpty,
+        account: await _ownerId(),
+        otherAccounts: await _otherAccounts(),
       );
       switch (result) {
         case BackupCompleted(:final at, :final totalBytes, :final filesUploaded, :final backupId, :final collected):
-          final written = backupId == null ? null : _Copy(target, backupId);
+          final written = backupId == null ? null : await _ours(target, backupId);
           if (written != null) await _track(written);
           await _local.writeToken(lastSuccessStorageKey, at.toIso8601String());
           await _cacheBytes(target, totalBytes);
@@ -785,6 +829,9 @@ class BackupService {
       await _settled();
       await _setStatus(SyncState.quotaFull);
       _logFailed(target, 'quota');
+      return false;
+    } on _OwnersUnknown {
+      await _ownersUnknown();
       return false;
     } on Object catch (e) {
       await _failed(target, e);
@@ -872,7 +919,14 @@ class BackupService {
   /// then retries a run the last session still owed. Disabled: idle. An
   /// outcome that needs the user (quota full, password, space, other phone)
   /// is shown again until a run clears it.
+  /// While the backup is another account's: nothing.
   Future<void> hydrateStatus() async {
+    if (await isOthers()) {
+      _showNothing();
+      if (await _erasureOwed()) _inBackground(flush());
+      return;
+    }
+    if ((await _settings()).enabled || await _hasCloudCopy()) await _bindIfUnowned();
     if ((await _settings()).second case final second?) {
       final v = await _readSecond(second);
       // Cut short: the owed run below says how it went.
@@ -933,8 +987,13 @@ class BackupService {
   Future<void> _eraseWholeBackup(BackupTarget target, _Pending purge, {bool report = true}) async {
     if (!purge.done) {
       try {
-        await _eraseAllCopies(target);
-        await _saveRecord(accounts: purge.excluded, erased: purge.excluded, done: true);
+        await _eraseAllCopies(target, evenIfTakenOver: true);
+        final owed = await _readRecord();
+        await _saveRecord(
+          accounts: {...owed.accounts, ...purge.excluded},
+          erased: {...owed.erased, ...purge.excluded},
+          done: true,
+        );
         await _forgetLastSuccess();
       } on Object catch (e) {
         return _failed(target, e);
@@ -948,6 +1007,7 @@ class BackupService {
   /// [removePassword], which checks the current one.
   /// [manual] false: the backup that follows keeps to the Wi-Fi rule.
   Future<void> setPassword(String? password, {bool manual = true}) async {
+    await _requireOurs();
     final s = await _settings();
     await _serial(() async {
       await _engineFor(s.target).setPassword(password);
@@ -962,6 +1022,7 @@ class BackupService {
 
   /// Whether [password] is the backup's; true when it has none.
   Future<bool> checkPassword(String password) async {
+    await _requireOurs();
     final target = (await _settings()).target;
     return _engineFor(target).checkPassword(password);
   }
@@ -972,6 +1033,7 @@ class BackupService {
   /// `BackupDecryptException` when [current] is not the password; nothing
   /// changes then.
   Future<void> removePassword(String current) async {
+    await _requireOurs();
     if (await passwordRequired()) throw StateError('a backup password is required');
     final s = await _settings();
     await _serial(() async {
@@ -985,6 +1047,7 @@ class BackupService {
   /// when there is none. Throws when the cloud cannot be read.
   /// [target]: another cloud than the main one.
   Future<List<BackupVersion>> history({BackupTarget? target}) async {
+    if (await isOthers()) return const [];
     if (target == null) return _engineFor((await _settings()).target).history();
     return (await _engineFor(target).history()).map((v) => v.inCloud(target)).toList();
   }
@@ -1000,12 +1063,13 @@ class BackupService {
   /// drop.
   Future<bool> saveBeforeReplace({int? keep}) async {
     final s = await _settings();
-    if (!s.enabled || await isPaused()) return false;
+    if (!s.enabled || await isOthers() || await isPaused()) return false;
     var saved = false;
     await _serial(() async {
       // A restore cut short that put this phone's own data back: it is that
       // data which is about to be replaced.
       if (await _restorePending() && await _local.readToken(RestoreEngine.rolledBackStorageKey) != '1') return;
+      await _bindIfUnowned();
       final purge = await _resolve();
       if (purge.unreadable || purge.unknown || purge.wholeErase || purge.nothingLeft) return;
       saved = await _run(
@@ -1040,12 +1104,14 @@ class BackupService {
   /// earlier key only when the patient confirms they saved it
   /// ([markRecoveryKeySaved]).
   Future<NewRecoveryKey> makeRecoveryKey() async {
+    await _requireOurs();
     final target = (await _settings()).target;
     return _serial(() => _engineFor(target).setRecoveryKey());
   }
 
   /// Removes the recovery key: no recovery key opens the backup any more.
   Future<void> revokeRecoveryKey() async {
+    await _requireOurs();
     final s = await _settings();
     await _serial(() async {
       // Every run writes the keys as this phone knows them; owed until one
@@ -1063,6 +1129,7 @@ class BackupService {
   /// backup's recovery key. Returns when; null when no key was waiting. When
   /// the cloud could not be updated straight away, a backup runs to put it in.
   Future<DateTime?> markRecoveryKeySaved() async {
+    await _requireOurs();
     final target = (await _settings()).target;
     final saved = await _serial(() => _engineFor(target).markRecoveryKeySaved());
     final s = await _settings();
@@ -1075,12 +1142,13 @@ class BackupService {
   /// Whether this phone's backup has a recovery key, and when the patient
   /// said they saved it.
   Future<({bool set, DateTime? savedAt})> recoveryKeyStatus() async =>
-      _engineFor((await _settings()).target).recoveryKeyStatus();
+      await isOthers() ? (set: false, savedAt: null) : await _engineFor((await _settings()).target).recoveryKeyStatus();
 
   /// The last [checkHealth] result; null when none was made (or it cannot be
   /// read). Never throws.
   Future<BackupHealthCheck?> lastHealthCheck() async {
     try {
+      if (await isOthers()) return null;
       final raw = await _local.readToken(healthStorageKey);
       if (raw == null) return null;
       final json = jsonDecode(raw) as Map<String, dynamic>;
@@ -1097,6 +1165,7 @@ class BackupService {
   /// when the check could not be made (offline, cloud unavailable): that is
   /// not recorded, and says nothing about the backup.
   Future<BackupHealthCheck?> checkHealth() async {
+    if (await isOthers()) return null;
     final target = (await _settings()).target;
     final health = await _engineFor(target).verify();
     if (health == null) return null;
@@ -1118,7 +1187,7 @@ class BackupService {
   Future<void> checkHealthIfDue() async {
     try {
       final s = await _settings();
-      if (!s.enabled || await isPaused() || await _restorePending()) return;
+      if (!s.enabled || await isOthers() || await isPaused() || await _restorePending()) return;
       if (await _local.readToken(lastSuccessStorageKey) == null) return;
       final last = await lastHealthCheck();
       if (last != null && _now().difference(last.at) < healthEvery) return;
@@ -1136,6 +1205,7 @@ class BackupService {
   /// is none or it cannot be read. Never throws: it feeds a display.
   Future<int?> lastBackupBytes() async {
     try {
+      if (await isOthers()) return null;
       final target = (await _settings()).target;
       final cached = await _cachedBytes(target);
       if (cached != null) return cached;
@@ -1149,7 +1219,8 @@ class BackupService {
 
   /// What this phone's backup in [target] holds, file by file; null when it
   /// cannot be read.
-  Future<BackupContents?> contents(BackupTarget target) => _engineFor(target).contents();
+  Future<BackupContents?> contents(BackupTarget target) async =>
+      await isOthers() ? null : await _engineFor(target).contents();
 
   /// JSON `{"target": name, "bytes": n}`: the backup size in that target.
   static const _kLastBytes = 'balsm.backup.last_bytes';
@@ -1192,21 +1263,31 @@ class BackupService {
   /// this phone wrote or kept (an old target's, a backup restored over).
   /// Accounts whose deletion is pending stay out of later backups; an
   /// unreadable record is dropped, as nothing remains to protect.
+  ///
+  /// A backup that another phone writes now is left to it: this phone only
+  /// forgets it, and [BackupLeftToOtherDeviceException] says so. Not while an
+  /// account's deletion is owed, which reaches every copy.
   Future<void> deleteBackup() async {
+    await _requireOurs();
     final target = (await _settings()).target;
-    await _serial(() => _eraseAllCopies(target));
     final owed = await _readRecord();
+    final owner = await _ownerId();
+    // Another account's deletion is not settled by deleting this backup.
+    final settled = owed.accounts.where((id) => owner == null || id == owner).toSet();
+    final isDeleted = await _serial(() => _eraseAllCopies(target, evenIfTakenOver: settled.isNotEmpty));
     await (owed.unreadable
         ? _local.deleteToken(_kPendingPurge)
-        : _saveRecord(accounts: owed.accounts, erased: owed.accounts, done: owed.done));
+        : _saveRecord(accounts: owed.accounts, erased: {...owed.erased, ...settled}, done: owed.done));
     await _forgetLastSuccess();
     await _forgetSecond();
     await _setStatus(SyncState.idle);
+    if (!isDeleted) throw const BackupLeftToOtherDeviceException();
   }
 
   /// After [SyncState.ownedElsewhere]: leaves the other phone's backup alone
   /// and starts this phone's own, then backs it up.
   Future<void> backUpSeparately() async {
+    await _requireOurs();
     final target = (await _settings()).target;
     await _serial(() async {
       final engine = _engineFor(target);
@@ -1224,12 +1305,23 @@ class BackupService {
   /// Lifts [pauseAutomatic]: it kept an emptied phone from replacing the
   /// backup, and the phone holds that data again. No run starts here (the
   /// restored account is still to be set up).
-  Future<void> onRestored(BackupTarget target, String backupId) async {
-    if (await isPaused()) {
+  ///
+  /// [account]: whose backup it is, from its manifest; it owns the backup from
+  /// now on, and what was remembered of another account's is forgotten.
+  Future<void> onRestored(BackupTarget target, String backupId, {String? account}) async {
+    if (await _local.readToken(_kPaused) == '1') {
       await _local.deleteToken(_kPaused);
       _status.set(SyncState.idle);
     }
-    await _track(_Copy(target, backupId));
+    final owner = await _ownerId();
+    if (_currentAccount != null && account != null) {
+      if (owner != null && owner != account) {
+        await _tagCopies(owner);
+        await _forgetState();
+      }
+      await _owner.bind(account);
+    }
+    await _track(await _ours(target, backupId));
     // The size remembered was the previous backup's.
     await _local.deleteToken(_kLastBytes);
   }
@@ -1252,7 +1344,7 @@ class BackupService {
   ///   anywhere (the backup is deleted instead).
   Future<TargetSwitch> switchTarget(BackupTarget to, {required bool deleteOld}) async {
     final s = await _settings();
-    if (!s.enabled) return const TargetSwitch();
+    if (!s.enabled || await isOthers()) return const TargetSwitch();
     final from = s.target;
     if (await isPaused()) {
       _status.set(SyncState.paused);
@@ -1261,6 +1353,7 @@ class BackupService {
     var result = const TargetSwitch();
     await _serial(() async {
       if (await _restorePending()) return;
+      await _bindIfUnowned();
       final purge = await _resolve();
       if (purge.unreadable) return _purgeRecordUnreadable(from);
       if (purge.unknown) return _ownersUnknown();
@@ -1269,12 +1362,14 @@ class BackupService {
       final removeOld = from != to && (deleteOld || erasureOwed);
       if (!await _run(to, purge: purge.excluded)) return;
       // A kept old copy stays tracked (as does one whose delete failed), so
-      // deleting the backup or an account later still reaches it.
+      // deleting the backup or an account later still reaches it. One that
+      // another phone writes now is that phone's, so it is left.
+      var isOldDeleted = false;
       if (removeOld) {
         try {
           final old = _engineFor(from);
           final id = await old.backupId();
-          await old.deleteStoredBackup();
+          isOldDeleted = await old.deleteStoredBackup(evenIfTakenOver: erasureOwed);
           if (id != null) await _untrack(_Copy(from, id));
         } on Object catch (e) {
           return _failed(from, e);
@@ -1283,7 +1378,7 @@ class BackupService {
       // What was said of a second copy was of another arrangement.
       await _forgetSecond();
       await _local.deleteToken(_kCleanInMain);
-      result = TargetSwitch(switched: true, oldDeleted: removeOld, oldDeletedForErasure: removeOld && !deleteOld);
+      result = TargetSwitch(switched: true, oldDeleted: isOldDeleted, oldDeletedForErasure: isOldDeleted && !deleteOld);
     });
     return result;
   }
@@ -1297,19 +1392,161 @@ class BackupService {
   /// write the emptied phone over the backup. Throws (e.g.
   /// `BackupBusyException`) when the other run does not let go: the caller
   /// must not delete the phone's data then. Stays paused either way.
+  /// Another account's backup holds none of what this one deletes: it is only
+  /// waited for, not paused.
   Future<void> pauseAutomatic() async {
-    await _local.writeToken(_kPaused, '1');
-    _status.set(SyncState.paused);
+    final isTheirs = await isOthers();
+    if (!isTheirs) {
+      await _local.writeToken(_kPaused, '1');
+      _status.set(SyncState.paused);
+    }
     final running = _flushing;
     // Never throws: a flush reports its own failures.
     if (running != null) await running;
     final target = (await _settings()).target;
     // Every engine shares one lock file, so the current target's will do.
     await _serial(() => _engineFor(target).waitUntilIdle());
-    _status.set(SyncState.paused);
+    if (!isTheirs) _status.set(SyncState.paused);
   }
 
-  Future<bool> isPaused() async => await _local.readToken(_kPaused) == '1';
+  /// False while the backup is another account's: that pause is theirs.
+  Future<bool> isPaused() async => await _local.readToken(_kPaused) == '1' && !await isOthers();
+
+  Future<String?> _account() async {
+    final id = await _currentAccount?.call();
+    return id == null || id.isEmpty ? null : id;
+  }
+
+  /// The account this backup is of; null when none was recorded yet, or
+  /// accounts are not told apart here.
+  Future<String?> _ownerId() async => _currentAccount == null ? null : await _owner.read();
+
+  /// Whether the backup is of another account than the one signed in.
+  Future<bool> isOthers() async => _currentAccount != null && await _owner.isOthers(await _account());
+
+  Future<void> _requireOurs() async {
+    if (await isOthers()) throw StateError('the backup is of another account');
+  }
+
+  Future<void> _bindIfUnowned() async {
+    if (_currentAccount == null || await _owner.read() != null) return;
+    final id = await _account();
+    if (id != null) await _owner.bind(id);
+  }
+
+  void _showNothing() {
+    _status.current = const SyncStatus();
+    _secondStatus.current = const SyncStatus();
+  }
+
+  /// Makes the backup the signed-in account's, before it is turned on or a
+  /// password or key is made for it. A no-op when it is already, or nobody's.
+  /// Another account's backup is left in the cloud with its key and history;
+  /// this account starts its own, with a new key, and everything remembered
+  /// of the other one is forgotten.
+  Future<void> claim() async {
+    final me = await _account();
+    if (me == null) return;
+    await _serial(() async {
+      final owner = await _owner.read();
+      if (owner != null && owner != me) {
+        final target = (await _settings()).target;
+        final engine = _engineFor(target);
+        await _tagCopies(owner);
+        final id = await engine.backupId();
+        if (id != null) await _track(_Copy(target, id, account: owner));
+        await engine.startSeparateBackup();
+        await _forgetState();
+        await _onClaimed?.call();
+      }
+      // Last: cut short above, it is still the other account's.
+      await _owner.bind(me);
+    });
+  }
+
+  /// The account [from] goes on as [to] (it went online under a new id, or
+  /// its restored data was kept under another one): its backup goes with it.
+  Future<void> accountMoved({required String from, required String to}) async {
+    if (_currentAccount == null) return;
+    final copies = await _copies();
+    if (copies.any((c) => c.account == from)) {
+      await _saveCopies(copies.map((c) => c.account == from ? c.of(to) : c).toSet());
+    }
+    await _owner.moved(from: from, to: to);
+  }
+
+  /// Everything remembered of the backup's last runs and choices.
+  Future<void> _forgetState() async {
+    await _forgetLastSuccess();
+    await _forgetSecond();
+    await Future.forEach([_kTerminal, _kCleanInMain, _kMainOwesKeys, _kPaused], _local.deleteToken);
+    _showNothing();
+  }
+
+  /// What a run leaves out: every account on this phone but the backup's.
+  /// Asked again during the run, it throws [_OwnersUnknown] when the accounts
+  /// cannot be told or the backup's own has gone (e.g. it is moving to a new
+  /// id): a copy without its data must not be written.
+  Future<Future<Set<String>> Function()?> _otherAccounts() async {
+    final owner = await _ownerId();
+    if (owner == null) return null;
+    final wasHere = (await _ownersHere()).contains(owner);
+    return () async {
+      final here = await _ownersHere();
+      if (wasHere && !here.contains(owner)) throw const _OwnersUnknown();
+      return here.difference({owner});
+    };
+  }
+
+  Future<Set<String>> _ownersHere() async {
+    try {
+      return await _localOwners();
+    } on Object {
+      throw const _OwnersUnknown();
+    }
+  }
+
+  Future<Set<String>?> _ownersIfKnown() async {
+    try {
+      return await _ownersHere();
+    } on _OwnersUnknown {
+      return null;
+    }
+  }
+
+  Future<bool> _erasureOwed() async {
+    final owed = await _readRecord();
+    return !owed.done && owed.accounts.difference(owed.erased).isNotEmpty;
+  }
+
+  /// The deleted accounts that the backup is not of: the copies this phone
+  /// made for them go, and the backup itself, which has nothing of theirs, is
+  /// left alone. They stay on record (so that turning backup on never backs
+  /// them up) until their data has left the phone. What cannot be deleted now
+  /// is tried again by the next run.
+  Future<void> _eraseDeletedOthers() async {
+    final owner = await _ownerId();
+    if (owner == null) return;
+    final owed = await _readRecord();
+    final deleted = owed.accounts.difference({owner});
+    if (owed.unreadable || deleted.isEmpty) return;
+    try {
+      final copies = (await _copies()).where((c) => deleted.contains(c.account)).toList();
+      await Future.forEach(copies, (c) async {
+        await _engineFor(c.target).deleteCopy(c.id, forgetKey: true, evenIfTakenOver: true);
+        await _untrack(c);
+      });
+      final gone = deleted.difference(await _ownersHere());
+      await _saveRecord(
+        accounts: owed.accounts.difference(gone),
+        erased: {...owed.erased, ...deleted}.difference(gone),
+        done: owed.done,
+      );
+    } on Object catch (e) {
+      await _local.writeToken(_kDirty, '1');
+      _logFailed((await _settings()).target, _errorClass(e));
+    }
+  }
 
   /// Lifts [pauseAutomatic] once the user agreed that this phone's data
   /// replaces the paused backup; the caller starts the run. The pause outlives
@@ -1317,6 +1554,7 @@ class BackupService {
   /// another phone's: it is marked as this one's to take over, until a run
   /// has done so (a run that fails on the network keeps the mark).
   Future<void> liftPause() async {
+    if (await isOthers()) return;
     final id = await _engineFor((await _settings()).target).backupId();
     if (id != null) await _local.writeToken(BackupEngine.pendingTakeoverStorageKey, id);
     await _local.deleteToken(_kPaused);
@@ -1371,20 +1609,24 @@ class BackupService {
   }
 
   Future<void> _saveRecord({required Set<String> accounts, required Set<String> erased, required bool done}) =>
-      _local.writeToken(
-        _kPendingPurge,
-        jsonEncode({'accounts': accounts.toList(), 'erased': erased.toList(), 'done': done}),
-      );
+      accounts.isEmpty
+          ? _local.deleteToken(_kPendingPurge)
+          : _local.writeToken(
+              _kPendingPurge,
+              jsonEncode({'accounts': accounts.toList(), 'erased': erased.toList(), 'done': done}),
+            );
 
   /// This phone's backup in [target] and every other copy it wrote or kept
-  /// go, with their keys.
-  Future<void> _eraseAllCopies(BackupTarget target) async {
+  /// go, with their keys. Returns whether the backup in [target] did: one
+  /// that another phone writes now is left to it unless [evenIfTakenOver].
+  Future<bool> _eraseAllCopies(BackupTarget target, {required bool evenIfTakenOver}) async {
     final engine = _engineFor(target);
     final id = await engine.backupId();
-    await engine.deleteAll();
+    final isDeleted = await engine.deleteAll(evenIfTakenOver: evenIfTakenOver);
     final current = id == null ? null : _Copy(target, id);
     if (current != null) await _untrack(current);
     await _deleteOtherCopies(keep: current);
+    return isDeleted;
   }
 
   /// Deletes every tracked copy except [keep], untracking each once it is
@@ -1392,15 +1634,28 @@ class BackupService {
   /// key goes with it unless [keep] is the same backup in another store.
   /// The copy in [second] stays too: its own run clears it.
   Future<void> _deleteOtherCopies({required _Copy? keep, BackupTarget? second}) async {
-    final others = (await _copies()).where((c) => c != keep && (c.target != second || c.id != keep?.id)).toList();
+    final others = (await _ourCopies()).where((c) => c != keep && (c.target != second || c.id != keep?.id)).toList();
     await Future.forEach(others, (c) async {
       await _engineFor(c.target).deleteCopy(c.id, forgetKey: c.id != keep?.id);
       await _untrack(c);
     });
   }
 
-  /// The copies this phone wrote or kept: `[{"target": name, "id": id}]`
-  /// under [_kCopies]. An unreadable record counts as none (the current
+  /// The tracked copies of this backup's account; one recorded before
+  /// accounts were counts as its.
+  Future<Set<_Copy>> _ourCopies() async {
+    final owner = await _ownerId();
+    return (await _copies()).where((c) => owner == null || c.account == null || c.account == owner).toSet();
+  }
+
+  Future<_Copy> _ours(BackupTarget target, String id) async => _Copy(target, id, account: await _ownerId());
+
+  /// Records [account] on the copies that name none.
+  Future<void> _tagCopies(String account) async =>
+      _saveCopies((await _copies()).map((c) => c.account == null ? c.of(account) : c).toSet());
+
+  /// The copies this phone wrote or kept, with the account each is of:
+  /// `[{"target": name, "id": id, "account": id}]` under [_kCopies]. An unreadable record counts as none (the current
   /// copy is still reached through the key vault).
   Future<Set<_Copy>> _copies() async {
     final raw = await _local.readToken(_kCopies);
@@ -1418,7 +1673,9 @@ class BackupService {
 
   Future<void> _track(_Copy copy) async {
     final copies = await _copies();
-    if (copies.add(copy)) await _saveCopies(copies);
+    final known = copies.lookup(copy);
+    if (known != null && known.account == copy.account) return;
+    await _saveCopies(copies.where((c) => c != copy).toSet()..add(copy));
   }
 
   Future<void> _untrack(_Copy copy) async {
@@ -1443,6 +1700,8 @@ class BackupService {
   /// is dropped and nothing runs.
   Future<_Pending> _resolve() async {
     final owed = await _readRecord();
+    final owner = await _ownerId();
+    if (owner != null) return _resolveOwned(owed, owner);
     if (owed.unreadable || owed.accounts.isEmpty) return owed;
     final Set<String> owners;
     try {
@@ -1477,6 +1736,31 @@ class BackupService {
       await _saveRecord(accounts: left, erased: erased, done: done);
     }
     return _Pending(accounts: left, erased: erased, done: done, wholeErase: whole);
+  }
+
+  /// [_resolve] for the backup of one account: only [owner]'s own deletion
+  /// concerns it, whoever else has data here (see [_eraseDeletedOthers]).
+  Future<_Pending> _resolveOwned(_Pending owed, String owner) async {
+    if (owed.unreadable) return owed;
+    final here = await _ownersIfKnown();
+    if (owed.accounts.contains(owner)) {
+      if (owed.done && here != null && !here.contains(owner)) {
+        await _local.deleteToken(_kDirty);
+        return _Pending.settledEmpty;
+      }
+      return _Pending(
+        accounts: {owner},
+        erased: owed.erased.intersection({owner}),
+        done: owed.done,
+        wholeErase: true,
+      );
+    }
+    if (here == null) return _Pending.none.asUnknown();
+    // Its data is not here though someone else's is, and was backed up: it
+    // may be moving to a new id. Never written over with nothing.
+    final isAway = here.isNotEmpty && !here.contains(owner);
+    if (isAway && await _local.readToken(lastSuccessStorageKey) != null) return _Pending.none.asUnknown();
+    return _Pending.none;
   }
 
   /// Runs [op] after every previously queued engine operation has settled.
@@ -1586,23 +1870,34 @@ class _Pending {
   Set<String> get excluded => accounts;
 }
 
-/// One copy of a backup: backup [id] in [target].
+/// The phone's accounts, or the backup's own among them, cannot be told.
+class _OwnersUnknown implements Exception {
+  const _OwnersUnknown();
+}
+
+/// One copy of a backup: backup [id] in [target], of [account] (null when
+/// that was not recorded; it does not tell two copies apart).
 @immutable
 class _Copy {
-  const _Copy(this.target, this.id);
+  const _Copy(this.target, this.id, {this.account});
 
   static final _validId = RegExp(r'^[A-Za-z0-9-]+$');
 
   static _Copy? fromJson(Map<String, dynamic> json) {
     final target = BackupTarget.values.asNameMap()[json['target']];
     final id = json['id'];
-    return target == null || id is! String || !_validId.hasMatch(id) ? null : _Copy(target, id);
+    return target == null || id is! String || !_validId.hasMatch(id)
+        ? null
+        : _Copy(target, id, account: json['account'] as String?);
   }
 
   final BackupTarget target;
   final String id;
+  final String? account;
 
-  Map<String, String> toJson() => {'target': target.name, 'id': id};
+  _Copy of(String account) => _Copy(target, id, account: account);
+
+  Map<String, String> toJson() => {'target': target.name, 'id': id, if (account case final a?) 'account': a};
 
   @override
   bool operator ==(Object other) => other is _Copy && other.target == target && other.id == id;

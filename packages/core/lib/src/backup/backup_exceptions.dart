@@ -6,3 +6,11 @@ class BackupDecryptException implements Exception {
   @override
   String toString() => 'BackupDecryptException: $message';
 }
+
+/// The backup was not deleted from the cloud, because another device backs up
+/// to it now. This device's own link to it is gone.
+class BackupLeftToOtherDeviceException implements Exception {
+  const BackupLeftToOtherDeviceException();
+  @override
+  String toString() => 'BackupLeftToOtherDeviceException';
+}

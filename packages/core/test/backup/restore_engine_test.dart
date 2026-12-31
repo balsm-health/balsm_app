@@ -343,6 +343,56 @@ void main() {
     });
   });
 
+  group('a database snapshot that is not the one its copy wrote', () {
+    late String id;
+
+    /// Two copies: the older one has record r1, the newer one r2.
+    setUp(() async {
+      sourceDb.tables = {
+        'records': ['r1'],
+      };
+      await backupEngine().run(passwordRequired: false);
+      sourceDb.tables = {
+        'records': ['r2'],
+      };
+      await backupEngine().run(passwordRequired: false);
+      id = (await sourceKey()).backupId;
+    });
+
+    void putOlderInPlaceOfNewer() =>
+        store.objects[BackupPaths.db(id, 2)] = Uint8List.fromList(store.objects[BackupPaths.db(id, 1)]!);
+
+    test('is not restored as that copy', () async {
+      putOlderInPlaceOfNewer();
+      await expectLater(
+        restoreEngine().restore(await candidate(), await keys(), generation: 2).drain<void>(),
+        throwsStateError,
+      );
+    });
+
+    test('kept from an earlier try is fetched again', () async {
+      await Directory('${workDir.path}/$id').create(recursive: true);
+      await File('${workDir.path}/$id/db_2').writeAsBytes(store.objects[BackupPaths.db(id, 1)]!);
+      await restoreEngine().restore(await candidate(), await keys()).drain<void>();
+      expect(restoredTables()['records'], ['r2']);
+    });
+
+    test('cannot be told for a copy without a hash, which still restores', () async {
+      final m = await manifest();
+      store.objects[BackupPaths.manifest(id)] = await ManifestCodec.encode(
+        BackupManifest(
+          header: m.header,
+          accounts: m.accounts,
+          generations:
+              m.generations.map((g) => ManifestGeneration.fromJson({...g.toJson()}..remove('dbHash'))).toList(),
+        ),
+        await (await keys()).manifestKey(),
+      );
+      await restoreEngine().restore(await candidate(), await keys()).drain<void>();
+      expect(restoredTables()['records'], ['r2']);
+    });
+  });
+
   test("discover, preflight and restore each release the store's connection", () async {
     await backupEngine().run(passwordRequired: false);
     final before = store.closes;

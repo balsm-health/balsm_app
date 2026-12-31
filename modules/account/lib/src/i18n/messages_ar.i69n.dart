@@ -190,7 +190,7 @@ class Messages_ar extends Messages {
   String get pwWhatBodyAndroid =>
       "ستختار كلمة مرور تُقفل نسختك قبل أن تغادر هذا الجهاز، وتفتحها على جهاز جديد. إن نسيتها، لا نستطيع استعادتها لك.";
   String get pwChangeTitle => "كلمة مرور جديدة للنسخة";
-  String get pwChangeBody => "ستُقفل نسختك بالكلمة الجديدة من الآن. كلمة المرور القديمة لن تفتحها بعد ذلك.";
+  String get pwChangeBody => "من الآن تُقفل نسختك بالكلمة الجديدة. القديمة قد تفتح نسخة حفظها أحد من قبل.";
   String pwRuleLength(String min) => "$min أحرف على الأقل";
   String get pwRuleMatch => "الكلمتان متطابقتان";
   String get pwWarnTitle => "لا نستطيع استعادتها لك";
@@ -345,10 +345,10 @@ class Messages_ar extends Messages {
   String get recoveryKeyTitle => "مفتاح الاسترداد";
   String recoveryKeySaved(String date) => "محفوظ لديك منذ $date. يمكنك إنشاء مفتاح جديد.";
   String get recoveryKeyRemove => "إزالة مفتاح الاسترداد";
-  String get recoveryKeyRemoveSub => "لن تُفتح النسخة إلا بكلمة المرور أو بالمفتاح المُزامَن";
+  String get recoveryKeyRemoveSub => "النسخ الجديدة تُفتح بكلمة المرور أو المفتاح المُزامَن فقط";
   String get recoveryKeyRemoveTitle => "إزالة مفتاح الاسترداد؟";
   String get recoveryKeyRemoveBody =>
-      "يتوقف المفتاح الذي حفظته عن العمل. بعدها لا تُفتح النسخة إلا بكلمة مرور النسخة، أو بمفتاح النسخة إن وصل إلى جهازك الجديد بالمزامنة.";
+      "لن تُفتح النسخ الجديدة إلا بكلمة مرور النسخة، أو بمفتاح النسخة إن وصل إلى جهازك الجديد بالمزامنة. المفتاح القديم قد يفتح نسخة حفظها أحد من قبل.";
   String get recoveryKeyRemoveConfirm => "إزالة المفتاح";
   String get recoveryKeyRemoveKeep => "إبقاؤه";
   String get recoveryKeyRemoved => "أُزيل مفتاح الاسترداد";

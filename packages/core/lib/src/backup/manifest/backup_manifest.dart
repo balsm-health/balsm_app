@@ -196,6 +196,7 @@ class ManifestGeneration {
     this.createdAt,
     this.deviceModel,
     this.beforeRestore = false,
+    this.dbHash,
   });
 
   factory ManifestGeneration.fromJson(Map<String, dynamic> json) => ManifestGeneration(
@@ -212,6 +213,7 @@ class ManifestGeneration {
         },
         deviceModel: json['deviceModel'] as String?,
         beforeRestore: json['beforeRestore'] == true,
+        dbHash: json['dbHash'] as String?,
       );
 
   final int generation;
@@ -236,6 +238,18 @@ class ManifestGeneration {
   /// take its place.
   final bool beforeRestore;
 
+  /// SHA-256 (hex) of the stored database snapshot, so that a restore only
+  /// uses the very object this generation wrote. Null for a generation
+  /// written before it was recorded.
+  final String? dbHash;
+
+  static Future<String> hashOf(Uint8List snapshot) async =>
+      (await Sha256().hash(snapshot)).bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+
+  /// Whether [snapshot] is the database object this generation wrote; true
+  /// when it recorded no [dbHash].
+  Future<bool> wrote(Uint8List snapshot) async => dbHash == null || dbHash == await hashOf(snapshot);
+
   /// Its database snapshot plus every distinct file object it references.
   int get sizeBytes =>
       dbBytes +
@@ -250,6 +264,7 @@ class ManifestGeneration {
         if (createdAt != null) 'createdAt': createdAt!.toUtc().toIso8601String(),
         if (deviceModel != null) 'deviceModel': deviceModel,
         if (beforeRestore) 'beforeRestore': true,
+        if (dbHash != null) 'dbHash': dbHash,
       };
 }
 

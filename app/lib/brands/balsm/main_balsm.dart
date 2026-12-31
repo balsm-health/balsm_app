@@ -290,6 +290,9 @@ Future<void> bootstrap({
   state.backup.scheduler =
       (enabled, {required cellular}) => registerBackupScheduler(enabled: enabled, cellular: cellular);
   state.attachFlags(flags);
+  // Before the first frame: someone else's backup shows nothing.
+  state.backup.isOthers = () => backupIsOthers(keychain);
+  await state.backup.refreshOwner();
   final fileStore = await createUserFileStore(
     activeUser: () => containerUserId,
     keychain: keychain,
@@ -453,7 +456,7 @@ Future<void> bootstrap({
           status: ref.watch(syncStatusProvider.notifier),
           secondStatus: ref.watch(secondBackupStatusProvider.notifier),
           analytics: ref.watch(analyticsLoggerProvider),
-          settings: () => loadBackupSettings(flags: flags, prefs: paPrefs),
+          settings: () => loadBackupSettings(flags: flags, prefs: paPrefs, keychain: keychain),
           onWifi: onUnmeteredNetwork,
           onMobileData: onMobileDataOnly,
           extraTime: backupExtraTime,
@@ -461,6 +464,8 @@ Future<void> bootstrap({
           localOwners: () => localBackupOwners(ref.read(appDatabaseProvider), fileStore),
           hasCloudCopy: () => hasKeptBackup(keychain),
           restorePending: () => restoreUnsettled(paPrefs, keychain),
+          currentAccount: () => currentBackupAccount(keychain),
+          onClaimed: state.backup.resetForNewOwner,
           driveQuota: () async {
             final drive = DriveBackupStore(clientFactory: driveAppDataClient);
             try {
@@ -626,6 +631,12 @@ Future<void> bootstrap({
     ..read(ownSyncTriggersProvider)
     ..read(ownSyncPushProvider);
   unawaited(container.read(backupServiceProvider).hydrateStatus());
+  // The backup is one account's: someone else signing in sees none of it.
+  state.backup.onOwnerChanged = () => unawaited(container.read(backupServiceProvider).hydrateStatus());
+  void refreshBackupOwner(Object _) => unawaited(state.backup.refreshOwner());
+  container.read(eventBusProvider).on<UserSignedIn>().listen(refreshBackupOwner);
+  container.read(eventBusProvider).on<UserSignedOut>().listen(refreshBackupOwner);
+  container.read(eventBusProvider).on<SessionExpired>().listen(refreshBackupOwner);
   // The weekly quiet check that the backup can be restored (`BkHealth`):
   // only when it is a week old, on Wi-Fi unless mobile data is allowed.
   unawaited(container.read(backupServiceProvider).checkHealthIfDue());
@@ -634,7 +645,7 @@ Future<void> bootstrap({
     backupKeyVault(keychain).read().then((k) => state.backup.setHasKeptBackup(k != null)).catchError((_) {}),
   );
   unawaited(
-    loadBackupSettings(flags: flags, prefs: paPrefs).then(
+    loadBackupSettings(flags: flags, prefs: paPrefs, keychain: keychain).then(
       (s) => registerBackupScheduler(
         enabled: s.enabled && s.frequency != BackupFrequency.manual,
         cellular: s.cellular,
@@ -901,8 +912,14 @@ class _AuthReauthPort implements ReauthPort {
       return AppResult.failure(const ValidationFailure('Use your account email.'));
     }
     final country = _ref.read(patientAppStateProvider).country.value;
-    return _ref.read(signInUseCaseProvider).requestDeletionOtp(identifier, country);
+    final result = await _ref.read(signInUseCaseProvider).requestDeletionOtp(identifier, country);
+    return result.isFailure ? AppResult.failure(_explained(result.error)) : result;
   }
+
+  /// A device-only account is in the way: says where its email goes.
+  AppFailure _explained(AppFailure failure) => failure is ConflictFailure
+      ? ConflictFailure(_ref.read(patientAppStateProvider).strings.auth.link_device_only)
+      : failure;
 
   @override
   Future<AppResult<void>> verify(ReauthCredentials credentials) async {
@@ -915,7 +932,7 @@ class _AuthReauthPort implements ReauthPort {
         );
     return switch (result) {
       AppSuccess() => AppResult.success(null),
-      AppFailureResult(:final failure) => AppResult.failure(failure),
+      AppFailureResult(:final failure) => AppResult.failure(_explained(failure)),
     };
   }
 }

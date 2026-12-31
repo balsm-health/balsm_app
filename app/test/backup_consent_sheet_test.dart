@@ -58,6 +58,7 @@ void main() {
     prefs = PatientAppPrefs(kv);
     when(() => service.passwordRequired()).thenAnswer((_) async => defaultTargetPlatform == TargetPlatform.android);
     when(() => service.setPassword(any())).thenAnswer((_) async {});
+    when(() => service.claim()).thenAnswer((_) async {});
     when(() => service.connect(any())).thenAnswer((_) async => true);
     when(() => service.wouldUseMobileData()).thenAnswer((_) async => false);
     when(() => service.runIfOwed()).thenAnswer((_) async {});
@@ -242,6 +243,45 @@ void main() {
     testWidgets('it says so', (tester) async {
       final s = await fail(tester);
       expect(find.text(r(s).consent_pw_failed), findsOneWidget);
+    });
+  });
+
+  group('whose backup it is', () {
+    Future<PatientAppState> accept(WidgetTester tester) async {
+      final s = await launch(tester);
+      await turnOn(tester);
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), 'a-long-password');
+      await tester.enterText(fields.at(1), 'a-long-password');
+      await tester.tap(find.bySemanticsIdentifier('backup.passwordSaved'));
+      await frames(tester);
+      await tester.tap(find.bySemanticsIdentifier('backup.passwordSave'));
+      await frames(tester);
+      return s;
+    }
+
+    testWidgets('this account’s, before its password is set', (tester) async {
+      await accept(tester);
+      verifyInOrder([() => service.claim(), () => service.setPassword(any())]);
+    });
+
+    testWidgets('left as it was when the patient backs out', (tester) async {
+      await launch(tester);
+      await turnOn(tester);
+      await tester.tap(find.bySemanticsIdentifier('backup.passwordCancel'));
+      await frames(tester);
+      verifyNever(() => service.claim());
+    });
+
+    testWidgets('could not be told: backup stays off', (tester) async {
+      when(() => service.claim()).thenAnswer((_) async => throw StateError('keychain'));
+      expect((await accept(tester)).backup.enabled, isFalse);
+    });
+
+    testWidgets('could not be told: it says so', (tester) async {
+      when(() => service.claim()).thenAnswer((_) async => throw StateError('keychain'));
+      await accept(tester);
+      expect(find.text(accountMessagesOf('en').backupFailed), findsOneWidget);
     });
   });
 

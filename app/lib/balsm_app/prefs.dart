@@ -108,7 +108,7 @@ class PatientAppPrefs extends ModulePreferences {
     return raw == null ? null : DateTime.tryParse(raw);
   }
 
-  Future<void> setBackupConsentAt(DateTime v) => write('backupConsentAt', v.toUtc().toIso8601String());
+  Future<void> setBackupConsentAt(DateTime? v) => write('backupConsentAt', v?.toUtc().toIso8601String() ?? '');
 
   /// The patient said "Not now" to the one-time backup prompt; it is not
   /// asked again.

@@ -241,6 +241,7 @@ Future<SettleOutcome> settleRestoredAccount(BuildContext context, WidgetRef ref,
   );
   if (choice == null) return SettleOutcome.failed;
   final data = ref.read(restoredDataProvider);
+  final service = ref.read(backupServiceProvider);
   switch (choice) {
     case MismatchChoice.signIn:
       try {
@@ -262,6 +263,7 @@ Future<SettleOutcome> settleRestoredAccount(BuildContext context, WidgetRef ref,
       } on Object {
         return SettleOutcome.failed;
       }
+      await _backUpAsOwn(service, s.backup);
       if (!nav.mounted) return SettleOutcome.enter;
       await nav.push<void>(
         MaterialPageRoute<void>(
@@ -278,6 +280,20 @@ Future<SettleOutcome> settleRestoredAccount(BuildContext context, WidgetRef ref,
         return SettleOutcome.failed;
       }
       return SettleOutcome.enter;
+  }
+}
+
+/// The restored backup stays its owner's. When backup was on, the signed-in
+/// account, which now holds that data as well, starts its own. Never throws:
+/// the data is in place, and backup can be turned on again.
+Future<void> _backUpAsOwn(BackupService service, AppBackupPrefs prefs) async {
+  if (!prefs.isOnForOwner) return;
+  try {
+    await service.claim();
+    await prefs.setEnabled(true);
+    unawaited(service.flush().catchError((Object _) {}));
+  } on Object {
+    // Backup is off for this account.
   }
 }
 
@@ -1315,6 +1331,7 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     } on Object {
       return _show(const _Failed());
     }
+    await _backUpAsOwn(container.read(backupServiceProvider), prefs);
     _log('restore_kept_as_family', {'target': _target.name});
     _show(_FamilyDone(account));
   }
@@ -1410,7 +1427,11 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     // the backup or an account reaches it.
     try {
       await prefs.setTarget(_target);
-      await container.read(backupServiceProvider).onRestored(_target, c.backupId);
+      final current = _current;
+      final owner = accounts.any((a) => a.id == current) ? current : accounts.firstOrNull?.id;
+      _wasOn = current != null && prefs.enabled;
+      await container.read(backupServiceProvider).onRestored(_target, c.backupId, account: owner);
+      await prefs.refreshOwner();
       await _carryOnBackingUp();
     } on Object {
       // Backups would then start a copy in the saved target; the restored
@@ -1456,7 +1477,7 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
   /// already answered the ask on this phone (backup on, turned off, or "Not
   /// now") keeps that answer.
   Future<void> _carryOnBackingUp() async {
-    if (prefs.enabled || prefs.consentAt != null || prefs.consentDeclined) return;
+    if (prefs.isOnForOwner || prefs.ownerConsentAt != null || prefs.consentDeclined) return;
     await prefs.setEnabled(true);
     _log('backup_enabled', {'target': _target.name});
   }
@@ -1510,12 +1531,18 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     } on Object {
       return _show(const _Failed());
     }
+    // The account here goes on without that data, and backs up as before.
+    if (_wasOn) await _backUpAsOwn(container.read(backupServiceProvider), prefs);
     exit(const RestoreExitFresh());
   }
 
   /// The account already on this phone, if the restored data may go into
   /// it. A locked account being replaced never counts.
   String? get _current => replaceLockedAccount ? null : container.read(currentUserIdProvider)?.value;
+
+  /// Whether the account here backed up before the restore, which made the
+  /// backup the restored account's.
+  bool _wasOn = false;
 
   bool _lockedDropped = false;
 
@@ -1558,6 +1585,8 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
             id: account.type == 'device_only' ? account.id : null,
           );
       await container.read(restoredDataProvider).keep(from: account.id, to: id);
+      await container.read(backupServiceProvider).accountMoved(from: account.id, to: id);
+      await prefs.refreshOwner();
       await _record.clear();
     } on Object {
       return _show(_Lock(account, error: _LockError.failed));

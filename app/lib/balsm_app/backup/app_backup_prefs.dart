@@ -21,6 +21,17 @@ class AppBackupPrefs extends BackupPrefs {
   /// and before the app binds it.
   Future<void> Function(bool enabled, {required bool cellular})? scheduler;
 
+  /// Whether the backup is of another account than the one signed in. Null in
+  /// tests and before the app binds it: it is this account's.
+  Future<bool> Function()? isOthers;
+
+  /// Told when [refreshOwner] found that this changed.
+  void Function()? onOwnerChanged;
+
+  /// The choices saved are then its owner's: none of them shows, or changes,
+  /// until this account starts its own backup ([resetForNewOwner]).
+  bool _isTheirs = false;
+
   bool _enabled = false;
   BackupTarget _target = PatientAppPrefs.defaultBackupTarget();
   bool _cellular = false;
@@ -37,7 +48,7 @@ class AppBackupPrefs extends BackupPrefs {
   @override
   bool get featureOn => cloudBackupAllowed(_flags());
   @override
-  bool get enabled => _enabled;
+  bool get enabled => _enabled && !_isTheirs;
   @override
   BackupTarget get target => _target;
   @override
@@ -45,16 +56,16 @@ class AppBackupPrefs extends BackupPrefs {
   @override
   BackupFrequency get frequency => _frequency;
   @override
-  bool get passwordSet => _passwordSet;
+  bool get passwordSet => _passwordSet && !_isTheirs;
   @override
   bool get passwordBannerDismissed => _bannerDismissed;
   @override
-  bool get hasKeptBackup => _hasKept;
+  bool get hasKeptBackup => _hasKept && !_isTheirs;
   @override
   bool get consentDeclined => _consentDeclined;
 
   /// When the patient agreed to cloud backup; null until they did.
-  DateTime? get consentAt => _consentAt;
+  DateTime? get consentAt => _isTheirs ? null : _consentAt;
 
   /// A restore brought back an account that is not set up on this phone yet
   /// (see `RestoredAccountRecord`).
@@ -77,6 +88,39 @@ class AppBackupPrefs extends BackupPrefs {
     _scheduled = _automatic;
     notifyListeners();
   }
+
+  /// Asks again whose the backup is: at launch, and whenever someone signs in
+  /// or out or the backup changes hands.
+  Future<void> refreshOwner() async {
+    final isTheirs = await isOthers?.call() ?? false;
+    if (isTheirs == _isTheirs) return;
+    _isTheirs = isTheirs;
+    notifyListeners();
+    onOwnerChanged?.call();
+    if (_scheduled != _automatic) await _reschedule();
+  }
+
+  /// This account starts its own backup (`BackupService.claim`): the choices
+  /// made for the other one's are forgotten.
+  Future<void> resetForNewOwner() async {
+    _isTheirs = false;
+    _enabled = false;
+    _second = null;
+    _passwordSet = false;
+    _hasKept = false;
+    _consentAt = null;
+    notifyListeners();
+    final prefs = _prefs;
+    if (prefs == null) return;
+    await prefs.setBackupEnabled(false);
+    await prefs.setBackupSecond(null);
+    await prefs.setBackupPasswordSet(false);
+    await prefs.setBackupConsentAt(null);
+  }
+
+  /// [enabled] and [consentAt] as saved, whoever the backup is of.
+  bool get isOnForOwner => _enabled;
+  DateTime? get ownerConsentAt => _consentAt;
 
   /// Set by bootstrap once the key vault has been asked, and again whenever
   /// the cloud copy is deleted.
@@ -136,7 +180,7 @@ class AppBackupPrefs extends BackupPrefs {
   BackupTarget? _second;
 
   @override
-  BackupTarget? get second => _enabled && _second != _target ? _second : null;
+  BackupTarget? get second => enabled && _second != _target ? _second : null;
 
   @override
   Future<void> setSecond(BackupTarget? value) async {

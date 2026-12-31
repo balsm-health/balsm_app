@@ -305,7 +305,10 @@ void main() {
     targets = [];
     dbBuilds = 0;
     backupService = _Service();
-    when(() => backupService.onRestored(any(), any())).thenAnswer((_) async {});
+    when(() => backupService.onRestored(any(), any(), account: any(named: 'account'))).thenAnswer((_) async {});
+    when(() => backupService.claim()).thenAnswer((_) async {});
+    when(() => backupService.flush()).thenAnswer((_) async {});
+    when(() => backupService.accountMoved(from: any(named: 'from'), to: any(named: 'to'))).thenAnswer((_) async {});
     when(() => backupService.saveBeforeReplace(keep: any(named: 'keep'))).thenAnswer((_) async => true);
     signOut = _SignOut();
     when(() => signOut.call(serverSignOut: any(named: 'serverSignOut')))
@@ -600,7 +603,7 @@ void main() {
       expect(engine.restored, ['d1']);
       // Backups carry on in Google Drive, and the restored copy is tracked.
       expect(state.backup.target, BackupTarget.drive);
-      verify(() => backupService.onRestored(BackupTarget.drive, 'd1')).called(1);
+      verify(() => backupService.onRestored(BackupTarget.drive, 'd1', account: any(named: 'account'))).called(1);
     });
   });
 
@@ -1169,7 +1172,7 @@ void main() {
       expect(engine.merged, ['b1 own srv-1']);
       expect(engine.restored, isEmpty, reason: 'Add never replaces the database');
       verifyNever(() => backupService.saveBeforeReplace(keep: any(named: 'keep')));
-      verifyNever(() => backupService.onRestored(any(), any()));
+      verifyNever(() => backupService.onRestored(any(), any(), account: any(named: 'account')));
       expect(data.calls, ['reopen']);
       expect(find.text(r().done_title), findsOneWidget);
       expect(find.text(r().done_records(3)), findsOneWidget);
@@ -1518,8 +1521,16 @@ void main() {
       expect(state.backup.target, BackupTarget.drive);
       expect(state.backup.consentAt, isNotNull, reason: 'what makes the one-time ask stay away');
       expect(state.backup.passwordSet, isTrue, reason: 'the restored backup is locked with its password');
-      verify(() => backupService.onRestored(BackupTarget.drive, 'b1')).called(1);
+      verify(() => backupService.onRestored(BackupTarget.drive, 'b1', account: any(named: 'account'))).called(1);
       expect(analytics.names, contains('backup_enabled'));
+    });
+
+    testWidgets('the backup is the restored account’s', (tester) async {
+      engine
+        ..candidates = [_candidate('b1')]
+        ..accounts = const [_server];
+      await openFlow(tester);
+      verify(() => backupService.onRestored(BackupTarget.drive, 'b1', account: 'srv-1')).called(1);
     });
 
     testWidgets('a backup without a password (iCloud) is not marked as having one', (tester) async {
@@ -1607,6 +1618,28 @@ void main() {
       expect(exit, isA<RestoreExitDeviceOnly>());
       expect(keychain.data, isNot(contains(RestoredAccountRecord.storageKey)));
       expect(state.backup.restoredAccountPending, isFalse);
+    });
+
+    testWidgets('kept on this phone: the backup goes to the new id, after the data', (tester) async {
+      engine
+        ..candidates = [_candidate('b1')]
+        ..accounts = const [_server];
+      when(() => offline.create(email: any(named: 'email'), password: any(named: 'password'), id: any(named: 'id')))
+          .thenAnswer((_) async => 'local-1');
+      final kept = <List<String>>[];
+      when(() => backupService.accountMoved(from: 'srv-1', to: 'local-1'))
+          .thenAnswer((_) async => kept.add([...data.calls]));
+
+      await openFlow(tester);
+      await tester.tap(find.text(r().cant_signin));
+      await frames(tester);
+      await tester.tap(find.text(r().keep_device));
+      await frames(tester);
+      await setLock(tester, 'a-long-password');
+
+      expect(kept, [
+        ['keep srv-1->local-1'],
+      ]);
     });
 
     testWidgets("I can't sign in → discard: the restored rows and files go", (tester) async {
@@ -1782,7 +1815,7 @@ void main() {
         expect(find.text(r().family_done_title('Layla')), findsOneWidget);
         expect(find.text(r().family_done_note), findsOneWidget);
         expect(state.backup.restoredAccountPending, isFalse);
-        verifyNever(() => backupService.onRestored(any(), any()));
+        verifyNever(() => backupService.onRestored(any(), any(), account: any(named: 'account')));
         expect(analytics.events.firstWhere((e) => e.$1 == 'restore_started').$2?['mode'], 'add');
         await tester.tap(find.bySemanticsIdentifier('restore.familyDone'));
         await frames(tester);
@@ -1943,6 +1976,42 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       await frames(tester);
       expect(find.text(r().family_done_title('Layla')), findsNothing);
+    });
+
+    group('a different account, backup on for the restored one', () {
+      Future<void> pick(WidgetTester tester, MismatchChoice choice) async {
+        await state.backup.setEnabled(true);
+        await RestoredAccountRecord(keychain, state.backup).write(_server);
+        await settle(tester, current: 'srv-2', pick: choice);
+      }
+
+      testWidgets('as a family profile: this account starts its own backup', (tester) async {
+        await pick(tester, MismatchChoice.family);
+        verifyInOrder([() => backupService.claim(), () => backupService.flush()]);
+      });
+
+      testWidgets('as a family profile: backup is on', (tester) async {
+        when(() => backupService.claim()).thenAnswer((_) => state.backup.resetForNewOwner());
+        await pick(tester, MismatchChoice.family);
+        expect(state.backup.enabled, isTrue);
+      });
+
+      testWidgets('as a family profile, its own backup cannot start: the profile is still there', (tester) async {
+        when(() => backupService.claim()).thenAnswer((_) async => throw StateError('keychain'));
+        await pick(tester, MismatchChoice.family);
+        expect(find.text(r().family_done_title('Layla')), findsOneWidget);
+      });
+
+      testWidgets("Don't restore: no backup is started for this account", (tester) async {
+        await pick(tester, MismatchChoice.cancel);
+        verifyNever(() => backupService.claim());
+      });
+    });
+
+    testWidgets('a different account, backup off: a family profile starts no backup', (tester) async {
+      await RestoredAccountRecord(keychain, state.backup).write(_server);
+      await settle(tester, current: 'srv-2', pick: MismatchChoice.family);
+      verifyNever(() => backupService.claim());
     });
 
     testWidgets('a different account: sign in as the owner signs this one out, the record waits', (tester) async {

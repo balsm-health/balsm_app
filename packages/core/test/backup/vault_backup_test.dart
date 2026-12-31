@@ -181,6 +181,43 @@ void main() {
     expect(await target.read('u1/a.pdf.enc', scope: u1), bytesOf('alpha-content'));
   });
 
+  group('an object that holds another file', () {
+    late Map<String, FileRef> refs;
+    late String wanted;
+    late String other;
+
+    setUp(() async {
+      await vault.save('a.pdf', bytesOf('alpha-content'), scope: u1);
+      await vault.save('b.pdf', bytesOf('bravo-content'), scope: u1);
+      refs = await upload();
+      wanted = refs['u1/a.pdf']!.objectName;
+      other = refs['u1/b.pdf']!.objectName;
+    });
+
+    Future<EncryptedFileStore> restoreA() async {
+      final target = await freshVault();
+      await restoreVault(
+        files: {'u1/a.pdf': refs['u1/a.pdf']!},
+        vault: target,
+        store: store,
+        backupId: 'b1',
+        keys: keys,
+        cacheDir: cache,
+      );
+      return target;
+    }
+
+    test('is not restored in its place', () async {
+      store.objects[BackupPaths.file('b1', wanted)] = store.objects[BackupPaths.file('b1', other)]!;
+      await expectLater(restoreA(), throwsA(isA<BackupDecryptException>()));
+    });
+
+    test('in the cache is fetched again', () async {
+      await File('${cache.path}/$wanted').writeAsBytes(store.objects[BackupPaths.file('b1', other)]!);
+      expect(await (await restoreA()).read('u1/a.pdf.enc', scope: u1), bytesOf('alpha-content'));
+    });
+  });
+
   test('restore rejects an object name that is not a hash', () async {
     const bad = FileRef(owner: 'u1', fileName: 'a.pdf', bytes: 1, objectName: '../escape');
     final target = await freshVault();

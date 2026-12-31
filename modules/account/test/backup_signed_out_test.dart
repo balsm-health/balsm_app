@@ -73,6 +73,7 @@ void main() {
     when(() => service.passwordRequired()).thenAnswer((_) async => false);
     when(() => service.isPaused()).thenAnswer((_) async => false);
     when(() => service.connect(any())).thenAnswer((_) async => true);
+    when(() => service.claim()).thenAnswer((_) async {});
     when(() => service.wouldUseMobileData()).thenAnswer((_) async => false);
     when(() => service.runIfOwed()).thenAnswer((_) async {});
     when(() => service.liftPause()).thenAnswer((_) async {});

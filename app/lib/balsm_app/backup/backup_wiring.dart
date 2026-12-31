@@ -15,20 +15,44 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../auth/go_online_controller.dart' show GoOnlineController;
 import '../flags.dart';
 import '../prefs.dart';
 
 /// The backup settings for the next run. Disabled whenever
 /// [AppFlags.cloudBackup] is off (and on web), so no run happens; nothing is
-/// deleted either.
-Future<BackupSettings> loadBackupSettings({required FeatureFlags flags, required PatientAppPrefs prefs}) async =>
-    BackupSettings(
-      enabled: cloudBackupAllowed(flags) && await prefs.backupEnabled(),
-      target: await prefs.backupTarget(),
-      second: await prefs.backupSecond(),
-      cellular: await prefs.backupCellular(),
-      frequency: await prefs.backupFrequency(),
-    );
+/// deleted either. Off, too, while the backup is of another account than the
+/// one signed in ([backupIsOthers]).
+Future<BackupSettings> loadBackupSettings({
+  required FeatureFlags flags,
+  required PatientAppPrefs prefs,
+  required SecureStorageWrapper keychain,
+}) async {
+  final isTheirs = await backupIsOthers(keychain);
+  return BackupSettings(
+    enabled: cloudBackupAllowed(flags) && !isTheirs && await prefs.backupEnabled(),
+    target: await prefs.backupTarget(),
+    second: isTheirs ? null : await prefs.backupSecond(),
+    cellular: await prefs.backupCellular(),
+    frequency: await prefs.backupFrequency(),
+  );
+}
+
+/// The account signed in on this phone, whose data a backup would hold; null
+/// when nobody is. While a device-only account is going online, that is the
+/// id its data is still under, though the session is the server's already.
+Future<String?> currentBackupAccount(SecureStorageWrapper keychain) async {
+  final deviceOnly = AccountMode.fromWire(await keychain.readToken(kAccountModeKey)) == AccountMode.deviceOnly;
+  // One left from a try to go online that was given up says nothing about
+  // the account signed in since.
+  final pinned = deviceOnly ? await keychain.readToken(GoOnlineController.kLocalId) : null;
+  final id = pinned == null || pinned.isEmpty ? await keychain.readToken(OfflineAccountService.kUserId) : pinned;
+  return id == null || id.isEmpty ? null : id;
+}
+
+/// Whether this phone's backup is of another account than the one signed in.
+Future<bool> backupIsOthers(SecureStorageWrapper keychain) async =>
+    BackupOwner(keychain).isOthers(await currentBackupAccount(keychain));
 
 const _disk = MethodChannel('balsm/disk');
 
@@ -129,8 +153,8 @@ class AppBackupAccountsReader implements BackupAccountsReader {
 
   @override
   Future<List<ManifestAccount>> accounts() async {
-    final id = await _keychain.readToken(OfflineAccountService.kUserId);
-    if (id == null || id.isEmpty) return const [];
+    final id = await currentBackupAccount(_keychain);
+    if (id == null) return const [];
     final deviceOnly = AccountMode.fromWire(await _keychain.readToken(kAccountModeKey)) == AccountMode.deviceOnly;
     final signIn = await _record(_kSignIn, id);
     final email =
@@ -297,11 +321,13 @@ Future<bool> hasKeptBackup(SecureStorageWrapper keychain) async {
 }
 
 /// The backup id the key vault holds: a backup this phone made or restored.
-/// Null when there is none (or the keychain cannot be read).
+/// Null when there is none, it is another account's than the one signed in
+/// (or the keychain cannot be read).
 final keptBackupIdProvider = Provider<Future<String?> Function()>(
   (ref) => () async {
     try {
-      return (await backupKeyVault(ref.read(secureStorageProvider)).read())?.backupId;
+      final keychain = ref.read(secureStorageProvider);
+      return await backupIsOthers(keychain) ? null : (await backupKeyVault(keychain).read())?.backupId;
     } on Object {
       return null;
     }

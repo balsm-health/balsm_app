@@ -72,9 +72,15 @@ class BackupKeyVault {
   /// Other backups' synced entries are untouched.
   Future<void> delete() async {
     final id = await _local.readToken(_idKey);
+    await forgetLocal();
+    if (id != null) await _cloud?.delete(id);
+  }
+
+  /// Forgets this phone's copy only: another phone writes that backup now
+  /// and needs its synced entry.
+  Future<void> forgetLocal() async {
     await _local.deleteToken(_bmkKey);
     await _local.deleteToken(_idKey);
-    if (id != null) await _cloud?.delete(id);
   }
 
   /// Deletes the synced entry of backup [backupId] (a copy this phone has

@@ -178,7 +178,8 @@ void backupCallbackDispatcher() {
 /// One automatic backup outside the UI: prefs, flags (last known values),
 /// keychain, database, vault and the backup engine, nothing else.
 ///
-/// Skipped when backup is off (flag or setting), when the database key is
+/// Skipped when backup is off (flag or setting, or it is another account's
+/// than the one signed in), when the database key is
 /// lost, when a restore is mid-swap (boot recovery belongs to the next app
 /// launch, never here: the app may have the database open) or is not settled
 /// (its account still to set up, or files cut short), or when a backup
@@ -203,12 +204,12 @@ Future<bool> runBackgroundBackup() async {
     allowOverrides: FlavorConfig.current.serverSwitchingEnabled,
   );
   await flags.load();
-  Future<BackupSettings> settings() => loadBackupSettings(flags: flags, prefs: prefs);
+  final keychain = SecureStorageWrapper();
+  Future<BackupSettings> settings() => loadBackupSettings(flags: flags, prefs: prefs, keychain: keychain);
   final current = await settings();
   // Off, or "Only when I tap Back up now": stop waking the phone.
   if (!current.enabled || current.frequency == BackupFrequency.manual) return false;
 
-  final keychain = SecureStorageWrapper();
   if (await keychain.readToken(RestoreEngine.stagingDbKeyStorageKey) != null) return true;
   if (await restoreUnsettled(prefs, keychain)) return true;
   if (await checkDbKey() == DbKeyStatus.lost) return true;
@@ -245,6 +246,7 @@ Future<bool> runBackgroundBackup() async {
       local: keychain,
       localOwners: () => localBackupOwners(db, vault),
       restorePending: () => restoreUnsettled(prefs, keychain),
+      currentAccount: () => currentBackupAccount(keychain),
     );
     await service.flush();
     service.dispose();

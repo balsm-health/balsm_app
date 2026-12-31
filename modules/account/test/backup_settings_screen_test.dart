@@ -117,6 +117,7 @@ void main() {
     when(() => service.isPaused()).thenAnswer((_) async => false);
     when(() => service.connect(any())).thenAnswer((_) async => true);
     when(() => service.setPassword(any())).thenAnswer((_) async {});
+    when(() => service.claim()).thenAnswer((_) async {});
     when(() => service.wouldUseMobileData()).thenAnswer((_) async => false);
     when(() => service.runIfOwed()).thenAnswer((_) async {});
     when(() => service.liftPause()).thenAnswer((_) async {});
@@ -709,6 +710,11 @@ void main() {
     for (final (name, outcome, message) in [
       ('done', () async {}, () => m().deleteBackupDone),
       ('failed', () async => throw StateError('no network'), () => m().deleteBackupFailed(m().targetDrive)),
+      (
+        'left to the other device',
+        () async => throw const BackupLeftToOtherDeviceException(),
+        () => m().statusOwnedElsewhere,
+      ),
     ]) {
       testWidgets('a delete that takes a while still says it is $name', (tester) async {
         when(() => service.deleteBackup()).thenAnswer((_) => Future.delayed(const Duration(seconds: 2), outcome));
@@ -725,6 +731,19 @@ void main() {
         expect(find.text(message()), findsOneWidget);
       });
     }
+
+    testWidgets('a backup left to the other device is not kept here either', (tester) async {
+      when(() => service.deleteBackup()).thenAnswer((_) async => throw const BackupLeftToOtherDeviceException());
+      final prefs = _Prefs(passwordSet: true);
+      await pump(tester, prefs, cloud: BackupCloud.drive);
+      await tester.tap(find.text(m().deleteBackup));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(m().deleteAck));
+      await tester.pump();
+      await tester.tap(find.text(m().deleteBackup).last);
+      await tester.pumpAndSettle();
+      expect(prefs.passwordSet, isFalse);
+    });
 
     testWidgets('says the delete also stops backing up and leaves nothing to restore', (tester) async {
       await pump(tester, _Prefs(), cloud: BackupCloud.drive);
@@ -825,6 +844,39 @@ void main() {
       expect(prefs.passwordSet, isTrue);
       verify(() => service.setPassword(_pw)).called(1);
       verify(() => service.connect(BackupTarget.drive)).called(1);
+    });
+
+    testWidgets('Turn on backup makes it this account’s before the password is set', (tester) async {
+      await pump(tester, _Prefs(enabled: false));
+      await tester.tap(find.text(m().turnOn));
+      await tester.pumpAndSettle();
+      await type(tester, _pw);
+      await tickSaved(tester);
+      await tester.tap(find.text(m().passwordSave));
+      await tester.pumpAndSettle();
+      verifyInOrder([() => service.claim(), () => service.setPassword(_pw)]);
+    });
+
+    testWidgets('Turn on backup, left at the password: whose it is stays', (tester) async {
+      await pump(tester, _Prefs(enabled: false));
+      await tester.tap(find.text(m().turnOn));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsIdentifier('backup.passwordCancel'));
+      await tester.pumpAndSettle();
+      verifyNever(() => service.claim());
+    });
+
+    testWidgets('Turn on backup that cannot be this account’s stays off', (tester) async {
+      when(() => service.claim()).thenAnswer((_) async => throw StateError('keychain'));
+      final prefs = _Prefs(enabled: false);
+      await pump(tester, prefs);
+      await tester.tap(find.text(m().turnOn));
+      await tester.pumpAndSettle();
+      await type(tester, _pw);
+      await tickSaved(tester);
+      await tester.tap(find.text(m().passwordSave));
+      await tester.pumpAndSettle();
+      expect(prefs.enabled, isFalse);
     });
 
     testWidgets('with Google Drive: a cancelled Google prompt saves nothing and asks nothing more', (tester) async {

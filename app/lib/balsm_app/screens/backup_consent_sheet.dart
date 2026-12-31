@@ -92,6 +92,13 @@ Future<void> maybeShowBackupConsent(BuildContext context, WidgetRef ref) async {
   if (protection == null || !context.mounted) return;
   final messenger = ScaffoldMessenger.maybeOf(context);
   final now = await BackupActions(context, ref, m).mayUseMobileData(accent: s.accent);
+  try {
+    // Another account's backup stays as it is; this one gets its own.
+    await service.claim();
+  } on Object {
+    messenger?.showSnackBar(SnackBar(content: Text(m.backupFailed)));
+    return;
+  }
   final before = prefs.target;
   await prefs.setTarget(cloud);
   if (protection.password case final password?) {

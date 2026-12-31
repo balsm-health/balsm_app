@@ -751,17 +751,20 @@ class RestoreEngine {
     }
   }
 
-  /// The cached snapshot of [g], downloaded first if needed; null when the
-  /// store has no such object.
+  /// The cached snapshot of [g], downloaded first if needed (also when what is
+  /// cached is not the one [g] wrote); null when the store does not have it.
   Future<File?> _downloadDb(String id, ManifestGeneration g, Directory work) async {
     final gen = int.tryParse(g.dbObject);
     if (gen == null || '$gen' != g.dbObject) return null;
     final cached = File(_join(work.path, 'db_$gen'));
     // Async on purpose: the sync variant would block the UI isolate.
     // ignore: avoid_slow_async_io
-    if (await cached.exists()) return cached;
+    if (await cached.exists()) {
+      if (await g.wrote(await cached.readAsBytes())) return cached;
+      await cached.delete();
+    }
     final raw = await _store.get(BackupPaths.db(id, gen));
-    if (raw == null) return null;
+    if (raw == null || !await g.wrote(raw)) return null;
     await work.create(recursive: true);
     // Write-then-rename so an interrupted download never leaves a truncated cache entry.
     final part = File('${cached.path}.part');

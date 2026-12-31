@@ -235,6 +235,87 @@ void main() {
     });
   });
 
+  group('someone else signs in on the device', () {
+    late bool isOthers;
+    late int changes;
+
+    setUp(() async {
+      isOthers = false;
+      changes = 0;
+      await prefs.setBackupEnabled(true);
+      await prefs.setBackupTarget(BackupTarget.icloud);
+      await prefs.setBackupSecond(BackupTarget.drive);
+      await prefs.setBackupPasswordSet(true);
+      await prefs.setBackupConsentAt(DateTime.utc(2026));
+      backup
+        ..isOthers = (() async => isOthers)
+        ..onOwnerChanged = () => changes++;
+      await backup.load(prefs);
+      backup.setHasKeptBackup(true);
+      isOthers = true;
+      await backup.refreshOwner();
+    });
+
+    test('backup shows as off', () => expect((backup.enabled, backup.active), (false, false)));
+
+    test('nothing of the other backup shows', () {
+      expect((backup.second, backup.passwordSet, backup.hasKeptBackup, backup.consentAt), (null, false, false, null));
+    });
+
+    test('the status is read again', () => expect(changes, 1));
+
+    test('the daily backup stops', () => expect(scheduled, [false]));
+
+    test('the saved choices stay the owner’s', () async => expect(await prefs.backupEnabled(), isTrue));
+
+    group('and the owner is back', () {
+      setUp(() async {
+        isOthers = false;
+        await backup.refreshOwner();
+      });
+
+      test('backup is on again', () {
+        expect((backup.enabled, backup.second, backup.passwordSet), (true, BackupTarget.drive, true));
+      });
+
+      test('the daily backup too', () => expect(scheduled, [false, true]));
+    });
+
+    group('and starts their own', () {
+      setUp(() async {
+        await backup.resetForNewOwner();
+        isOthers = false;
+      });
+
+      test('the other choices are forgotten', () async {
+        expect(
+          [
+            await prefs.backupEnabled(),
+            await prefs.backupSecond(),
+            await prefs.backupPasswordSet(),
+            await prefs.backupConsentAt(),
+          ],
+          [false, null, false, null],
+        );
+      });
+
+      test('turning it on is saved', () async {
+        await backup.setEnabled(true);
+        expect(await prefs.backupEnabled(), isTrue);
+      });
+
+      test('turning it on shows', () async {
+        await backup.setEnabled(true);
+        expect(backup.enabled, isTrue);
+      });
+
+      test('the consent is theirs', () async {
+        await backup.setEnabled(true);
+        expect((await prefs.backupConsentAt())!.isAfter(DateTime.utc(2026)), isTrue);
+      });
+    });
+  });
+
   test('setHasKeptBackup notifies only on a change', () {
     var n = 0;
     backup

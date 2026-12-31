@@ -107,6 +107,13 @@ class BackupActions {
     final password = protection.password;
     final prefs = _prefs;
     onBusy?.call(migrating: false);
+    try {
+      // Another account's backup stays as it is; this one gets its own.
+      await service.claim();
+    } on Object {
+      _say(m.backupFailed);
+      return false;
+    }
     final before = prefs.target;
     await prefs.setTarget(cloud);
     // Before backup is on: it never runs without the lock the patient chose.
@@ -426,14 +433,21 @@ class BackupActions {
   Future<void> _deleteBackup(String where) async {
     try {
       await _service.deleteBackup();
-      await _prefs.setPasswordSet(false);
-      // Nothing is kept in the cloud any more: the hub's "backup kept" and
-      // its Restore row go now, not at the next launch.
-      _prefs.setHasKeptBackup(false);
+      await _forgetBackup();
       _say(m.deleteBackupDone);
+    } on BackupLeftToOtherDeviceException {
+      await _forgetBackup();
+      _say(m.statusOwnedElsewhere);
     } on Object {
       _say(m.deleteBackupFailed(where));
     }
+  }
+
+  /// Nothing of this phone's is kept in the cloud any more: the hub's "backup
+  /// kept" and its Restore row go now, not at the next launch.
+  Future<void> _forgetBackup() async {
+    await _prefs.setPasswordSet(false);
+    _prefs.setHasKeptBackup(false);
   }
 
   /// "Remove the recovery key?": the key the patient saved stops working, and

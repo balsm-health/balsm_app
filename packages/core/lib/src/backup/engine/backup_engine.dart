@@ -294,6 +294,11 @@ class BackupEngine {
   /// earlier run left them out and collected every older copy), so history
   /// is kept as usual; otherwise a run with [purgeAccounts] keeps no older
   /// generation.
+  /// [account]: whose backup this is; no other account is named in it. Null:
+  /// every account on the phone.
+  /// [otherAccounts]: the accounts whose rows and files are never put in it,
+  /// asked again right before the database is copied, as one may have signed
+  /// in since. Nothing is owed for them, so history stays as it is.
   Future<BackupRunResult> run({
     required bool passwordRequired,
     Set<String> purgeAccounts = const {},
@@ -303,6 +308,8 @@ class BackupEngine {
     bool keepHistory = false,
     bool isSecond = false,
     bool keysChanged = false,
+    String? account,
+    Future<Set<String>> Function()? otherAccounts,
   }) {
     if (_running) return Future.error(StateError('backup already running'));
     _running = true;
@@ -318,7 +325,14 @@ class BackupEngine {
           keepHistory: keepHistory,
           isSecond: isSecond,
           keysChanged: keysChanged,
+          account: account,
+          otherAccounts: otherAccounts ?? () async => const {},
         );
+      } on _TakenOver catch (e) {
+        // Another phone restored this backup meanwhile and writes it now:
+        // what it wrote stands, as in a run started after that.
+        await _local.deleteToken(recoveryKeyStorageKey);
+        return BackupOwnedElsewhere(e.by.deviceModel, e.by.createdAt);
       } on _LockLost {
         // Taken over mid-run (e.g. this app was suspended): nothing more was
         // written; the other holder's run stands.
@@ -417,7 +431,11 @@ class BackupEngine {
     try {
       // Lease check; see the note on _ensureHeld.
       await _ensureHeld();
+      await _ensureStillOurs(vaulted.backupId, h);
       await _store.put(path, encoded);
+    } on _TakenOver {
+      await _writeLocalWrappedKey(vaulted.backupId, before);
+      throw StateError('backup is owned by another device');
     } on Object {
       await _writeLocalWrappedKey(vaulted.backupId, before);
       rethrow;
@@ -547,6 +565,7 @@ class BackupEngine {
       final gen = latest == null ? null : int.tryParse(latest.dbObject);
       if (latest == null || gen == null) return BackupHealth.problem;
       final snapshot = await _store.get(BackupPaths.db(id, gen));
+      if (snapshot != null && !await latest.wrote(snapshot)) return BackupHealth.problem;
       if (snapshot == null || !await _db.canOpen(snapshot, await keys.snapshotKey())) return BackupHealth.problem;
       final filesPrefix = BackupPaths.file(id, '');
       final stored = (await _store.list(filesPrefix)).map((p) => p.substring(filesPrefix.length)).toSet();
@@ -595,14 +614,21 @@ class BackupEngine {
   }
 
   /// Deletes this backup's objects, legacy objects and every local copy of
-  /// the key material (vault, wrapped key, pending takeover).
-  Future<void> deleteAll() => _exclusiveLocked(() async {
-        await _deleteStored();
-        await _keyVault.delete();
-        await _local.deleteToken(wrappedKeyStorageKey);
-        await _local.deleteToken(recoveryKeyStorageKey);
-        await _local.deleteToken(pendingTakeoverStorageKey);
-      });
+  /// the key material (vault, wrapped key, pending takeover). A backup that
+  /// another install writes now is left to it, with its synced key, unless
+  /// [evenIfTakenOver] (the account it holds is being erased).
+  /// Returns whether the backup was deleted.
+  Future<bool> deleteAll({bool evenIfTakenOver = false}) async {
+    var isDeleted = false;
+    await _exclusiveLocked(() async {
+      isDeleted = await _deleteStored(evenIfTakenOver: evenIfTakenOver);
+      await (isDeleted ? _keyVault.delete() : _keyVault.forgetLocal());
+      await _local.deleteToken(wrappedKeyStorageKey);
+      await _local.deleteToken(recoveryKeyStorageKey);
+      await _local.deleteToken(pendingTakeoverStorageKey);
+    });
+    return isDeleted;
+  }
 
   /// The id of this phone's backup; null when it has none yet.
   Future<String?> backupId() async => (await _keyVault.read())?.backupId;
@@ -612,8 +638,9 @@ class BackupEngine {
   /// since taken over (its manifest names that install) is left to it. When
   /// [forgetKey], that backup's synced key entry goes too (never pass it for
   /// a backup still in use, e.g. this phone's own id kept in another store).
-  Future<void> deleteCopy(String backupId, {required bool forgetKey}) => _exclusiveLocked(() async {
-        final bytes = await _store.get(BackupPaths.manifest(backupId));
+  Future<void> deleteCopy(String backupId, {required bool forgetKey, bool evenIfTakenOver = false}) =>
+      _exclusiveLocked(() async {
+        final bytes = evenIfTakenOver ? null : await _store.get(BackupPaths.manifest(backupId));
         if (bytes != null && _ownedElsewhere(bytes)) return;
         await _deleteObjects(backupId);
         if (forgetKey) await _keyVault.deleteFor(backupId);
@@ -630,13 +657,25 @@ class BackupEngine {
 
   /// Deletes this backup's objects and legacy objects from this store only.
   /// The key material is kept, so the same backup can carry on in another
-  /// store (e.g. after switching target, the old target's copy goes).
-  Future<void> deleteStoredBackup() => _exclusiveLocked(_deleteStored);
+  /// store (e.g. after switching target, the old target's copy goes). A
+  /// backup that another install writes now is left to it (false), unless
+  /// [evenIfTakenOver].
+  Future<bool> deleteStoredBackup({bool evenIfTakenOver = false}) async {
+    var isDeleted = false;
+    await _exclusiveLocked(() async => isDeleted = await _deleteStored(evenIfTakenOver: evenIfTakenOver));
+    return isDeleted;
+  }
 
-  Future<void> _deleteStored() async {
-    final vaulted = await _keyVault.read();
-    if (vaulted != null) await _deleteObjects(vaulted.backupId);
+  Future<bool> _deleteStored({required bool evenIfTakenOver}) async {
+    final id = (await _keyVault.read())?.backupId;
+    if (id != null) {
+      final bytes = evenIfTakenOver ? null : await _store.get(BackupPaths.manifest(id));
+      final isTheirs = bytes != null && _ownedElsewhere(bytes);
+      if (isTheirs && await _local.readToken(pendingTakeoverStorageKey) != id) return false;
+      await _deleteObjects(id);
+    }
     await _deleteLegacy();
+    return true;
   }
 
   /// Deletes every object of backup [id]. The store's listing can lag behind
@@ -694,6 +733,8 @@ class BackupEngine {
     required bool keepHistory,
     required bool isSecond,
     required bool keysChanged,
+    required String? account,
+    required Future<Set<String>> Function() otherAccounts,
   }) async {
     await _ensureNotPaused();
     final vaulted = await _ensureKey();
@@ -744,7 +785,7 @@ class BackupEngine {
       backupId: id,
       keys: keys,
       alreadyUploaded: alreadyUploaded,
-      excludeOwners: purgeAccounts,
+      excludeOwners: {...purgeAccounts, ...await otherAccounts()},
       leaveOut: await _leftFiles?.call() ?? const {},
       onProgress: _onProgress,
     );
@@ -752,13 +793,20 @@ class BackupEngine {
     // 2. DB snapshot.
     final generation = (previous?.generations.firstOrNull?.generation ?? 0) + 1;
     await _ensureNotPaused();
-    final snapshot = await _db.export(await keys.snapshotKey(), excludeOwners: purgeAccounts);
+    final snapshot = await _db.export(
+      await keys.snapshotKey(),
+      excludeOwners: {...purgeAccounts, ...await otherAccounts()},
+    );
     final int dbBytes;
+    final String dbHash;
     try {
       final bytes = await snapshot.readAsBytes();
       dbBytes = bytes.length;
+      dbHash = await ManifestGeneration.hashOf(bytes);
       // Lease check; see the note on _ensureHeld.
       await _ensureHeld();
+      // Another phone's next snapshot would have the same number.
+      await _ensureStillOurs(id, previousHeader);
       await _store.put(BackupPaths.db(id, generation), bytes);
     } finally {
       // Async on purpose: the sync variant would block the UI isolate.
@@ -777,6 +825,7 @@ class BackupEngine {
       createdAt: at,
       deviceModel: _device.model,
       beforeRestore: beforeRestore,
+      dbHash: dbHash,
     );
     // History (7 daily + 4 weekly copies, see retainGenerations). Erasure
     // owed: no older generation is kept, so no copy of a deleted account
@@ -797,7 +846,7 @@ class BackupEngine {
     final totalBytes = dbBytes + distinct.values.fold<int>(0, (a, b) => a + b);
     // The accounts included, never a purged (pending-deletion) one; the
     // header tags them so a signed-in phone can find its own backup.
-    final accounts = await _manifestAccounts(previous, purgeAccounts);
+    final accounts = await _manifestAccounts(previous, purgeAccounts, account);
     final manifest = BackupManifest(
       header: ManifestHeader(
         createdAt: at,
@@ -819,6 +868,7 @@ class BackupEngine {
     await _ensureNotPaused();
     // Lease check; see the note on _ensureHeld.
     await _ensureHeld();
+    await _ensureStillOurs(id, previousHeader);
     await _store.put(BackupPaths.manifest(id), encoded);
     if (!isSecond) await _local.deleteToken(pendingTakeoverStorageKey);
 
@@ -826,10 +876,7 @@ class BackupEngine {
     // is lost: the new holder's fresh objects must not be collected.
     var collected = false;
     try {
-      if (await _lock.stillHeld()) {
-        await _collectGarbage(id, manifest);
-        collected = true;
-      }
+      if (await _lock.stillHeld()) collected = await _collectGarbage(id, manifest);
     } on Object {
       // The manifest is written and every object it needs exists.
     }
@@ -843,17 +890,25 @@ class BackupEngine {
     );
   }
 
-  /// The accounts to record, never the purged ones. When none can be read
-  /// (e.g. between a restore and its account being set up) the previous
-  /// manifest's are carried: a manifest naming no account could not be
-  /// restored into one.
-  Future<List<ManifestAccount>> _manifestAccounts(BackupManifest? previous, Set<String> purge) async {
-    final read = await _accounts.accounts();
-    final source = read.isEmpty ? previous?.accounts ?? const <ManifestAccount>[] : read;
+  /// The accounts to record, never the purged ones, and only [account] when
+  /// the backup is one account's. When none can be read (e.g. between a
+  /// restore and its account being set up) the previous manifest's are
+  /// carried: a manifest naming no account could not be restored into one.
+  Future<List<ManifestAccount>> _manifestAccounts(
+    BackupManifest? previous,
+    Set<String> purge,
+    String? account,
+  ) async {
+    bool isIncluded(ManifestAccount a) => account == null || a.id == account;
+    final read = (await _accounts.accounts()).where(isIncluded).toList();
+    final carried = previous?.accounts ?? const <ManifestAccount>[];
+    final source = read.isEmpty ? carried.where(isIncluded) : read;
     return source.where((a) => !purge.contains(a.id)).toList();
   }
 
-  Future<void> _collectGarbage(String id, BackupManifest manifest) async {
+  /// Deletes what [manifest] no longer needs. False, nothing deleted, when
+  /// another phone has written the manifest since: it needs other objects.
+  Future<bool> _collectGarbage(String id, BackupManifest manifest) async {
     final dbPrefix = '${BackupPaths.root(id)}db/';
     final filesPrefix = BackupPaths.file(id, '');
     final keepDb = manifest.generations.map((g) => g.dbObject).toSet();
@@ -861,8 +916,13 @@ class BackupEngine {
     final staleDb = (await _store.list(dbPrefix)).where((p) => !keepDb.contains(p.substring(dbPrefix.length)));
     final staleFiles =
         (await _store.list(filesPrefix)).where((p) => !keepFiles.contains(p.substring(filesPrefix.length)));
-    await Future.forEach([...staleDb, ...staleFiles], _heldDelete);
+    // Listed before this is asked, so nothing written later is in the list.
+    final stale = [...staleDb, ...staleFiles];
+    final stored = await _store.get(BackupPaths.manifest(id));
+    if (stored != null && _ownedElsewhere(stored)) return false;
+    await Future.forEach(stale, _heldDelete);
     await _deleteLegacy();
+    return true;
   }
 
   Future<void> _deleteLegacy() async => Future.forEach(await _store.list(BackupPaths.legacyPrefix), _heldDelete);
@@ -980,6 +1040,7 @@ class BackupEngine {
     // Lease check; see the note on _ensureHeld.
     await _ensureHeld();
     try {
+      await _ensureStillOurs(vaulted.backupId, current.header);
       await _store.put(path, encoded);
       return true;
     } on Object {
@@ -1010,6 +1071,19 @@ class BackupEngine {
   /// the store (Drive etag / CloudKit change tag), which is out of scope.
   Future<void> _ensureHeld() async {
     if (!await _lock.stillHeld()) throw const _LockLost();
+  }
+
+  /// Throws [_TakenOver] when backup [id]'s manifest names another install
+  /// that it did not name when it was read ([seen]): that phone has restored
+  /// the backup and writes it from now on. The one named in [seen] is the
+  /// one this phone is taking over from. Called right before each write that
+  /// the other phone's would clash with (the limit of [_ensureHeld] applies).
+  Future<void> _ensureStillOurs(String id, ManifestHeader? seen) async {
+    final bytes = await _store.get(BackupPaths.manifest(id));
+    if (bytes == null) return;
+    final now = ManifestCodec.readHeader(bytes);
+    if (now.deviceInstallId == _device.installId || now.deviceInstallId == seen?.deviceInstallId) return;
+    throw _TakenOver(now);
   }
 
   /// Throws [_Paused] when backups are paused ([pausedStorageKey]). Called
@@ -1051,6 +1125,12 @@ class BackupEngine {
     _tail = result.then<void>((_) {}, onError: (Object _) {});
     return result;
   }
+}
+
+class _TakenOver implements Exception {
+  const _TakenOver(this.by);
+
+  final ManifestHeader by;
 }
 
 class _LockLost implements Exception {

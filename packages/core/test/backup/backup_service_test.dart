@@ -46,6 +46,8 @@ class _FakeEngine implements BackupEngine {
     bool keepHistory = false,
     bool isSecond = false,
     bool keysChanged = false,
+    String? account,
+    Future<Set<String>> Function()? otherAccounts,
   }) async {
     if (beforeRestore) beforeRestoreRuns++;
     kept = keepGeneration;
@@ -78,10 +80,16 @@ class _FakeEngine implements BackupEngine {
   Future<void> removePassword(String current) async => removals.add(current);
 
   @override
-  Future<void> deleteAll() async => deleteAlls++;
+  Future<bool> deleteAll({bool evenIfTakenOver = false}) async {
+    deleteAlls++;
+    return true;
+  }
 
   @override
-  Future<void> deleteStoredBackup() async => storedDeletes++;
+  Future<bool> deleteStoredBackup({bool evenIfTakenOver = false}) async {
+    storedDeletes++;
+    return true;
+  }
 
   @override
   Future<void> startSeparateBackup() async {
@@ -98,7 +106,7 @@ class _FakeEngine implements BackupEngine {
   Future<String?> backupId() async => id;
 
   @override
-  Future<void> deleteCopy(String backupId, {required bool forgetKey}) async {
+  Future<void> deleteCopy(String backupId, {required bool forgetKey, bool evenIfTakenOver = false}) async {
     final error = copyDeleteError;
     // Injected failures may be any object, by design of the test hook.
     // ignore: only_throw_errors
@@ -1842,15 +1850,16 @@ class _BrokenStorage extends FakeSecureStorage {
 
 class _ThrowingStoredDeleteEngine extends _FakeEngine {
   @override
-  Future<void> deleteStoredBackup() async => throw const SocketException('down');
+  Future<bool> deleteStoredBackup({bool evenIfTakenOver = false}) async => throw const SocketException('down');
 }
 
 class _ThrowingDeleteEngine extends _FakeEngine {
   bool fail = true;
   @override
-  Future<void> deleteAll() async {
+  Future<bool> deleteAll({bool evenIfTakenOver = false}) async {
     if (fail) throw const SocketException('down');
     deleteAlls++;
+    return true;
   }
 }
 

@@ -66,7 +66,8 @@ Future<Map<String, FileRef>> uploadVault({
 /// Downloads each file's object into [cacheDir] (kept across runs so an
 /// interrupted restore resumes), decrypts it, saves it into [vault] under its
 /// owner (or the one [ownerFor] gives, for a merge into another account),
-/// then removes the cache file.
+/// then removes the cache file. Content that does not match the object's name
+/// counts as corrupt.
 Future<void> restoreVault({
   required Map<String, FileRef> files,
   required UserFileStore vault,
@@ -77,6 +78,7 @@ Future<void> restoreVault({
   String Function(FileRef ref)? ownerFor,
 }) async {
   final fileKey = SecretKey(await keys.fileKey());
+  final namingKey = await keys.namingKey();
   await cacheDir.create(recursive: true);
 
   final validName = RegExp(r'^[0-9a-f]{64}$');
@@ -96,7 +98,12 @@ Future<void> restoreVault({
 
     Future<Uint8List> decryptCached() async {
       final box = SecretBox.fromConcatenation(await cached.readAsBytes(), nonceLength: 12, macLength: 16);
-      return Uint8List.fromList(await _aes.decrypt(box, secretKey: fileKey));
+      final plain = Uint8List.fromList(await _aes.decrypt(box, secretKey: fileKey));
+      // Every file is locked with the same key: the name says which it is.
+      if (await objectNameFor(namingKey, plain) != ref.objectName) {
+        throw const BackupDecryptException('object holds another file');
+      }
+      return plain;
     }
 
     // Async on purpose: the sync variant would block the UI isolate.

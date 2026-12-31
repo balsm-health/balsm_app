@@ -13,6 +13,7 @@ class _Engine implements BackupEngine {
   final passwords = <String?>[];
   final deleted = <String>[];
   int storedDeletes = 0;
+  bool? isTakenOverDeleted;
   final keptHistory = <bool>[];
   Future<void> Function()? onRun;
   @override
@@ -30,6 +31,8 @@ class _Engine implements BackupEngine {
     bool keepHistory = false,
     bool isSecond = false,
     bool keysChanged = false,
+    String? account,
+    Future<Set<String>> Function()? otherAccounts,
   }) async {
     runs.add(purgeAccounts);
     keptHistory.add(keepHistory);
@@ -51,10 +54,14 @@ class _Engine implements BackupEngine {
   @override
   Future<void> setPassword(String? password) async => next.isEmpty ? passwords.add(password) : throw next.removeAt(0);
   @override
-  Future<void> deleteCopy(String backupId, {required bool forgetKey}) async =>
+  Future<void> deleteCopy(String backupId, {required bool forgetKey, bool evenIfTakenOver = false}) async =>
       next.isEmpty ? deleted.add('$backupId $forgetKey') : throw next.removeAt(0);
   @override
-  Future<void> deleteStoredBackup() async => storedDeletes++;
+  Future<bool> deleteStoredBackup({bool evenIfTakenOver = false}) async {
+    storedDeletes++;
+    isTakenOverDeleted = evenIfTakenOver;
+    return true;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -248,6 +255,11 @@ void main() {
     });
 
     test('is not touched without asking', () => expect(drive.storedDeletes, 0));
+
+    test('is deleted once agreed, though another device made it', () async {
+      await service.replaceSecond();
+      expect(drive.isTakenOverDeleted, isTrue);
+    });
 
     test('is replaced once agreed', () async {
       await service.replaceSecond();
