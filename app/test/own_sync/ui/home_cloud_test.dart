@@ -56,14 +56,14 @@ void main() {
     expect(iconsOf(tester).targets, [StorageTarget.gdrive]);
   });
 
-  testWidgets('and not of this device', variant: onIPhone, (tester) async {
+  testWidgets('and of this device, which has it as well', variant: onIPhone, (tester) async {
     await open(tester);
-    expect(iconsOf(tester).hasDevice, isFalse);
+    expect(iconsOf(tester).hasDevice, isTrue);
   });
 
-  testWidgets('without a home cloud it has the icon of this device', variant: onIPhone, (tester) async {
+  testWidgets('without a home cloud it has the icon of this device only', variant: onIPhone, (tester) async {
     await open(tester, inDrive: emptyPolicy.all(SyncKind.care));
-    expect(iconsOf(tester).hasDevice, isTrue);
+    expect(iconsOf(tester).targets, isEmpty);
   });
 
   testWidgets('it comes before the records', variant: onIPhone, (tester) async {

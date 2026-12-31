@@ -84,11 +84,10 @@ class OwnSyncKindList extends ConsumerWidget {
         line: what,
         spoken: [what, s.kindLine(kind, backup, choices, names: '', everyone: everyone)].join(', '),
         badge: null,
-        // The home alone (until a move is done, the one it leaves): the line
-        // tells of the copies, and next to the backup's cloud it would look
-        // like one of many. No home yet: this device.
+        // This device and the home alone (until a move is done, the one it
+        // leaves): the line tells of the copies, and next to the backup's
+        // cloud it would look like one of many.
         places: home,
-        hasDevice: home.isEmpty,
         // Set once, for the whole account.
         onOpen: people.isNotEmpty ? null : () => onOpen(HomeCloud.home),
       );
@@ -162,7 +161,6 @@ class _KindRow extends StatelessWidget {
     required this.badge,
     required this.places,
     required this.onOpen,
-    this.hasDevice = true,
   });
   final PatientAppState s;
   final DataScope scope;
@@ -173,9 +171,6 @@ class _KindRow extends StatelessWidget {
   final String spoken;
   final _Badge? badge;
   final List<StorageTarget> places;
-
-  /// Whether this device is shown as one of the [places].
-  final bool hasDevice;
 
   /// Null when there is nothing to choose.
   final VoidCallback? onOpen;
@@ -233,7 +228,7 @@ class _KindRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                LocIcons(targets: places, hasDevice: hasDevice),
+                LocIcons(targets: places),
                 const SizedBox(width: 6),
                 if (onOpen != null)
                   const Chevron()
