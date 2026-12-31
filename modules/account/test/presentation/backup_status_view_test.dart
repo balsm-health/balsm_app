@@ -84,7 +84,11 @@ void main() {
       expect(v.title, en.stStaleTitleFew('9'));
       expect(
         v.body,
-        en.stStaleBody(en.targetDrive, formatBackupDay(en, now.subtract(const Duration(days: 9))), kWifiToken),
+        en.stStaleBody(
+          en.targetDrive,
+          formatBackupDay(en, now.subtract(const Duration(days: 9)), now: now),
+          kWifiToken,
+        ),
       );
       expect(v.body, contains('Nov 27'));
       expect(v.action, BackupStatusAction.backUpNow);
