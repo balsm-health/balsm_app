@@ -172,10 +172,20 @@ class FileRefs {
 
   /// What the file column of a row says when its item has [value]. [current]
   /// is what it says now, and stays when it stands for the same content. Else
-  /// the row gets a path of its own at once; the file follows.
-  Future<String?> place(String itemId, Values value, {required String? current}) async {
+  /// the row gets a path of its own at once; the file follows. [isFile]:
+  /// whether the row has a file there, and not a link.
+  ///
+  /// Throws [FormatException] for what is neither: a path is only ever made
+  /// here, never taken from elsewhere.
+  Future<String?> place(String itemId, Values value, {required String? current, required bool isFile}) async {
     final ref = _refIn(value, path: '');
-    if (ref == null) return value[SyncGroup.text] as String?;
+    if (ref == null) {
+      return switch ((value[SyncGroup.file], value[SyncGroup.text])) {
+        (null, null) => null,
+        (null, final String link) when !isFile => link,
+        _ => throw const FormatException('neither a file nor a link'),
+      };
+    }
     final here = current == null ? null : (await read(paths: [current]))[current];
     final path = here?.hash == ref.hash ? current! : _pathFor(itemId, ref);
     if (here?.path != path || here?.name != ref.name) {

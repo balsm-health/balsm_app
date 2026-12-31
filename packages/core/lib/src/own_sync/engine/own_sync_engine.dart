@@ -128,6 +128,7 @@ class OwnSyncEngine {
   /// [choices]: what syncs from the start. With [replaces] the new copy takes
   /// the place of the one in use, in one step; until then nothing changes.
   /// The former one is left in the cloud for the caller to delete.
+  /// [keepsKeyHere]: see [SyncSetHeader.keepsKeyHere].
   Future<({String setId, SyncKeys keys})> startNew({
     required String cloud,
     required SyncStore store,
@@ -137,6 +138,7 @@ class OwnSyncEngine {
     Future<void> Function(String setId, SyncKeys keys, String account)? keep,
     SyncPolicy Function(SyncPolicy policy, PolicyEdits edits)? choices,
     bool replaces = false,
+    bool keepsKeyHere = false,
     SyncWatch watch = const SyncWatch(),
   }) =>
       _alone(() async {
@@ -145,7 +147,13 @@ class OwnSyncEngine {
         final keys = SyncKeys.generate();
         final setId = _newId();
         final account = await store.accountId();
-        final header = await SyncSetHeader.create(keys, ownerTag: ownerTag, password: password, recovery: recovery);
+        final header = await SyncSetHeader.create(
+          keys,
+          ownerTag: ownerTag,
+          password: password,
+          recovery: recovery,
+          keepsKeyHere: keepsKeyHere,
+        );
         final name = await store.newName();
         await keep?.call(setId, keys, account);
         try {
@@ -634,7 +642,36 @@ class OwnSyncEngine {
         }),
       ),
       deletedAt: state.deleted?.stamp.time,
+      content: state.deleted == null ? null : await _contentOf(entity, item.itemId),
     );
+  }
+
+  /// A fingerprint of all that the row of an item holds, in every version of
+  /// it: what a deletion would take away.
+  Future<String> _contentOf(SyncEntity entity, String itemId) async => fingerprint(
+        Map.fromEntries(
+          await inTurn([entity, ...entity.others], (e) async {
+            final item = await _itemOf(e, itemId);
+            final groups = item == null
+                ? const <String, List<GroupVersion>>{}
+                : ItemStates.withRowValues(item.state, await _rowOf(item)).groups;
+            return MapEntry(
+              e.name,
+              groups.map((name, versions) => MapEntry(name, distinctValues(versions.map((v) => v.value)))),
+            );
+          }),
+        ),
+      );
+
+  /// The item with what is known of it, in the kind it belongs to.
+  Future<StoredItem?> _itemOf(SyncEntity entity, String itemId) async =>
+      (await _states.ofEntity(entity.name, itemIds: [itemId])).where((s) => s.state.hasContent).firstOrNull;
+
+  /// Whether the patient would be asked just what [review] asked.
+  Future<bool> _isStillAsked(SyncReview review) async {
+    final item = await _itemOf(syncEntityNamed(review.key.entity)!, review.key.itemId);
+    final now = item == null ? null : await _reviewOf(item, await _accounts.phoneId());
+    return now != null && now.asksTheSame(review);
   }
 
   Future<ItemRow?> _rowOf(StoredItem item) async {
@@ -646,7 +683,10 @@ class OwnSyncEngine {
 
   /// Uses the chosen version of each group in [use] on all phones. Groups
   /// left out keep waiting.
-  Future<void> answerReview(SyncReview review, {required Map<String, ReviewVersion> use}) => _decide(
+  ///
+  /// False when the item is not any more as [review] showed it: then nothing
+  /// was decided, and [reviews] has the question as it is now, if any.
+  Future<bool> answerReview(SyncReview review, {required Map<String, ReviewVersion> use}) => _decide(
         review,
         (state, stamp) => state.copyWith(
           groups: state.groups.map(
@@ -658,8 +698,9 @@ class OwnSyncEngine {
         ),
       );
 
-  /// For an item deleted on one phone and edited on the other.
-  Future<void> answerDeletion(SyncReview review, {required bool keep}) => _decide(
+  /// For an item deleted on one phone and edited on the other. False as for
+  /// [answerReview].
+  Future<bool> answerDeletion(SyncReview review, {required bool keep}) => _decide(
         review,
         isWholeRow: true,
         (state, stamp) => keep
@@ -692,7 +733,7 @@ class OwnSyncEngine {
       );
 
   /// [isWholeRow]: what the patient sees as one item is decided as one.
-  Future<void> _decide(
+  Future<bool> _decide(
     SyncReview review,
     ItemState Function(ItemState state, SyncStamp stamp) decide, {
     bool isWholeRow = false,
@@ -701,12 +742,14 @@ class OwnSyncEngine {
         () => _db.transaction(() async {
           // What the patient changed since goes first.
           await _look();
+          if (!await _isStillAsked(review)) return false;
           final entity = syncEntityNamed(review.key.entity)!;
           final decided = await inTurn(
             [entity, if (isWholeRow) ...entity.others],
             (e) => _decided(e, review.key.itemId, decide),
           );
           await SyncApply(_db, _userId, now: _now(), addsProfiles: false).run(decided.nonNulls.toList());
+          return true;
         }),
       );
 

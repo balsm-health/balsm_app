@@ -139,6 +139,9 @@ class AuthStrings_ar extends AuthStrings {
   String get legal_updated => "الإصدار";
   String get otp_resend => "إعادة إرسال الرمز";
   String get link_used_or_expired => "هذا الرابط مستخدم من قبل أو انتهت صلاحيته. اطلب رمزًا جديدًا.";
+  String get link_switch_title => "تسجيل الدخول بهذا الرابط؟";
+  String get link_switch_body => "سيتم تسجيل خروجك من حسابك الحالي أولًا.";
+  String get link_device_only => "هذا الحساب على الجهاز فقط. لاستخدام بريدك: الملف الشخصي، ثم «الاتصال بالإنترنت».";
   String get otp_in => "إعادة الإرسال خلال";
   String get verify => "تأكيد";
   String get pw_label => "كلمة المرور";
@@ -239,6 +242,12 @@ class AuthStrings_ar extends AuthStrings {
         return otp_resend;
       case 'link_used_or_expired':
         return link_used_or_expired;
+      case 'link_switch_title':
+        return link_switch_title;
+      case 'link_switch_body':
+        return link_switch_body;
+      case 'link_device_only':
+        return link_device_only;
       case 'otp_in':
         return otp_in;
       case 'verify':
@@ -7352,7 +7361,7 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get cl_new_key => "البدء من جديد بمفتاح جديد";
   String get cl_new_key_sub => "إن ضاع هاتف أو سُرق";
   String get cl_new_key_body =>
-      "ينشئ بلسم نسخة متزامنة جديدة، ويأخذ من القديمة ما ليس هنا ثم يحذفها. لن يقرأ الهاتف الضائع أي جديد. وتحتاج هواتفك الأخرى إلى الانضمام مرة أخرى.";
+      "ينشئ بلسم نسخة متزامنة جديدة في هذه السحابة، ويأخذ من القديمة ما ليس هنا ثم يحذفها. لن يقرأ الجهاز الضائع أي جديد فيها. وعلى أجهزتك الأخرى الانضمام مرة أخرى.";
   String get cl_new_key_btn => "البدء من جديد";
   String get at_open => "إدخال كلمة المرور";
   String get at_open_title => "المزامنة تحتاج كلمة المرور";
@@ -7404,6 +7413,7 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get rv_title => "تغيّر على هاتفين";
   String rv_deleted(String name) => "«$name» حُذف من هاتف وتغيّر على هاتف آخر. احتفظ به بلسم.";
   String rv_differs(String name) => "«$name» ليس نفسه على هواتفك. أيهما الصحيح؟";
+  String get rv_meanwhile => "تغيّر هذا مرة أخرى في هذه الأثناء، فلم يُحفظ اختيارك. يلزم الاختيار من جديد.";
   String get rv_keep => "الاحتفاظ به";
   String get rv_delete => "حذفه";
   String get rv_in_use => "المستخدم الآن";
@@ -8159,6 +8169,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return rv_deleted;
       case 'rv_differs':
         return rv_differs;
+      case 'rv_meanwhile':
+        return rv_meanwhile;
       case 'rv_keep':
         return rv_keep;
       case 'rv_delete':

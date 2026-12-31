@@ -113,7 +113,7 @@ class OwnSyncAttention extends ConsumerWidget {
               (
                 id: 'again',
                 label: t.at_gone_btn,
-                onTap: () => startOwnSyncAgain(context, ref, s, cloud, isFound: false)
+                onTap: () => startOwnSyncAgain(context, ref, s, cloud, isNewKey: false)
               ),
               (id: 'stop', label: t.at_gone_stop, onTap: () => _stop(context, controller, cloud)),
             ],
@@ -127,7 +127,11 @@ class OwnSyncAttention extends ConsumerWidget {
             title: t.at_gone_title,
             body: t.at_gone_body(s.cloudName(cloud)),
             answers: [
-              (id: 'again', label: t.at_gone_btn, onTap: () => startOwnSyncAgain(context, ref, s, cloud)),
+              (
+                id: 'again',
+                label: t.at_gone_btn,
+                onTap: () => startOwnSyncAgain(context, ref, s, cloud, isNewKey: false)
+              ),
               (id: 'stop', label: t.at_gone_stop, onTap: () => _stop(context, controller, cloud)),
             ],
           ),
@@ -170,7 +174,7 @@ class OwnSyncAttention extends ConsumerWidget {
         ),
         ...sync.unknownProfiles.map((p) => _SamePerson(s: s, unknown: p, people: people)),
         ...[false, true].map((newer) => _SetAside(s: s, needsNewerApp: newer)),
-        ...sync.reviews.map((r) => OwnSyncReviewCard(s: s, review: r)),
+        ...sync.reviews.map((r) => OwnSyncReviewCard(key: ValueKey((r.key, r.kind)), s: s, review: r)),
       ],
     );
   }

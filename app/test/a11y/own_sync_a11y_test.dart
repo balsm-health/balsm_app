@@ -38,7 +38,7 @@ void main() {
     careForAll,
     state: OwnSyncState.needsPassword,
     paused: [(kind: 'care', profile: 'test-child', missing: 12)],
-    reviews: [deletedReview, differingReview],
+    reviews: [deletedReview, ofAnotherItem],
     unknownProfiles: const [
       UnknownProfile(id: 'cloud-x', card: {'display_name': 'Invented Person'}),
     ],
@@ -62,6 +62,10 @@ void main() {
         hasOthers: false,
         isUnfinished: false,
       );
+
+  void changedMeanwhile(RecordingSync sync) => sync
+    ..fails = const OwnSyncChangedMeanwhileException()
+    ..becomes = syncing(careForAll, reviews: [laterReview]);
 
   // On an iPhone, where iCloud can be chosen.
   final onIPhones = <(String, OwnSync, Widget Function(PatientAppState s), List<String>)>[
@@ -238,6 +242,14 @@ void main() {
       for (final (name, sync, home, taps) in screens) (name, sync, home, taps, onAndroid, null),
       for (final (name, sync, home, taps) in onIPhones) (name, sync, home, taps, onIPhone, null),
       (locked.$1, locked.$2, locked.$3, locked.$4, onIPhone, lockedInICloud),
+      (
+        'an answer to what changed meanwhile',
+        syncing(careForAll, reviews: [differingReview]),
+        (PatientAppState s) => page(OwnSyncAttention(s: s)),
+        ['ownSync.card.review.x.1'],
+        onAndroid,
+        changedMeanwhile
+      ),
     ]) {
       group('${lang.value}: $name', () {
         Future<SemanticsHandle> pump(WidgetTester tester, {double textScale = 1, Size? size}) async {

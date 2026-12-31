@@ -118,6 +118,7 @@ class SyncEntity {
     this.useFirst,
     this.idColumn = 'id',
     this.isForDeviceOnly = false,
+    this.severalKinds,
   });
 
   /// Stored in the cloud (encrypted). Never rename one.
@@ -126,6 +127,12 @@ class SyncEntity {
 
   /// The kind a row belongs to, from the values of its columns.
   final SyncKind Function(Map<String, Object?> row) kindOf;
+
+  /// The kinds [kindOf] can give, where that hangs on the row.
+  final Set<SyncKind>? severalKinds;
+
+  /// The kinds an item can be in.
+  Set<SyncKind> get kinds => severalKinds ?? {kindOf(const {})};
 
   /// SQL for the local profile id of row `t`; null for rows that belong to
   /// the account.
@@ -189,6 +196,9 @@ class SyncEntity {
   SyncGroup? group(String name) => groups.where((g) => g.name == name).firstOrNull;
 
   Set<String> get columns => groups.expand((g) => g.columns).toSet();
+
+  /// Whether there is one for each profile, which goes by the profile's id.
+  bool get isOnePerProfile => const {'health_profile', 'account_details', 'account_settings'}.contains(table);
 
   /// Whether another item is part of the same row (a check-in's report and its
   /// readings). For the patient the two are one thing.

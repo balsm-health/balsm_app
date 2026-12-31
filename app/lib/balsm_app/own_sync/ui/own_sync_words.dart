@@ -7,6 +7,7 @@ import '../../storage_target.dart';
 import '../../widgets/storage_locations.dart';
 import '../own_sync.dart';
 import '../own_sync_choices.dart';
+import '../own_sync_controller.dart' show OwnSyncChangedMeanwhileException;
 import '../own_sync_runner.dart';
 import 'own_sync_people.dart';
 
@@ -212,6 +213,7 @@ extension OwnSyncWords on PatientAppState {
     final t = strings.own_sync;
     if (error is SyncOfflineException) return t.er_offline;
     if (error is OwnSyncBusyException) return t.er_busy;
+    if (error is OwnSyncChangedMeanwhileException) return t.rv_meanwhile;
     if (cloud == null) return t.er_failed_plain;
     return switch (error) {
       // On an iPhone that is done in its Settings.

@@ -28,6 +28,10 @@ String fingerprint(Object? value) => const DartSha256()
     .map((b) => b.toRadixString(16).padLeft(2, '0'))
     .join();
 
+/// Each of [values] once, as text, in an order of its own.
+List<String> distinctValues(Iterable<Values?> values) =>
+    values.map((v) => canonicalJson(v ?? const <String, Object?>{})).toSet().toList()..sort();
+
 /// The latest stamp seen from each phone.
 @immutable
 class SeenStamps {

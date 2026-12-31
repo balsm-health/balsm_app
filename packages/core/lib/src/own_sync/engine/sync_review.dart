@@ -14,6 +14,7 @@ class SyncReview {
     required this.profile,
     required this.versions,
     required this.deletedAt,
+    this.content,
   });
 
   final ItemKey key;
@@ -28,6 +29,20 @@ class SyncReview {
   /// When it was deleted on one phone while the other edited it; null when it
   /// was not.
   final DateTime? deletedAt;
+
+  /// For a deleted item: a fingerprint of all it held when this was asked, so
+  /// that "delete" never takes away something newer.
+  final String? content;
+
+  /// Whether [other], about the same item, asks the same: the same values to
+  /// choose from, and the same deletion.
+  bool asksTheSame(SyncReview other) =>
+      deletedAt == other.deletedAt &&
+      content == other.content &&
+      canonicalJson(versions.map(_said)) == canonicalJson(other.versions.map(_said));
+
+  static MapEntry<String, List<String>> _said(String group, List<ReviewVersion> versions) =>
+      MapEntry(group, distinctValues(versions.map((v) => v.value)));
 
   @override
   String toString() => 'SyncReview(hidden)';

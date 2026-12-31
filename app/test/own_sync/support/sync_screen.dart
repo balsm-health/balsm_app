@@ -151,6 +151,9 @@ class RecordingSync extends OwnSyncController {
   /// Thrown by the next thing asked.
   Exception? fails;
 
+  /// What there is to show once the next thing was asked.
+  OwnSync? becomes;
+
   @override
   OwnSync build() => _shown;
 
@@ -165,6 +168,7 @@ class RecordingSync extends OwnSyncController {
   Future<void> _ask(String what) async {
     asked.add(what);
     await holds?.future;
+    state = becomes ?? state;
     if (fails case final fails?) throw fails;
   }
 
@@ -246,8 +250,19 @@ class RecordingSync extends OwnSyncController {
   Future<void> stopHere(StorageTarget cloud, {bool losesFiles = false}) async =>
       _askLosing('stop here', losesFiles: losesFiles);
   @override
-  Future<void> startAgain(StorageTarget cloud, {String? password, bool losesFiles = false}) async =>
-      _askLosing('start again', losesFiles: losesFiles);
+  Future<void> startAgain(
+    StorageTarget cloud, {
+    String? password,
+    bool losesFiles = false,
+    bool keepsKeyHere = false,
+  }) async {
+    keyStaysHere = keepsKeyHere;
+    return _askLosing('start again', losesFiles: losesFiles);
+  }
+
+  /// Whether the key of the last copy that was started again stays on this
+  /// device.
+  bool? keyStaysHere;
   @override
   Future<void> deleteCopy(StorageTarget cloud, {bool losesFiles = false}) async =>
       _askLosing('delete copy', losesFiles: losesFiles);

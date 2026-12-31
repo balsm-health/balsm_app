@@ -130,7 +130,7 @@ class SyncFiles {
     });
     await Future.forEach(unknown.expand((u) => u), (row) async {
       await _watch.pause();
-      final size = await _place.vault.sizeOf(row.path, scope: _owner);
+      final size = await _sizeOf(row.path);
       final hash = switch (size) {
         null => null,
         > kSyncFileLimit => FileRefs.nameOfLarge(row.path, size),
@@ -165,6 +165,15 @@ class SyncFiles {
       return await body();
     } finally {
       await _refs.finish(path);
+    }
+  }
+
+  /// Null when it is not there, or [path] names no file of the store.
+  Future<int?> _sizeOf(String path) async {
+    try {
+      return await _place.vault.sizeOf(path, scope: _owner);
+    } on StorageException {
+      return null;
     }
   }
 

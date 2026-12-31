@@ -323,7 +323,7 @@ class SyncApply {
       final local = localColumnsOf(entity.table);
       await _insert(entity.table, {
         ...entity.insertDefaults,
-        ...await _file(entity, item, await _removed.takeFiles(entity, localId)),
+        ...await _file(entity, item, await _removed.takeFiles(entity, localId), target),
         ...target,
         entity.idColumn: localId,
         if (local.contains('updated_at')) 'updated_at': now.millisecondsSinceEpoch,
@@ -333,7 +333,7 @@ class SyncApply {
     } else {
       final changed = {
         ...target,
-        ...await _file(entity, item, old),
+        ...await _file(entity, item, old, target),
         if (entity.removal == RowRemoval.markDeletedAt) 'deleted_at': null,
       }.entries.where((c) => old[c.key] != c.value).toList();
       if (changed.isNotEmpty) {
@@ -351,13 +351,21 @@ class SyncApply {
   }
 
   /// Where the item's file is, or will be once it is here. [row] says where it
-  /// was so far.
-  Future<Map<String, Object?>> _file(SyncEntity entity, Arrival item, Map<String, Object?> row) async {
-    final column = entity.fileGroup?.fileColumn;
-    if (column == null) return const {};
+  /// was so far, and [target] what else it will hold.
+  Future<Map<String, Object?>> _file(
+    SyncEntity entity,
+    Arrival item,
+    Map<String, Object?> row,
+    Map<String, Object?> target,
+  ) async {
+    final group = entity.fileGroup;
+    final column = group?.fileColumn;
+    if (group == null || column == null) return const {};
     final current = row[column] as String?;
     final value = item.merged.values[SyncGroup.attachment];
-    return {column: value == null ? current : await _refs.place(item.key.itemId, value, current: current)};
+    if (value == null) return {column: current};
+    final isFile = group.isFile({...row, ...target});
+    return {column: await _refs.place(item.key.itemId, value, current: current, isFile: isFile)};
   }
 
   static Map<String, Object?> _targetColumns(SyncEntity entity, Arrival item, CloudIds ids) => Map.fromEntries(

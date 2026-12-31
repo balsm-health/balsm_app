@@ -1,7 +1,9 @@
 import 'package:meta/meta.dart';
 
 import '../crypto/sync_exceptions.dart';
+import '../merge/item_merge.dart';
 import '../merge/item_state.dart';
+import '../model/sync_table_map.dart';
 import '../policy/sync_policy.dart';
 import '../track/item_states.dart';
 
@@ -45,20 +47,47 @@ class SyncBody {
   static SyncPolicy policyFrom(Map<String, Object?> body, {required DateTime writtenAt}) =>
       _reading(body, () => SyncPolicy.fromJson(body['policy']! as Map<String, Object?>).clampedTo(writtenAt));
 
-  /// Throws [SyncTooNewException] for a format this app must not touch.
-  static List<StoredItem> itemsFrom(Map<String, Object?> body, {required DateTime writtenAt}) => _reading(
-        body,
-        () => (body['i']! as Map<String, Object?>).entries.map((e) {
+  /// The items of bucket [index] of [scope], which [body] was fetched as.
+  /// [isOn]: whether a kind of that profile syncs too, so that an item may go
+  /// there.
+  ///
+  /// Throws [SyncTooNewException] for a format this app must not touch, and
+  /// [SyncObjectException] when it says it is something else, or holds what
+  /// cannot be there: what is off, or another person's, is never changed.
+  static List<StoredItem> itemsFrom(
+    Map<String, Object?> body, {
+    required SyncScope scope,
+    required int index,
+    required bool Function(String kind) isOn,
+    required DateTime writtenAt,
+  }) =>
+      _reading(body, () {
+        final items = (body['i']! as Map<String, Object?>).entries.map((e) {
           final slash = e.key.indexOf('/');
           return StoredItem(
             entity: e.key.substring(0, slash),
             itemId: e.key.substring(slash + 1),
-            kind: body['k']! as String,
-            profile: body['p']! as String,
+            kind: scope.kind,
+            profile: scope.profile,
             state: ItemState.fromJson(e.value).clampedTo(writtenAt),
           );
-        }).toList(),
-      );
+        }).toList();
+        final isItsPlace = body['k'] == scope.kind &&
+            body['p'] == scope.profile &&
+            (body['s'] ?? scope.id) == scope.id &&
+            (body['b'] ?? index) == index;
+        return isItsPlace && items.every((i) => _mayBeThere(i, isOn)) ? items : throw const SyncObjectException();
+      });
+
+  /// Nothing is known of an item that only a newer app has: it is passed on.
+  static bool _mayBeThere(StoredItem item, bool Function(String kind) isOn) {
+    final entity = syncEntityNamed(item.entity);
+    if (entity == null) return true;
+    if (!entity.kinds.any((k) => k.name == item.kind)) return false;
+    if (entity.isOnePerProfile && item.itemId != item.profile) return false;
+    final kind = ItemMerge(entity).resolve({item.kind: item.state}).kind;
+    return kind == null || kind == item.kind || isOn(kind);
+  }
 
   static T _reading<T>(Map<String, Object?> body, T Function() read) {
     try {

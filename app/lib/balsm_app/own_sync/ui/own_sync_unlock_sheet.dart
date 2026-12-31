@@ -56,22 +56,23 @@ Future<void> keepOwnSyncPassword(WidgetRef ref, PatientAppState s, String passwo
 /// "Start again": a new copy with a new key, after asking and with a
 /// password. False when the patient left.
 ///
-/// [isFound] is false when the former copy may be in another account: it is
-/// left alone then, wherever it is.
+/// [isNewKey]: the patient asked for it because someone else may have a device,
+/// so the key stays on this one. False when the former copy is gone, or may be
+/// in another account: there the key is shared as before.
 Future<bool> startOwnSyncAgain(
   BuildContext context,
   WidgetRef ref,
   PatientAppState s,
   StorageTarget cloud, {
-  bool isFound = true,
+  bool isNewKey = true,
 }) async {
   final t = s.strings.own_sync;
   final controller = ref.read(ownSyncProvider.notifier);
   final goesOn = await askOwnSync<bool>(
     context,
     s,
-    title: isFound ? t.cl_new_key : t.at_gone_btn,
-    body: isFound ? t.cl_new_key_body : t.at_not_found_again,
+    title: isNewKey ? t.cl_new_key : t.at_gone_btn,
+    body: isNewKey ? t.cl_new_key_body : t.at_not_found_again,
     answers: [(id: 'again', label: t.cl_new_key_btn, value: true, variant: BtnVariant.primary)],
     cancel: t.cl_cancel,
   );
@@ -83,7 +84,12 @@ Future<bool> startOwnSyncAgain(
     context,
     s,
     cloud,
-    ({required losesFiles}) => controller.startAgain(cloud, password: password, losesFiles: losesFiles),
+    ({required losesFiles}) => controller.startAgain(
+      cloud,
+      password: password,
+      losesFiles: losesFiles,
+      keepsKeyHere: isNewKey,
+    ),
     canGetFirst: ref.read(ownSyncProvider).mayStillGetFiles(cloud),
   );
   if (!isDone) return false;

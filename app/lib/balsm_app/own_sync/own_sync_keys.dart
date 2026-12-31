@@ -13,8 +13,11 @@ class OwnSyncKeys {
   final GeneratedDatabase _db;
   final String _userId;
 
-  Future<void> keep(String setId, SyncKeys keys) async =>
-      _ports.vault.write(setId, keys, owner: await backupOwnerTag(_userId));
+  /// [onlyHere]: the key is not given to the patient's other devices through
+  /// their Apple or Google account ([SyncSetHeader.keepsKeyHere]). Null when
+  /// that cannot be told now.
+  Future<void> keep(String setId, SyncKeys keys, {bool? onlyHere = false}) async =>
+      _ports.vault.write(setId, keys, owner: await backupOwnerTag(_userId), onlyHere: onlyHere);
 
   /// The key of a copy that was found; null when the password or a code has to
   /// be asked for.

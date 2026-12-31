@@ -3,6 +3,7 @@ import 'package:app/balsm_app/own_sync/own_sync_controller.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_attention.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_cloud_section.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_now.dart';
+import 'package:app/balsm_app/own_sync/ui/own_sync_review_card.dart';
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
 import 'package:family/family.dart';
@@ -292,6 +293,42 @@ void main() {
     expect(byId('ownSync.answer.again'), findsOneWidget);
   });
 
+  group('starting again', () {
+    Future<void> confirm(WidgetTester tester) async {
+      await tapId(tester, 'ownSync.answer.again');
+      await tester.enterText(find.byType(EditableText).first, 'invented-password');
+      await tester.enterText(find.byType(EditableText).last, 'invented-password');
+      await tapId(tester, 'backup.passwordSaved');
+      await tapId(tester, 'backup.passwordSave');
+    }
+
+    testWidgets('with a new key keeps that key on this device', (tester) async {
+      final screen = await cloud(tester, syncing(careForAll));
+      await tapId(tester, 'ownSync.newKey');
+      await confirm(tester);
+      expect(screen.sync.keyStaysHere, isTrue);
+    });
+
+    testWidgets('with a new key says that it is for this cloud', (tester) async {
+      await cloud(tester, syncing(careForAll));
+      await tapId(tester, 'ownSync.newKey');
+      expect(find.textContaining('new synced copy in this cloud'), findsOneWidget);
+    });
+
+    testWidgets('because the copy is gone leaves the key to the other devices', (tester) async {
+      final screen = await attention(tester, syncing(careForAll, state: OwnSyncState.copyGone));
+      await tapId(tester, 'ownSync.card.gone.again');
+      await confirm(tester);
+      expect(screen.sync.keyStaysHere, isFalse);
+    });
+
+    testWidgets('because the copy is gone promises nothing of a lost device', (tester) async {
+      await attention(tester, syncing(careForAll, state: OwnSyncState.copyGone));
+      await tapId(tester, 'ownSync.card.gone.again');
+      expect(find.textContaining('A lost'), findsNothing);
+    });
+  });
+
   testWidgets('sync can be turned off when the copy is gone', (tester) async {
     final screen = await attention(tester, syncing(careForAll, state: OwnSyncState.copyGone));
     await tapId(tester, 'ownSync.card.gone.stop');
@@ -411,6 +448,52 @@ void main() {
       final screen = await attention(tester, syncing(careForAll, reviews: [differingReview]));
       await tapId(tester, 'ownSync.card.review.x.1');
       expect(screen.sync.asked, ['use severe']);
+    });
+
+    testWidgets('one item can be asked about under two kinds', (tester) async {
+      await attention(tester, syncing(careForAll, reviews: [differingReview, inAnotherKind]));
+      expect(find.byType(OwnSyncReviewCard), findsNWidgets(2));
+    });
+
+    group('an answer to what changed meanwhile', () {
+      Future<SyncScreen> answer(WidgetTester tester, SyncReview asked, String id, {SyncReview? now}) async {
+        final screen = await attention(tester, syncing(careForAll, reviews: [asked]));
+        screen.sync
+          ..fails = const OwnSyncChangedMeanwhileException()
+          ..becomes = syncing(careForAll, reviews: [now ?? asked]);
+        await tapId(tester, 'ownSync.card.review.x.$id');
+        return screen;
+      }
+
+      testWidgets('is said not to count', (tester) async {
+        await answer(tester, differingReview, '1');
+        expect(find.textContaining('your answer wasn’t saved'), findsOneWidget);
+      });
+
+      testWidgets('for something deleted, too', (tester) async {
+        await answer(tester, deletedReview, 'delete');
+        expect(find.textContaining('your answer wasn’t saved'), findsOneWidget);
+      });
+
+      testWidgets('is said aloud', (tester) async {
+        await answer(tester, differingReview, '1');
+        expect(
+          tester.widget<LiveMessage>(find.byType(LiveMessage)).message,
+          contains('your answer wasn’t saved'),
+        );
+      });
+
+      testWidgets('and the question shows what there is now', (tester) async {
+        await answer(tester, differingReview, '1', now: laterReview);
+        expect(find.text('Moderate'), findsOneWidget);
+      });
+
+      testWidgets('which can be answered', (tester) async {
+        final screen = await answer(tester, differingReview, '1', now: laterReview);
+        screen.sync.fails = null;
+        await tapId(tester, 'ownSync.card.review.x.1');
+        expect(screen.sync.asked.last, 'use moderate');
+      });
     });
 
     testWidgets('a stored value is shown in words', (tester) async {

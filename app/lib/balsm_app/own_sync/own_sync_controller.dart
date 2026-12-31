@@ -39,6 +39,13 @@ extension OwnSyncFoundPassword on OwnSyncFound {
   bool get hasPassword => copy?.header?.password != null;
 }
 
+/// The item is not any more as the question about it showed it: something
+/// newer came, or was changed here. Nothing was decided, and what is asked now
+/// is in [OwnSync.reviews].
+class OwnSyncChangedMeanwhileException implements Exception {
+  const OwnSyncChangedMeanwhileException();
+}
+
 /// What is asked for would lose files that this phone does not have and only
 /// this cloud can still give, or perhaps something that could not be read
 /// there. Nothing was done.
@@ -308,6 +315,7 @@ class OwnSyncController extends Notifier<OwnSync> {
     required SyncWatch watch,
     required SyncPolicy Function(SyncPolicy policy, PolicyEdits edits) choices,
     OwnSyncCopy? former,
+    bool keepsKeyHere = false,
   }) async {
     final ownerTag = await backupOwnerTag(work.runner.userId);
     try {
@@ -321,8 +329,9 @@ class OwnSyncController extends Notifier<OwnSync> {
           watch: watch,
           choices: choices,
           replaces: former != null,
+          keepsKeyHere: keepsKeyHere,
           keep: (setId, keys, account) async {
-            await work.runner.keys.keep(setId, keys);
+            await work.runner.keys.keep(setId, keys, onlyHere: keepsKeyHere);
             await work.owed.keepOwner(setId, ownerTag);
             // Both, wherever this breaks off: the one that is in use after it
             // stays, and the other goes. A former one that was never found
@@ -364,7 +373,7 @@ class OwnSyncController extends Notifier<OwnSync> {
   Future<void> join(StorageTarget cloud, FoundCopy copy, SyncKeys keys, {bool waits = true}) async {
     await _working(cloud, (work, watch) async {
       await work.engine.agree(SyncPolicy.selfProfile);
-      await work.runner.keys.keep(copy.setId, keys);
+      await work.runner.keys.keep(copy.setId, keys, onlyHere: copy.header?.keepsKeyHere);
       await work.owed.keepOwner(copy.setId, await backupOwnerTag(work.runner.userId));
       await work.engine.join(cloud: cloud.id, setId: copy.setId, account: copy.account, watch: watch);
       await work.ports.prefs.setJoined(copy.setId);
@@ -376,8 +385,19 @@ class OwnSyncController extends Notifier<OwnSync> {
 
   /// This phone lost the key, or never had it: [keys] opened the copy.
   Future<void> unlock(StorageTarget cloud, SyncKeys keys) async {
-    await _mustWork.runner.keys.keep(state.clouds[cloud]!.setId, keys);
+    final onlyHere = await _keepsKeyHere(cloud);
+    await _mustWork.runner.keys.keep(state.clouds[cloud]!.setId, keys, onlyHere: onlyHere);
     await syncOnWifi();
+  }
+
+  /// Whether the key of the copy in use stays on each device; null when that
+  /// cannot be told now.
+  Future<bool?> _keepsKeyHere(StorageTarget cloud) async {
+    try {
+      return (await copyInUse(cloud))?.header?.keepsKeyHere;
+    } on SyncStoreException {
+      return null;
+    }
   }
 
   /// A code that lets the patient's other phone open the copy in [cloud], for
@@ -428,19 +448,31 @@ class OwnSyncController extends Notifier<OwnSync> {
   /// deleted, now or as soon as the cloud can be reached. What only it has is
   /// brought here before; what cannot be is an [OwnSyncOnlyThereException],
   /// unless the patient said that it may go ([losesFiles]).
-  Future<void> startAgain(StorageTarget cloud, {String? password, bool losesFiles = false}) async {
+  ///
+  /// [keepsKeyHere]: someone else may have one of the devices, so the new key
+  /// is not shared through the patient's Apple or Google account. The others
+  /// join with the password or a code. Once so, it stays so for the copies
+  /// that take its place.
+  Future<void> startAgain(
+    StorageTarget cloud, {
+    String? password,
+    bool losesFiles = false,
+    bool keepsKeyHere = false,
+  }) async {
     if (!losesFiles) await _bringHere(cloud);
     await _working(cloud, (work, watch) async {
       final chosen = await work.engine.policyOf(cloud.id);
       final former = (await work.runner.copies())[cloud];
       final people = await _mayTakePart(work);
       final addsNew = await work.ports.prefs.addsNewProfiles();
+      final wasOnlyHere = former != null && await work.ports.vault.isOnlyHere(former.setId);
       await _startCopy(
         work,
         cloud,
         password: password,
         watch: watch,
         former: former,
+        keepsKeyHere: keepsKeyHere || wasOnlyHere,
         choices: (policy, edits) =>
             chosen == null ? policy.withPeople(edits, people, addsNew: addsNew) : policy.like(chosen, edits),
       );
@@ -797,11 +829,21 @@ class OwnSyncController extends Notifier<OwnSync> {
   Future<void> answerPaused(({String kind, String profile, int missing}) paused, {required bool onPurpose}) =>
       _answering((engine) => engine.answerPaused(kind: paused.kind, profile: paused.profile, onPurpose: onPurpose));
 
+  /// Throws [OwnSyncChangedMeanwhileException].
   Future<void> answerReview(SyncReview review, Map<String, ReviewVersion> use) =>
-      _answering((engine) => engine.answerReview(review, use: use));
+      _deciding((engine) => engine.answerReview(review, use: use));
 
+  /// Throws [OwnSyncChangedMeanwhileException].
   Future<void> answerDeletion(SyncReview review, {required bool keep}) =>
-      _answering((engine) => engine.answerDeletion(review, keep: keep));
+      _deciding((engine) => engine.answerDeletion(review, keep: keep));
+
+  /// The question as it is now is shown before the patient is told that the
+  /// answer did not count.
+  Future<void> _deciding(Future<bool> Function(OwnSyncEngine engine) decide) async {
+    var isDecided = false;
+    await _answering((engine) async => isDecided = await decide(engine));
+    if (!isDecided) throw const OwnSyncChangedMeanwhileException();
+  }
 
   Future<void> _answering(Future<void> Function(OwnSyncEngine engine) body) async {
     await body(_mustWork.engine);

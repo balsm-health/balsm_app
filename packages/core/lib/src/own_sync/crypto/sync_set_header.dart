@@ -20,6 +20,7 @@ class SyncSetHeader {
     this.password,
     this.recovery,
     this.hasFormerOffer = false,
+    this.keepsKeyHere = false,
   });
 
   /// What two phones made of [base] at the same moment, with what each of
@@ -30,6 +31,7 @@ class SyncSetHeader {
           ownerTag: later.ownerTag == base.ownerTag ? earlier.ownerTag : later.ownerTag,
           password: _isSame(later.password, base.password) ? earlier.password : later.password,
           recovery: _isSame(later.recovery, base.recovery) ? earlier.recovery : later.recovery,
+          keepsKeyHere: base.keepsKeyHere,
         );
 
   factory SyncSetHeader.decode(Uint8List bytes) {
@@ -42,6 +44,7 @@ class SyncSetHeader {
         password: _wrapped(json['pw']),
         recovery: _wrapped(json['rk']),
         hasFormerOffer: json.containsKey('jo'),
+        keepsKeyHere: json['here'] == true,
       );
     } on SyncTooNewException {
       rethrow;
@@ -67,12 +70,14 @@ class SyncSetHeader {
     required String ownerTag,
     String? password,
     RecoveryKey? recovery,
+    bool keepsKeyHere = false,
   }) async =>
       SyncSetHeader(
         keyCheck: await keys.check(),
         ownerTag: ownerTag,
         password: password == null ? null : await wrapMaster(keys.master, password),
         recovery: recovery == null ? null : await wrapMaster(keys.master, recovery.value),
+        keepsKeyHere: keepsKeyHere,
       );
 
   /// The same copy, with some of what stands around its key replaced.
@@ -81,6 +86,7 @@ class SyncSetHeader {
         ownerTag: ownerTag ?? this.ownerTag,
         password: password ?? this.password,
         recovery: recovery ?? this.recovery,
+        keepsKeyHere: keepsKeyHere,
       );
 
   static bool _isSame(WrappedKey? a, WrappedKey? b) => jsonEncode(a?.toJson()) == jsonEncode(b?.toJson());
@@ -101,6 +107,11 @@ class SyncSetHeader {
   /// Balsm did. Never written again: any other header is without it.
   final bool hasFormerOffer;
 
+  /// Whether each device keeps the key to itself: it is not put where Apple or
+  /// Google would give it to the patient's other devices, as one of them may be
+  /// in other hands.
+  final bool keepsKeyHere;
+
   Uint8List encode() => utf8.encode(
         jsonEncode({
           'f': format,
@@ -110,6 +121,7 @@ class SyncSetHeader {
           'owner': ownerTag,
           if (password != null) 'pw': password!.toJson(),
           if (recovery != null) 'rk': recovery!.toJson(),
+          if (keepsKeyHere) 'here': true,
         }),
       );
 

@@ -141,6 +141,7 @@ final List<SyncEntity> kSyncEntities = List.unmodifiable(<SyncEntity>[
       'measure' => SyncKind.vitals,
       _ => SyncKind.reports,
     },
+    severalKinds: const {SyncKind.scans, SyncKind.vitals, SyncKind.reports},
     profileSql: '(SELECT p.health_profile_id FROM pregnancy p WHERE p.id = t.pregnancy_id)',
     groups: [
       const SyncGroup(SyncGroup.filing, ['pregnancy_id', 'about', 'kind']),
@@ -299,6 +300,7 @@ final List<SyncEntity> kSyncEntities = List.unmodifiable(<SyncEntity>[
       (_, 'scan') => SyncKind.scans,
       _ => SyncKind.reports,
     },
+    severalKinds: const {SyncKind.checkins, SyncKind.labs, SyncKind.scans, SyncKind.reports},
     profileSql: _ownProfile,
     groups: [
       const SyncGroup(SyncGroup.filing, ['type', 'source']),

@@ -197,9 +197,11 @@ class SyncRun {
     final leaving = await _tagsOf(
       policy.formerScopes.where((s) => _supports(s.kind) && !waiting.contains(s.profile)).toSet(),
     );
-    final toRead =
-        [...tags.entries, ...leaving.entries].where((t) => !isPaused(t.value.scope)).map((t) => t.key).toSet();
-    final (:opened, :damaged, :unread) = await _open(toRead);
+    final toRead = Map.fromEntries([...tags.entries, ...leaving.entries].where((t) => !isPaused(t.value.scope)));
+    final (:opened, :damaged, :unread) = await _open(
+      toRead,
+      on: scopes.where((s) => !isPaused(s)).map((s) => (kind: s.kind, profile: s.profile)).toSet(),
+    );
 
     var isPolicySent = await _fits(() => _writePolicy(policy));
     await _files?.learn(scopes.map((s) => s.kind).toSet());
@@ -433,7 +435,7 @@ class SyncRun {
   /// be sent.
   Future<SyncPolicy?> _readPolicy() async {
     final tag = await keys.tagOf(SyncBody.policyBucket);
-    final (:opened, :damaged, :unread) = await _open({tag});
+    final (:opened, :damaged, :unread) = await _open({tag: null});
     if (damaged.isNotEmpty) throw const SyncStoreFailedException();
     if (unread.isNotEmpty) return null;
     final read = opened
@@ -489,9 +491,14 @@ class SyncRun {
   /// Opens every object under [tags] that is not merged yet. One that cannot
   /// be read is replaced by another phone, or not ready: it stays known and
   /// unmerged, and is tried again, until a listing says it was removed. A
-  /// damaged one is reported and never removed.
-  Future<({List<_Opened> opened, List<KnownObject> damaged, List<KnownObject> unread})> _open(Set<String> tags) async {
-    final waiting = (await _objects.all()).where((o) => !o.isMerged && tags.contains(o.tag)).toList();
+  /// damaged one, or one that does not belong under its tag, is reported and
+  /// never removed. A tag without a bucket is the choice list's.
+  /// [on]: what syncs.
+  Future<({List<_Opened> opened, List<KnownObject> damaged, List<KnownObject> unread})> _open(
+    Map<String, _Bucket?> tags, {
+    Set<KindOfProfile> on = const {},
+  }) async {
+    final waiting = (await _objects.all()).where((o) => !o.isMerged && tags.containsKey(o.tag)).toList();
     final damaged = <KnownObject>[];
     final unread = <KnownObject>[];
     final opened = await inTurn(waiting.indexed, (o) async {
@@ -504,7 +511,16 @@ class SyncRun {
       }
       try {
         final body = await _envelope.open(bytes, setId: _objects.setId, name: object.name, tag: object.tag);
-        final items = body['i'] == null ? const <StoredItem>[] : SyncBody.itemsFrom(body, writtenAt: object.createdAt);
+        final items = switch (tags[object.tag]) {
+          null => const <StoredItem>[],
+          _Bucket(:final scope, :final index) => SyncBody.itemsFrom(
+              body,
+              scope: scope,
+              index: index,
+              isOn: (kind) => on.contains((kind: kind, profile: scope.profile)),
+              writtenAt: object.createdAt,
+            ),
+        };
         return _Opened(object, body, items);
       } on SyncObjectException {
         damaged.add(object);

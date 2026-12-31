@@ -136,6 +136,10 @@ class AuthStrings implements i69n.I69nMessageBundle {
   String get legal_updated => "Version";
   String get otp_resend => "Resend code";
   String get link_used_or_expired => "This link was already used or has expired. Ask for a new code.";
+  String get link_switch_title => "Sign in with this link?";
+  String get link_switch_body => "You'll be signed out of your current account first.";
+  String get link_device_only =>
+      "This account is on this device only. To use your email, open Profile, then “Go online”.";
   String get otp_in => "Resend in";
   String get verify => "Verify";
   String get pw_label => "Password";
@@ -237,6 +241,12 @@ class AuthStrings implements i69n.I69nMessageBundle {
         return otp_resend;
       case 'link_used_or_expired':
         return link_used_or_expired;
+      case 'link_switch_title':
+        return link_switch_title;
+      case 'link_switch_body':
+        return link_switch_body;
+      case 'link_device_only':
+        return link_device_only;
       case 'otp_in':
         return otp_in;
       case 'verify':
@@ -7192,7 +7202,7 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get cl_new_key => "Start again with a new key";
   String get cl_new_key_sub => "If a phone was lost or stolen";
   String get cl_new_key_body =>
-      "Balsm makes a new synced copy, gets the files that are only in the old one, and deletes that. A lost phone can’t read anything new. Your other phones have to join again.";
+      "Balsm makes a new synced copy in this cloud, gets the files only the old one has, and deletes that. A lost device can’t read anything new there. Your other devices have to join again.";
   String get cl_new_key_btn => "Start again";
   String get at_open => "Enter password";
   String get at_open_title => "Enter your password to sync";
@@ -7246,6 +7256,7 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get rv_title => "Changed on two phones";
   String rv_deleted(String name) => "$name was deleted on one phone and changed on another. Balsm kept it.";
   String rv_differs(String name) => "$name is not the same on your phones. Which one is right?";
+  String get rv_meanwhile => "This changed again meanwhile, so your answer wasn’t saved. Check it and choose again.";
   String get rv_keep => "Keep it";
   String get rv_delete => "Delete it";
   String get rv_in_use => "in use now";
@@ -7990,6 +8001,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return rv_deleted;
       case 'rv_differs':
         return rv_differs;
+      case 'rv_meanwhile':
+        return rv_meanwhile;
       case 'rv_keep':
         return rv_keep;
       case 'rv_delete':

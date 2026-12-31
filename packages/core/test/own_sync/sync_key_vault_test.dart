@@ -85,4 +85,68 @@ void main() {
     await phone.delete('s', owner: 'me', everywhere: true);
     expect(synced.entries, isEmpty);
   });
+
+  group('a key that stays on this device', () {
+    setUp(() => phone.write('s', keys, owner: 'me', onlyHere: true));
+
+    test('can be read here', () async {
+      expect((await phone.read('s', owner: 'me'))?.master, keys.master);
+    });
+
+    test('is not in the synced store', () => expect(synced.entries, isEmpty));
+
+    test('nor after it was written again', () async {
+      await phone.write('s', keys, owner: 'me');
+      expect(synced.entries, isEmpty);
+    });
+
+    test('nor after another account here wrote it', () async {
+      await phone.write('s', keys, owner: 'somebody');
+      expect(synced.entries, isEmpty);
+    });
+
+    test('nor when it is written after it was forgotten here', () async {
+      await phone.delete('s', owner: 'me', everywhere: false);
+      await phone.write('s', keys, owner: 'me');
+      expect(synced.entries, isEmpty);
+    });
+
+    test('that is known of it', () async => expect(await phone.isOnlyHere('s'), isTrue));
+
+    test('and of no other', () async => expect(await phone.isOnlyHere('other'), isFalse));
+
+    test('another copy still has its key in the synced store', () async {
+      await phone.write('other', keys, owner: 'me');
+      expect(synced.entries.keys, ['other']);
+    });
+
+    test('nothing is left of it once the copy is deleted', () async {
+      await phone.delete('s', owner: 'me', everywhere: true);
+      expect(await phone.isOnlyHere('s'), isFalse);
+    });
+  });
+
+  group('where it is not known whether the key is to stay here', () {
+    test('it is not put into the synced store', () async {
+      await phone.write('s', keys, owner: 'me', onlyHere: null);
+      expect(synced.entries, isEmpty);
+    });
+
+    test('it is not taken out of there either', () async {
+      await phone.write('s', keys, owner: 'me');
+      await phone.write('s', keys, owner: 'me', onlyHere: null);
+      expect(synced.entries.keys, ['s']);
+    });
+
+    test('nothing is noted for later', () async {
+      await phone.write('s', keys, owner: 'me', onlyHere: null);
+      expect(await phone.isOnlyHere('s'), isFalse);
+    });
+  });
+
+  test('a key that is to stay here from now on leaves the synced store', () async {
+    await phone.write('s', keys, owner: 'me');
+    await phone.write('s', keys, owner: 'me', onlyHere: true);
+    expect(synced.entries, isEmpty);
+  });
 }

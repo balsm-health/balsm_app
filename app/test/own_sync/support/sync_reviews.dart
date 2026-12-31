@@ -64,6 +64,38 @@ const SyncReview differingReview = SyncReview(
   },
 );
 
+/// The same item, asked about under another kind it was in before.
+final SyncReview inAnotherKind = SyncReview(
+  key: differingReview.key,
+  kind: 'reports',
+  profile: SyncPolicy.selfProfile,
+  deletedAt: null,
+  versions: differingReview.versions,
+);
+
+/// The same question about another item.
+final SyncReview ofAnotherItem = SyncReview(
+  key: (entity: 'allergy', itemId: 'y'),
+  kind: 'medical',
+  profile: SyncPolicy.selfProfile,
+  deletedAt: null,
+  versions: differingReview.versions,
+);
+
+/// The same item, after the other device changed it once more.
+const SyncReview laterReview = SyncReview(
+  key: (entity: 'allergy', itemId: 'x'),
+  kind: 'medical',
+  profile: SyncPolicy.selfProfile,
+  deletedAt: null,
+  versions: {
+    'severity': [
+      ReviewVersion(stamp: SyncStamp(1, 0, 'a'), value: {'severity': 'mild'}, isInUse: true),
+      ReviewVersion(stamp: SyncStamp(2, 0, 'b'), value: {'severity': 'moderate'}, isInUse: false),
+    ],
+  },
+);
+
 /// Things that arrived and are not in the app; invented.
 SetAsideItem setAside(
   String id, {

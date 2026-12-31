@@ -11,6 +11,7 @@ import '../policy/sync_policy.dart';
 import '../store/sync_store.dart';
 import '../track/cloud_ids.dart';
 import '../track/item_rows.dart';
+import '../track/item_states.dart';
 import 'in_turn.dart';
 import 'sync_body.dart';
 
@@ -59,17 +60,35 @@ Future<JoinPreview?> previewJoin({
       .fold<SyncPolicy?>(null, (all, p) => all?.merge(p) ?? p);
   if (policy == null) return null;
   final scopes = policy.scopes.where((s) => supported.contains(SyncKind.tryParse(s.kind))).toList();
-  final tags = await inTurn(
-    scopes.expand((s) => Iterable.generate(s.buckets, s.bucketName)),
-    keys.tagOf,
+  final on = scopes.map((s) => (s.kind, s.profile)).toSet();
+  final buckets = Map.fromEntries(
+    await inTurn(
+      scopes.expand((s) => Iterable.generate(s.buckets, (i) => (scope: s, index: i))),
+      (b) async => MapEntry(await keys.tagOf(b.scope.bucketName(b.index)), b),
+    ),
   );
-  final inCloud = (await open(tags.toSet()))
-      .expand((o) => SyncBody.itemsFrom(o.body, writtenAt: o.object.createdAt))
+  // What does not belong there is not taken in either.
+  List<StoredItem> itemsOf(({SyncObjectInfo object, Map<String, Object?> body}) o) {
+    final (:scope, :index) = buckets[o.object.tag]!;
+    try {
+      return SyncBody.itemsFrom(
+        o.body,
+        scope: scope,
+        index: index,
+        isOn: (kind) => on.contains((kind, scope.profile)),
+        writtenAt: o.object.createdAt,
+      );
+    } on SyncObjectException {
+      return const [];
+    }
+  }
+
+  final inCloud = (await open(buckets.keys.toSet()))
+      .expand(itemsOf)
       .where((i) => i.state.hasContent && _isCounted(i.entity))
       .map((i) => (entity: i.entity, id: i.itemId, kind: SyncKind.tryParse(i.kind)!))
       .toSet();
   final ids = await CloudIds.load(db, userId);
-  final on = scopes.map((s) => (s.kind, s.profile)).toSet();
   final here = (await inTurn(
     kSyncEntities.where((e) => _isCounted(e.name)),
     (e) async => (await ItemRows(db, userId).read(e, ids)).map(
