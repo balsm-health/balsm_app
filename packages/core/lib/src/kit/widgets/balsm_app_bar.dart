@@ -43,6 +43,7 @@ class BalsmAppBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
     final wrap = MediaQuery.textScalerOf(context).scale(1) > 1;
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 56),
@@ -61,11 +62,10 @@ class BalsmAppBar extends StatelessWidget {
                       title,
                       style: Typo.adapt(
                         context,
-                        const TextStyle(
-                          fontFamily: 'Montserrat',
+                        Typo.displayFace(isRtl).copyWith(
                           fontWeight: FontWeight.w700,
                           fontSize: FontSizes.heading,
-                          letterSpacing: -0.01 * 21,
+                          letterSpacing: isRtl ? 0 : -0.01 * 21,
                           color: AppColors.textPrimary,
                         ),
                       ),

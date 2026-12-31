@@ -334,7 +334,7 @@ class _MarkSlide extends StatelessWidget {
                           slide.title,
                           textAlign: TextAlign.center,
                           style: Typo.display(ar: ar)
-                              .copyWith(fontSize: FontSizes.title, height: 1.16, letterSpacing: -0.52),
+                              .copyWith(fontSize: FontSizes.title, height: 1.16, letterSpacing: ar ? 0 : -0.52),
                         ),
                       ),
                       const SizedBox(height: 13),

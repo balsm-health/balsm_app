@@ -338,8 +338,11 @@ class _PartRow extends StatelessWidget {
                             BoxDecoration(color: AppColors.ink50, borderRadius: BorderRadius.circular(AppRadii.pill)),
                         child: Text(
                           s.strings.common.roadmap,
-                          style: Typo.metaOf(context, ar: s.rtl)
-                              .copyWith(fontSize: FontSizes.eyebrow, fontWeight: FontWeight.w700, letterSpacing: 0.4),
+                          style: Typo.metaOf(context, ar: s.rtl).copyWith(
+                            fontSize: FontSizes.eyebrow,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: s.rtl ? 0 : 0.4,
+                          ),
                         ),
                       ),
                   ],

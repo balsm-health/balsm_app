@@ -1,0 +1,1 @@
+Arabic text is drawn joined up everywhere: the space the app put between its letters, and squeezed Arabic headings, are gone. Arabic names in English screens use Balsm's font too. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

@@ -45,7 +45,8 @@ ThemeData balsmTheme({bool ar = false, bool highContrast = false}) => ThemeData(
       useMaterial3: true,
       fontFamily: Typo.bodyFace(ar).fontFamily,
       // An Arabic name in an English screen, and the other way round.
-      fontFamilyFallback: [if (Typo.bodyFace(!ar).fontFamily case final other?) other],
+      fontFamilyFallback: Typo.bodyFace(ar).fontFamilyFallback,
+      textTheme: ar ? _joinedText : null,
       scaffoldBackgroundColor: AppColors.surface,
       canvasColor: AppColors.surface,
       popupMenuTheme: const PopupMenuThemeData(color: AppColors.surface, surfaceTintColor: Colors.transparent),
@@ -89,3 +90,25 @@ final _highContrastInputs = InputDecorationTheme(
     borderSide: BorderSide(color: ContrastPalette.high.borderFocus, width: ContrastPalette.high.focusWidth),
   ),
 );
+
+/// Material spaces its letters out (0.25 in the text everything inherits), which
+/// pulls the joined letters of Arabic apart.
+const _joinedText = TextTheme(
+  displayLarge: _joined,
+  displayMedium: _joined,
+  displaySmall: _joined,
+  headlineLarge: _joined,
+  headlineMedium: _joined,
+  headlineSmall: _joined,
+  titleLarge: _joined,
+  titleMedium: _joined,
+  titleSmall: _joined,
+  bodyLarge: _joined,
+  bodyMedium: _joined,
+  bodySmall: _joined,
+  labelLarge: _joined,
+  labelMedium: _joined,
+  labelSmall: _joined,
+);
+
+const _joined = TextStyle(letterSpacing: 0);

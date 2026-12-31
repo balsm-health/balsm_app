@@ -538,7 +538,7 @@ class _MedicalProfileScreenState extends ConsumerState<MedicalProfileScreen> {
                           style: Typo.meta(ar: s.rtl).copyWith(
                             fontSize: FontSizes.eyebrow,
                             fontWeight: FontWeight.w700,
-                            letterSpacing: 0.8,
+                            letterSpacing: s.rtl ? 0 : 0.8,
                             color: ContrastPalette.of(context).textTertiary,
                           ),
                         ),
@@ -660,7 +660,7 @@ class _NumField extends StatelessWidget {
                 style: Typo.meta(ar: s.rtl).copyWith(
                   fontSize: FontSizes.eyebrow,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: 0.8,
+                  letterSpacing: s.rtl ? 0 : 0.8,
                   color: ContrastPalette.of(context).textTertiary,
                 ),
               ),

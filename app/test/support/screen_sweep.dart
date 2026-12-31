@@ -246,8 +246,8 @@ class ScreenHarness {
           child: AccentScope(
             accent: state.accent,
             child: MaterialApp(
-              theme: balsmTheme(),
-              highContrastTheme: balsmTheme(highContrast: true),
+              theme: balsmTheme(ar: state.rtl),
+              highContrastTheme: balsmTheme(ar: state.rtl, highContrast: true),
               locale: language.locale,
               localizationsDelegates: GlobalMaterialLocalizations.delegates,
               supportedLocales: sweepLanguages.map((l) => l.locale),
@@ -310,6 +310,34 @@ class ScreenHarness {
                 '${r.source.split('/lib/').last}',
           ),
     );
+  }
+
+  /// The Arabic on screen in another face than Balsm's Arabic one. No Latin
+  /// face has the letters, so the phone's own font steps in.
+  Iterable<String> arabicInOtherFaces() => _arabicWhere(
+        (style) => ![style.fontFamily, ...?style.fontFamilyFallback].contains(Typo.bodyFace(true).fontFamily),
+      );
+
+  /// The Arabic on screen with space between letters, which join.
+  Iterable<String> arabicSpacedOut() => _arabicWhere((style) => (style.letterSpacing ?? 0) != 0);
+
+  Iterable<String> _arabicWhere(bool Function(TextStyle style) isWrong) =>
+      _paragraphs(find.byType(RichText, skipOffstage: false)).expand(
+        (r) => _runs(r.$2.text, const TextStyle()).where((run) => _arabic.hasMatch(run.text) && isWrong(run.style)).map(
+              (run) => '"${run.text}" ${run.style.fontFamily} ${run.style.letterSpacing} '
+                  '${_sourceOf(r.$1).split('/lib/').last}',
+            ),
+      );
+
+  static final _arabic = RegExp(r'[\u0620-\u064A]');
+
+  /// Each piece of text in [span] with the whole style it is drawn in.
+  static Iterable<({String text, TextStyle style})> _runs(InlineSpan span, TextStyle outer) {
+    final style = outer.merge(span.style);
+    return [
+      if (span case TextSpan(:final text?)) (text: text, style: style),
+      if (span case TextSpan(:final children?)) ...children.expand((c) => _runs(c, style)),
+    ];
   }
 
   /// The laid-out paragraphs [f] finds, leaving out icon glyphs (one-character
