@@ -72,6 +72,57 @@ void main() {
         'recovery claim': () => recovery(recoveryToken: 'r', newEmail: 'e', deviceId: 'd', deviceLabel: 'l'),
       };
 
+  group('a sign-in link on a device with a device-only account', () {
+    setUp(() async {
+      await storage.writeToken('balsm.user_id', 'device-id');
+      await storage.writeToken(kAccountModeKey, AccountMode.deviceOnly.wire);
+    });
+
+    test('is refused', () async {
+      expect((await signIn.verifyMagicLink(token: 't')).error, isA<ConflictFailure>());
+    });
+
+    test('leaves the stored account as it was', () async {
+      await signIn.verifyMagicLink(token: 't');
+      expect(await storage.readToken('balsm.user_id'), 'device-id');
+    });
+
+    test('stores no session', () async {
+      await signIn.verifyMagicLink(token: 't');
+      expect(await storage.readToken('balsm.access_token'), isNull);
+    });
+
+    test('never reaches the server', () async {
+      await signIn.verifyMagicLink(token: 't');
+      expect(api.calls, isEmpty);
+    });
+  });
+
+  group('an emailed code on a device with a device-only account', () {
+    setUp(() async {
+      await storage.writeToken('balsm.user_id', 'device-id');
+      await storage.writeToken(kAccountModeKey, AccountMode.deviceOnly.wire);
+    });
+
+    test('is not asked for to delete another account', () async {
+      expect((await signIn.requestDeletionOtp('e', 'EG')).error, isA<ConflictFailure>());
+    });
+
+    test('is not sent then', () async {
+      await signIn.requestDeletionOtp('e', 'EG');
+      expect(api.calls, isEmpty);
+    });
+
+    test('is refused', () async {
+      expect((await signIn.verifyEmailOtp(email: 'e', code: 'c')).error, isA<ConflictFailure>());
+    });
+
+    test('leaves the stored account as it was', () async {
+      await signIn.verifyEmailOtp(email: 'e', code: 'c');
+      expect(await storage.readToken('balsm.user_id'), 'device-id');
+    });
+  });
+
   test('every operation turns a server refusal and a crash into a failure, and stores no session', () async {
     for (final MapEntry(key: name, value: run) in operations().entries) {
       for (final error in <Exception>[_serverError, Exception('boom')]) {

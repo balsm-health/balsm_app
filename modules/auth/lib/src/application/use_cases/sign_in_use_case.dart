@@ -120,8 +120,10 @@ class SignInUseCase {
   /// The code that proves it is them before their account is deleted. Its
   /// email says a deletion was asked for, and its link opens the deletion
   /// screen. An unknown email returns success with no email sent.
+  /// Refused while the device holds a device-only account, as [verifyEmailOtp].
   Future<AppResult<void>> requestDeletionOtp(String email, String countryCode) async {
     try {
+      if (await _holdsDeviceOnlyAccount()) return AppResult.failure(const ConflictFailure('Device-only account'));
       await _adapter.requestOtp(email, countryCode, purpose: OtpPurpose.deleteAccount);
       return AppResult.success(null);
     } on AuthException catch (e) {
@@ -147,11 +149,15 @@ class SignInUseCase {
 
   /// Step 2: Verify OTP. On 423 returns [AppResult.failure] with a lockout-specific
   /// [NetworkFailure] and fires [LockoutTriggered] on the event bus.
+  ///
+  /// Refused, like [verifyMagicLink], while the device holds a device-only
+  /// account: signing in over it would leave its data under nobody.
   Future<AppResult<SignInResult>> verifyEmailOtp({
     required String email,
     required String code,
   }) async {
     try {
+      if (await _holdsDeviceOnlyAccount()) return AppResult.failure(const ConflictFailure('Device-only account'));
       final deviceId = await _ensureDeviceId();
       final deviceLabel = _deviceLabel();
 
@@ -220,8 +226,12 @@ class SignInUseCase {
   /// Magic-link sign-in: redeem the single-use token from the `balsm://auth/link`
   /// deep link for a session. Same persistence + [UserSignedIn] as OTP verify;
   /// the email is unknown here (the token alone identifies the account).
+  ///
+  /// Refused, with the link left unspent, while the device holds a device-only
+  /// account: only [goOnline] moves that account's data to a server account.
   Future<AppResult<SignInResult>> verifyMagicLink({required String token}) async {
     try {
+      if (await _holdsDeviceOnlyAccount()) return AppResult.failure(const ConflictFailure('Device-only account'));
       final deviceId = await _ensureDeviceId();
       final deviceLabel = _deviceLabel();
 
@@ -523,6 +533,9 @@ class SignInUseCase {
     await _storage.writeToken(_kDeviceId, id);
     return id;
   }
+
+  Future<bool> _holdsDeviceOnlyAccount() async =>
+      AccountMode.fromWire(await _storage.readToken(kAccountModeKey)) == AccountMode.deviceOnly;
 
   String _deviceLabel() => 'Balsm Flutter App';
 
