@@ -50,7 +50,7 @@ class BackupActions {
   })  : _openRestore = onRestore ?? openBackupRestore,
         _service = ref.read(backupServiceProvider),
         _prefs = ref.read(backupPrefsProvider),
-        _analytics = ref.read(analyticsLoggerProvider),
+        _telemetry = BackupTelemetry(ref.read(analyticsLoggerProvider)),
         _status = ref.read(syncStatusProvider.notifier),
         _container = ProviderScope.containerOf(context, listen: false),
         _messenger = ScaffoldMessenger.maybeOf(context);
@@ -61,7 +61,7 @@ class BackupActions {
   final void Function({required bool migrating})? onBusy;
   final BackupService _service;
   final BackupPrefs _prefs;
-  final AnalyticsLogger _analytics;
+  final BackupTelemetry _telemetry;
   final SyncStatusNotifier _status;
 
   /// For refreshing providers after a flow ends: the widget's `ref` may be
@@ -121,7 +121,7 @@ class BackupActions {
       return false;
     }
     await prefs.setEnabled(true);
-    _analytics.logEvent('backup_enabled', props: {'target': cloud.name}, key: true);
+    _telemetry.event(ProductEvent.backupEnabled, props: {'target': cloud.name}, key: true);
     final now = await mayUseMobileData();
     // The first run can take minutes: it goes on in the background and the
     // status and progress providers report it.
@@ -194,8 +194,10 @@ class BackupActions {
       final result = await service.switchTarget(to, deleteOld: deleteOld);
       if (!result.switched) return _say(m.switchFailed);
       await prefs.setTarget(to);
+      _telemetry.event(ProductEvent.backupCloudSwitched, props: {'target': to.name});
       if (result.oldDeletedForErasure) _say(m.erasedOld(targetName(from)));
-    } on Object {
+    } on Object catch (e, st) {
+      _telemetry.unexpected(BackupStage.switchCloud, e, st);
       _say(m.switchFailed);
     }
   }
@@ -207,6 +209,7 @@ class BackupActions {
     if (!await _connect(to) || !context.mounted) return;
     final manual = await mayUseMobileData();
     await prefs.setSecond(to);
+    _telemetry.event(ProductEvent.backupSecondEnabled, props: {'target': to.name});
     try {
       await _service.flush(manual: manual);
     } on Object {
@@ -238,8 +241,10 @@ class BackupActions {
     if (!ok) return false;
     try {
       await _service.stopSecond(() => prefs.setSecond(null));
+      _telemetry.event(ProductEvent.backupSecondDisabled, props: {'target': second.name});
       return true;
-    } on Object {
+    } on Object catch (e, st) {
+      _telemetry.unexpected(BackupStage.erase, e, st);
       _say(m.stopHereFailed(targetName(second)));
       return false;
     }
@@ -332,6 +337,7 @@ class BackupActions {
     );
     if (choice == null) return;
     await prefs.setEnabled(false);
+    _logDisabled(choice == _StopChoice.delete ? ProductBackupStop.delete : ProductBackupStop.keep);
     if (choice == _StopChoice.delete) await _deleteBackup(where);
   }
 
@@ -385,9 +391,11 @@ class BackupActions {
     if (ok != true) return false;
     if (second == null) {
       await prefs.setEnabled(false);
+      _logDisabled(ProductBackupStop.disconnect);
     } else {
       // The backup goes on in the other cloud.
       await _service.promoteSecond(() => prefs.setTarget(second));
+      _telemetry.event(ProductEvent.backupCloudSwitched, props: {'target': second.name});
     }
     return true;
   }
@@ -401,8 +409,12 @@ class BackupActions {
     final ok = await _sheet<bool>('backup/delete', (_) => _DeleteSheet(m: m, where: where));
     if (ok != true) return;
     await _prefs.setEnabled(false);
+    _logDisabled(ProductBackupStop.delete);
     await _deleteBackup(where);
   }
+
+  void _logDisabled(String how) =>
+      _telemetry.event(ProductEvent.backupDisabled, props: {'target': _prefs.target.name, 'action': how});
 
   /// "What's in your backup" (`BkWhatsIn`): what a backup holds and what it
   /// never does. Copy only; nothing is read.
@@ -438,7 +450,13 @@ class BackupActions {
     } on BackupLeftToOtherDeviceException {
       await _forgetBackup();
       _say(m.statusOwnedElsewhere);
-    } on Object {
+    } on Object catch (e, st) {
+      _telemetry
+        ..unexpected(BackupStage.erase, e, st)
+        ..event(
+          ProductEvent.backupFailed,
+          props: {'target': _prefs.target.name, 'error_class': backupErrorClass(e)},
+        );
       _say(m.deleteBackupFailed(where));
     }
   }

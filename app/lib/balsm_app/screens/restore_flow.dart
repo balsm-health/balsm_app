@@ -971,7 +971,8 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     try {
       _engine = container.read(restoreEngineForProvider)(target);
       found = await _engine!.discover();
-    } on Object catch (e) {
+    } on Object catch (e, st) {
+      _telemetry.searchFailed(target.name, e, st);
       // Offline, or the Google account picker was cancelled: not "no backup".
       if (_settings && _list != null && e is BackupUnavailableException) return _show(const _Declined());
       if (!deviceOnlySetup) return _show(_Failed(searching: true, isSilent: e is BackupNotAnsweringException));
@@ -1112,7 +1113,8 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
             ? _WrongPassword(tries: _wrongTries)
             : _Password(wrong: true, tries: _wrongTries),
       );
-    } on Object {
+    } on Object catch (e, st) {
+      _telemetry.unexpected(BackupStage.restore, e, st);
       return _show(const _Failed());
     }
     switch (resolution) {
@@ -1146,8 +1148,8 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     final List<ManifestAccount> owners;
     try {
       owners = await engine.preflight(c, keys, generation: generation);
-    } on Object catch (e) {
-      return _failed(e);
+    } on Object catch (e, st) {
+      return _failed(e, st);
     }
     if (_disposed) return;
     final current = _current;
@@ -1209,7 +1211,7 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
       if (!saved) return _show(const _SaveFailed());
       _saveSettled = true;
     }
-    _log('restore_started', {'target': _target.name, 'mode': _mode});
+    _log(ProductEvent.restoreStarted, {'target': _target.name, 'mode': _mode});
     await _run(engine, c, keys);
   }
 
@@ -1219,7 +1221,8 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
   Future<bool> _saveFirst() async {
     try {
       return await container.read(backupServiceProvider).saveBeforeReplace(keep: generation);
-    } on Object {
+    } on Object catch (e, st) {
+      _telemetry.unexpected(BackupStage.restore, e, st);
       return false;
     }
   }
@@ -1262,7 +1265,7 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     if (engine == null || c == null || keys == null || _disposed) return;
     final into = MergeAsSeparateProfile(from: account.id, to: current, displayName: restoredOwnerName(account));
     if (!await _merge(engine, c, keys, into)) return;
-    _log('restore_kept_as_family', {'target': _target.name});
+    _log(ProductEvent.restoreKeptAsFamily, {'target': _target.name});
     _show(_FamilyDone(account));
   }
 
@@ -1332,7 +1335,7 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
       return _show(const _Failed());
     }
     await _backUpAsOwn(container.read(backupServiceProvider), prefs);
-    _log('restore_kept_as_family', {'target': _target.name});
+    _log(ProductEvent.restoreKeptAsFamily, {'target': _target.name});
     _show(_FamilyDone(account));
   }
 
@@ -1369,16 +1372,16 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
             _leftOut = leftOut;
         }
       }
-    } on Object catch (e) {
+    } on Object catch (e, st) {
       _slowTimer?.cancel();
       // The connection dropped: the engine put the phone back as it was and
       // keeps what it fetched; it carries on once back online.
       if (_isNetwork(e)) {
-        _log('restore_paused', {'target': _target.name});
+        _log(ProductEvent.restorePaused, {'target': _target.name});
         _paused(stage, fraction);
         return null;
       }
-      _failed(e);
+      _failed(e, st);
       return null;
     } finally {
       // The engine closed the database (if it got that far) and moved a
@@ -1394,7 +1397,7 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
   /// brings in what only the backup has, then reopens the database so every
   /// screen reads it. False when it stopped (already shown).
   Future<bool> _merge(RestoreEngine engine, BackupCandidate c, BackupKeys keys, MergeInto into) async {
-    _log('restore_started', {'target': _target.name, 'mode': _mode});
+    _log(ProductEvent.restoreStarted, {'target': _target.name, 'mode': _mode});
     final accounts = await _follow(() => engine.merge(c, keys, into: into, generation: generation), swaps: false);
     if (accounts == null) return false;
     try {
@@ -1402,7 +1405,7 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     } on Object {
       // The rows are in; screens read them once they next open the database.
     }
-    _log('restore_completed', {'target': _target.name, 'key_source': _keySource, 'mode': _mode});
+    _log(ProductEvent.restoreCompleted, {'target': _target.name, 'key_source': _keySource, 'mode': _mode});
     return true;
   }
 
@@ -1433,12 +1436,13 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
       await container.read(backupServiceProvider).onRestored(_target, c.backupId, account: owner);
       await prefs.refreshOwner();
       await _carryOnBackingUp();
-    } on Object {
+    } on Object catch (e, st) {
       // Backups would then start a copy in the saved target; the restored
       // one stays reachable from the restore flow.
+      _telemetry.unexpected(BackupStage.restore, e, st);
     }
     await _dropDetailsOfOnline();
-    _log('restore_completed', {'target': _target.name, 'key_source': _keySource, 'mode': _mode});
+    _log(ProductEvent.restoreCompleted, {'target': _target.name, 'key_source': _keySource, 'mode': _mode});
     _summary = await container.read(restoredSummaryProvider)();
     if (replaceLockedAccount) {
       try {
@@ -1479,7 +1483,7 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
   Future<void> _carryOnBackingUp() async {
     if (prefs.isOnForOwner || prefs.ownerConsentAt != null || prefs.consentDeclined) return;
     await prefs.setEnabled(true);
-    _log('backup_enabled', {'target': _target.name});
+    _log(ProductEvent.backupEnabled, {'target': _target.name});
   }
 
   /// Sets up the restored account. A manifest holds the one account the
@@ -1594,7 +1598,7 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     exit(const RestoreExitDeviceOnly());
   }
 
-  void _failed(Object e) {
+  void _failed(Object e, StackTrace stackTrace) {
     final (view, errorClass) = switch (e) {
       RestoreNewerVersionException() => (const _Newer(), 'newer_version'),
       RestoreInsufficientSpaceException(:final neededBytes) => (_Space(neededBytes), 'insufficient_space'),
@@ -1612,7 +1616,14 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
       SocketException() || TimeoutException() => (const _Failed(), 'network'),
       _ => (const _Failed(), 'other'),
     };
-    _log('restore_failed', {'target': _target.name, 'error_class': errorClass, 'mode': _mode});
+    _telemetry
+      ..unexpected(BackupStage.restore, e, stackTrace, errorClass: errorClass)
+      // An error is not also a `key` event: crash reporting would hold it twice.
+      ..event(
+        ProductEvent.restoreFailed,
+        props: {'target': _target.name, 'error_class': errorClass, 'mode': _mode},
+        key: isExpectedBackupError(e),
+      );
     _show(view);
   }
 
@@ -1639,13 +1650,9 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     }
   }
 
-  void _log(String name, Map<String, Object?> props) {
-    try {
-      container.read(analyticsLoggerProvider).logEvent(name, props: props, key: true);
-    } on Object {
-      // Telemetry never stops a restore.
-    }
-  }
+  void _log(String name, Map<String, Object?> props) => _telemetry.event(name, props: props, key: true);
+
+  late final _telemetry = BackupTelemetry(container.read(analyticsLoggerProvider));
 }
 
 /// Restores a backup onto this phone: finds it (iPhone: iCloud first, with

@@ -130,6 +130,19 @@ void main() {
     expect(find.text(r(s).consent_foot), findsOneWidget);
   });
 
+  testWidgets('the ask being shown is an event', (tester) async {
+    await launch(tester);
+    expect(analytics.events.single.$1, 'backup_offer_shown');
+  });
+
+  testWidgets('Back from the ask is an event: declined', (tester) async {
+    await launch(tester);
+    await tester.binding.handlePopRoute();
+    await frames(tester);
+    expect(analytics.events.last.$1, 'backup_offer_declined');
+    expect(analytics.events.last.$2, {'result': 'not_now'});
+  });
+
   testWidgets('Where: Android offers Google Drive, and Balsm Cloud only as coming soon', (tester) async {
     final s = await launch(tester);
     await tester.tap(find.bySemanticsIdentifier('backup.consentTurnOn'));
@@ -214,8 +227,8 @@ void main() {
     expect(s.backup.target, BackupTarget.drive);
     expect(await prefs.backupConsentAt(), isNotNull);
     expect(await prefs.backupEnabled(), isTrue);
-    expect(analytics.events.single.$1, 'backup_enabled');
-    expect(analytics.events.single.$2, {'target': 'drive'});
+    expect(analytics.events.map((e) => e.$1), ['backup_offer_shown', 'backup_enabled']);
+    expect(analytics.events.last.$2, {'target': 'drive'});
     verify(() => service.setPassword('a-long-password')).called(1);
     expect(s.backup.passwordSet, isTrue);
   });
@@ -315,7 +328,7 @@ void main() {
     expect(s.backup.enabled, isFalse);
     expect(await prefs.backupConsentAt(), isNull);
     expect(await prefs.backupConsentDeclined(), isFalse);
-    expect(analytics.events, isEmpty);
+    expect(analytics.events.map((e) => e.$1), isNot(contains('backup_enabled')));
     verifyNever(() => service.flush(manual: any(named: 'manual')));
   });
 
@@ -331,7 +344,7 @@ void main() {
     expect(await prefs.backupConsentAt(), isNull);
     expect(await prefs.backupConsentDeclined(), isFalse);
     expect(find.text(accountMessagesOf('en').passwordRequiredBody), findsNothing);
-    expect(analytics.events, isEmpty);
+    expect(analytics.events.map((e) => e.$1), isNot(contains('backup_enabled')));
     verifyNever(() => service.flush(manual: any(named: 'manual')));
   });
 

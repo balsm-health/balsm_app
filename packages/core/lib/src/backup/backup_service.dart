@@ -1,18 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show FileSystemException, SocketException;
 
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, immutable;
-import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:http/http.dart' as http;
 
 import '../event_bus/event_bus.dart';
 import '../secure_storage/secure_storage_wrapper.dart';
 import '../telemetry/analytics_logger.dart';
+import '../telemetry/product_events.dart';
 import 'backup_exceptions.dart';
 import 'backup_owner.dart';
+import 'backup_telemetry.dart';
 import 'engine/backup_engine.dart';
 import 'engine/restore_engine.dart';
 import 'storage_usage.dart';
@@ -164,7 +163,7 @@ class BackupService {
         _engineFor = engineFor,
         _status = status,
         _secondStatus = secondStatus ?? SyncStatusNotifier(),
-        _analytics = analytics,
+        _telemetry = BackupTelemetry(analytics),
         _settings = settings,
         _onWifi = onWifi,
         _onMobileData = onMobileData ?? (() async => false),
@@ -234,7 +233,7 @@ class BackupService {
   /// The second backup's own status: trouble in one cloud says nothing about
   /// the copy in the other.
   final SyncStatusNotifier _secondStatus;
-  final AnalyticsLogger _analytics;
+  final BackupTelemetry _telemetry;
   final Future<BackupSettings> Function() _settings;
   final Future<bool> Function() _onWifi;
   final Future<bool> Function() _onMobileData;
@@ -379,9 +378,9 @@ class BackupService {
       await _serial(() => _flushOnce(manual));
       // Someone else signed in meanwhile: not theirs to see.
       if (await isOthers()) _showNothing();
-    } on Object catch (e) {
+    } on Object catch (e, st) {
       // Never thrown at callers: they may be unawaited or have joined a run.
-      await _reportUnexpected(e);
+      await _reportUnexpected(e, st);
     }
     final retry = _rerunIfDirty;
     _rerunIfDirty = false;
@@ -540,11 +539,11 @@ class BackupService {
     } on _OwnersUnknown {
       retries = true;
       await say(SyncState.offline, message: 'unavailable');
-    } on Object catch (e) {
+    } on Object catch (e, st) {
       final errorClass = _errorClass(e);
       retries = retries || errorClass == 'network';
       await say(errorClass == 'network' ? SyncState.offline : SyncState.error, message: errorClass);
-      _logFailed(target, errorClass);
+      _logFailed(target, errorClass, error: e, stackTrace: st);
     } finally {
       giveBackTime?.call();
       _onProgress?.call(null);
@@ -712,8 +711,13 @@ class BackupService {
 
   /// Shows an unexpected failure as [SyncState.error] (persisted, replacing a
   /// stale terminal state); if even that cannot be stored it is still shown.
-  Future<void> _reportUnexpected(Object e) async {
+  Future<void> _reportUnexpected(Object e, StackTrace stackTrace) async {
     final errorClass = _errorClass(e);
+    if (e is! _OwnersUnknown) {
+      _telemetry
+        ..unexpected(BackupStage.backup, e, stackTrace)
+        ..event(ProductEvent.backupFailed, props: {'error_class': errorClass});
+    }
     try {
       await _setStatus(SyncState.error, message: errorClass);
     } on Object {
@@ -749,6 +753,7 @@ class BackupService {
     Set<String> erased = const {},
     BackupTarget? second,
     void Function()? onCollected,
+    BackupStage stage = BackupStage.backup,
   }) async {
     final before = _status.current;
     _status.set(SyncState.syncing);
@@ -792,8 +797,8 @@ class BackupService {
           }
           if (purge.isNotEmpty && !collected) await _local.writeToken(_kDirty, '1');
           await _setStatus(SyncState.synced, lastSyncedAt: at);
-          _analytics.logEvent(
-            'backup_completed',
+          _telemetry.event(
+            ProductEvent.backupCompleted,
             props: {
               'target': target.name,
               'duration_ms': watch.elapsedMilliseconds,
@@ -833,8 +838,8 @@ class BackupService {
     } on _OwnersUnknown {
       await _ownersUnknown();
       return false;
-    } on Object catch (e) {
-      await _failed(target, e);
+    } on Object catch (e, st) {
+      await _failed(target, e, st, stage: stage);
       return false;
     } finally {
       giveBackTime?.call();
@@ -844,11 +849,12 @@ class BackupService {
 
   /// Owed and retried on reconnect. The status message is the error class,
   /// never the exception text (which may name files or accounts).
-  Future<void> _failed(BackupTarget target, Object e) async {
-    await _local.writeToken(_kDirty, '1');
+  Future<void> _failed(BackupTarget target, Object e, StackTrace stackTrace, {required BackupStage stage}) async {
     final errorClass = _errorClass(e);
+    // First: storing the status may fail too.
+    _logFailed(target, errorClass, error: e, stackTrace: stackTrace, stage: stage);
+    await _local.writeToken(_kDirty, '1');
     await _setStatus(errorClass == 'network' ? SyncState.offline : SyncState.error, message: errorClass);
-    _logFailed(target, errorClass);
   }
 
   /// Sets [s], remembering it across launches when it needs the user.
@@ -883,24 +889,28 @@ class BackupService {
 
   static const _purgeRecordError = 'purge_record';
 
-  void _logFailed(BackupTarget target, String errorClass) => _analytics.logEvent(
-        'backup_failed',
-        props: {'target': target.name, 'error_class': errorClass},
-        key: true,
-      );
+  /// An [error] that is the app's fault is reported as one too, so its event
+  /// is not also a `key` one (crash reporting would hold the failure twice).
+  void _logFailed(
+    BackupTarget target,
+    String errorClass, {
+    Object? error,
+    StackTrace? stackTrace,
+    BackupStage stage = BackupStage.backup,
+  }) {
+    if (error != null) _telemetry.unexpected(stage, error, stackTrace);
+    _telemetry.event(
+      ProductEvent.backupFailed,
+      props: {'target': target.name, 'error_class': errorClass},
+      key: error == null || isExpectedBackupError(error),
+    );
+  }
 
   /// Whether [e], thrown by a read of the backup ([history], [checkHealth]),
   /// means there is no connection, rather than some other failure.
   static bool isNetworkError(Object e) => _errorClass(e) == 'network';
 
-  static String _errorClass(Object e) => switch (e) {
-        BackupUnavailableException() => 'unavailable',
-        BackupNotAnsweringException() => _notAnsweringError,
-        SocketException() || TimeoutException() || http.ClientException() => 'network',
-        FileSystemException() => 'filesystem',
-        PlatformException() => 'platform',
-        _ => 'other',
-      };
+  static String _errorClass(Object e) => backupErrorClass(e);
 
   /// During a run in flight the retry is queued, not dropped: it runs after
   /// that run only if the backup is still owed then (so a launch that owes a
@@ -995,8 +1005,8 @@ class BackupService {
           done: true,
         );
         await _forgetLastSuccess();
-      } on Object catch (e) {
-        return _failed(target, e);
+      } on Object catch (e, st) {
+        return _failed(target, e, st, stage: BackupStage.erase);
       }
     }
     if (report) await _setStatus(SyncState.paused);
@@ -1174,8 +1184,8 @@ class BackupService {
       healthStorageKey,
       jsonEncode({'at': check.at.toUtc().toIso8601String(), 'restorable': check.restorable}),
     );
-    _analytics.logEvent(
-      'backup_health_checked',
+    _telemetry.event(
+      ProductEvent.backupHealthChecked,
       props: {'target': target.name, 'restorable': check.restorable},
     );
     return check;
@@ -1193,8 +1203,9 @@ class BackupService {
       if (last != null && _now().difference(last.at) < healthEvery) return;
       if (!s.cellular && !await _onWifi()) return;
       await checkHealth();
-    } on Object {
+    } on Object catch (e, st) {
       // Not checked this time.
+      _telemetry.unexpected(BackupStage.check, e, st);
     }
   }
 
@@ -1360,7 +1371,7 @@ class BackupService {
       if (purge.wholeErase) return _eraseWholeBackup(from, purge);
       final erasureOwed = purge.excluded.isNotEmpty;
       final removeOld = from != to && (deleteOld || erasureOwed);
-      if (!await _run(to, purge: purge.excluded)) return;
+      if (!await _run(to, purge: purge.excluded, stage: BackupStage.switchCloud)) return;
       // A kept old copy stays tracked (as does one whose delete failed), so
       // deleting the backup or an account later still reaches it. One that
       // another phone writes now is that phone's, so it is left.
@@ -1371,8 +1382,8 @@ class BackupService {
           final id = await old.backupId();
           isOldDeleted = await old.deleteStoredBackup(evenIfTakenOver: erasureOwed);
           if (id != null) await _untrack(_Copy(from, id));
-        } on Object catch (e) {
-          return _failed(from, e);
+        } on Object catch (e, st) {
+          return _failed(from, e, st, stage: BackupStage.switchCloud);
         }
       }
       // What was said of a second copy was of another arrangement.
@@ -1542,9 +1553,9 @@ class BackupService {
         erased: {...owed.erased, ...deleted}.difference(gone),
         done: owed.done,
       );
-    } on Object catch (e) {
+    } on Object catch (e, st) {
       await _local.writeToken(_kDirty, '1');
-      _logFailed((await _settings()).target, _errorClass(e));
+      _logFailed((await _settings()).target, _errorClass(e), error: e, stackTrace: st, stage: BackupStage.erase);
     }
   }
 

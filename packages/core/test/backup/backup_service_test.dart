@@ -157,6 +157,17 @@ class _Analytics extends NoopAnalyticsLogger {
   final events = <(String, Map<String, Object?>)>[];
   @override
   void logEvent(String name, {Map<String, Object?>? props, bool key = false}) => events.add((name, props ?? {}));
+
+  final errors = <(Object, StackTrace?)>[];
+  @override
+  void logError(
+    Object error, {
+    StackTrace? stackTrace,
+    String? message,
+    Map<String, Object?>? context,
+    bool fatal = false,
+  }) =>
+      errors.add((error, stackTrace));
 }
 
 void main() {
@@ -209,6 +220,7 @@ void main() {
       );
 
   setUp(() {
+    BackupTelemetry.resetForTest();
     told = [];
     bus = EventBus();
     status = SyncStatusNotifier();
@@ -508,6 +520,62 @@ void main() {
   });
 
   group('telemetry', () {
+    test('an unexpected failure is one error with a stack trace', () async {
+      drive().results.add(StateError('fake private text'));
+      final svc = build();
+      await svc.flush();
+      expect(analytics.errors.single.$2, isNotNull);
+      svc.dispose();
+    });
+
+    test('the error carries none of the exception text', () async {
+      drive().results.add(StateError('fake private text'));
+      final svc = build();
+      await svc.flush();
+      expect('${analytics.errors.single.$1}', isNot(contains('fake')));
+      svc.dispose();
+    });
+
+    test('no connection is not an error', () async {
+      drive().results.add(const SocketException('down'));
+      final svc = build();
+      await svc.flush();
+      expect(analytics.errors, isEmpty);
+      svc.dispose();
+    });
+
+    test('a full cloud is not an error', () async {
+      drive().results.add(const BackupStoreQuotaException());
+      final svc = build();
+      await svc.flush();
+      expect(analytics.errors, isEmpty);
+      svc.dispose();
+    });
+
+    test('a failure outside the run is an error too', () async {
+      final svc = BackupService(
+        bus: bus,
+        engineFor: (t) => engines[t]!,
+        status: status,
+        analytics: analytics,
+        settings: () async => throw StateError('fake private text'),
+        onWifi: () async => wifi,
+        local: local,
+        localOwners: () async => owners,
+      );
+      await svc.flush();
+      expect(analytics.errors, hasLength(1));
+      svc.dispose();
+    });
+
+    test('a failed switch names its stage', () async {
+      engines[BackupTarget.icloud]!.results.add(StateError('fake private text'));
+      final svc = build();
+      await svc.switchTarget(BackupTarget.icloud, deleteOld: false);
+      expect((analytics.errors.single.$1 as BackupFailure).stage, BackupStage.switchCloud);
+      svc.dispose();
+    });
+
     test('backup_completed carries only target, duration and buckets', () async {
       drive().results.add(BackupCompleted(DateTime(2026), 150 << 20, 42));
       final svc = build();

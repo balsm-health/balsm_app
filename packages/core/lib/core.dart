@@ -19,6 +19,7 @@ export 'src/backup/backup_key_derivation.dart';
 export 'src/backup/backup_owner.dart';
 export 'src/backup/backup_prefs.dart';
 export 'src/backup/backup_service.dart';
+export 'src/backup/backup_telemetry.dart';
 export 'src/backup/concurrent_conflict_resolver.dart';
 export 'src/backup/engine/backup_engine.dart';
 export 'src/backup/engine/backup_run_lock.dart';
@@ -52,6 +53,7 @@ export 'src/contracts/account_read_providers.dart';
 // Cross-module read contracts (ports bound in the app composition root).
 export 'src/contracts/account_summary.dart';
 export 'src/contracts/read_account_repository.dart';
+export 'src/crash/background_error_logger.dart';
 export 'src/crash/sentry_init.dart';
 export 'src/data_source/data_revision.dart';
 export 'src/data_source/data_source.dart';

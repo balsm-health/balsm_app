@@ -57,17 +57,22 @@ Future<void> maybeShowBackupConsent(BuildContext context, WidgetRef ref) async {
   if (kIsWeb || _offeredThisLaunch) return;
   if (!prefs.featureOn || prefs.enabled || prefs.consentAt != null || prefs.consentDeclined) return;
   _offeredThisLaunch = true;
+  final telemetry = BackupTelemetry(ref.read(analyticsLoggerProvider))..event(ProductEvent.backupOfferShown);
+  Future<void> decline(String how) {
+    telemetry.event(ProductEvent.backupOfferDeclined, props: {'result': how});
+    return prefs.declineConsent();
+  }
+
   final target = await Navigator.of(context).push<BackupTarget>(
     MaterialPageRoute<BackupTarget>(
       settings: const RouteSettings(name: 'backup/consent'),
       builder: (_) => Directionality(textDirection: s.dir, child: _ConsentFlow(s: s)),
     ),
   );
-  if (target == null) return prefs.declineConsent();
+  if (target == null) return decline(ProductBackupDecline.notNow);
   if (!context.mounted) return;
   // Resolved now: the password sheet can outlive this widget's ref.
   final service = ref.read(backupServiceProvider);
-  final analytics = ref.read(analyticsLoggerProvider);
   // The next steps are the account module's, in the app's language (Arabic is
   // a deferred library).
   await accountStrings.loadFor(Locale(s.lang.value));
@@ -84,7 +89,7 @@ Future<void> maybeShowBackupConsent(BuildContext context, WidgetRef ref) async {
   // Before anything is saved the cloud must be reachable; if it isn't, the
   // patient is told so there and then, and "Not now" there is a "Not now".
   final cloud = await connectBackupCloud(context, m: m, service: service, target: target, accent: s.accent);
-  if (cloud == null) return prefs.declineConsent();
+  if (cloud == null) return decline(ProductBackupDecline.notConnected);
   if (!context.mounted) return;
   final protection = await chooseBackupProtection(context, m: m, service: service, accent: s.accent);
   // Back from the lock step: nothing saved, and the ask comes back next
@@ -95,7 +100,8 @@ Future<void> maybeShowBackupConsent(BuildContext context, WidgetRef ref) async {
   try {
     // Another account's backup stays as it is; this one gets its own.
     await service.claim();
-  } on Object {
+  } on Object catch (e, st) {
+    telemetry.unexpected(BackupStage.backup, e, st);
     messenger?.showSnackBar(SnackBar(content: Text(m.backupFailed)));
     return;
   }
@@ -108,14 +114,15 @@ Future<void> maybeShowBackupConsent(BuildContext context, WidgetRef ref) async {
       if (wasPaused) await service.liftPause();
       await service.setPassword(password);
       await prefs.setPasswordSet(true);
-    } on Object {
+    } on Object catch (e, st) {
+      telemetry.unexpected(BackupStage.backup, e, st);
       await _undoFailedPassword(prefs, service, target: before, wasPaused: wasPaused);
       messenger?.showSnackBar(SnackBar(content: Text(s.strings.restore.consent_pw_failed)));
       return;
     }
   }
   await prefs.setEnabled(true);
-  analytics.logEvent('backup_enabled', props: {'target': cloud.name}, key: true);
+  telemetry.event(ProductEvent.backupEnabled, props: {'target': cloud.name}, key: true);
   if (protection.recoveryKey && context.mounted) unawaited(openRecoveryKey(context, accent: s.accent));
   try {
     if (wasPaused && protection.password == null) await service.liftPause();

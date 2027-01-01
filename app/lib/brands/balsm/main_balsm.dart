@@ -237,7 +237,7 @@ Future<void> bootstrap({
   } on Object catch (e, st) {
     // Never fatal: recovery only moves files back into place, and the key
     // check below still catches a database left without its key.
-    const SentryAnalyticsLogger().logError(e, stackTrace: st, message: 'restore recovery failed');
+    const BackupTelemetry(SentryAnalyticsLogger()).unexpected(BackupStage.recovery, e, st);
   }
 
   // An encrypted database whose key the keychain no longer returns (the iOS

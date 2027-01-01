@@ -91,7 +91,14 @@ Future<SignInRestoreOutcome> offerOwnBackupAfterSignIn(BuildContext context, Wid
       builder: (_) => SignInRestorePage(
         s: s,
         userId: userId,
-        discover: (t) => container.read(restoreEngineForProvider)(t).discover(),
+        discover: (t) async {
+          try {
+            return await container.read(restoreEngineForProvider)(t).discover();
+          } on Object catch (e, st) {
+            BackupTelemetry(container.read(analyticsLoggerProvider)).searchFailed(t.name, e, st);
+            rethrow;
+          }
+        },
       ),
     ),
   );

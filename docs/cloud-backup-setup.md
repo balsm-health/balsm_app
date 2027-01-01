@@ -132,6 +132,36 @@ encrypted cloud backup is the only copy that leaves the phone.
 - Delete the account (or use the dev "Delete now"): the account's data leaves
   the backup; deleting the last account on the phone deletes the whole backup.
 
+## 7. Events and error reports
+
+All through `BackupTelemetry` (core), with the names in `ProductEvent`. Values
+are constants or coarse buckets: never a name, address, file, exact size, id or
+exception text. `target` is `icloud` or `drive`.
+
+| Event | When | Properties |
+|---|---|---|
+| `backup_offer_shown` | the one-time ask is shown | none |
+| `backup_offer_declined` | it is answered no | `result`: `not_now`, `not_connected` |
+| `backup_enabled` | backup is turned on | `target` |
+| `backup_disabled` | backup is turned off | `target`, `action`: `keep`, `delete`, `disconnect` |
+| `backup_cloud_switched` | the backup moved to another cloud | `target` (new) |
+| `backup_second_enabled` / `backup_second_disabled` | a second cloud is added / stopped | `target` |
+| `backup_completed` | a run finished | `target`, `duration_ms`, `size_bucket`, `files_bucket` |
+| `backup_failed` | a run or a deletion failed | `target`, `error_class` |
+| `backup_health_checked` | the backup was checked | `target`, `restorable` (redacted: not on the allowlist) |
+| `restore_search_failed` | looking for backups failed | `target`, `error_class` |
+| `restore_started` / `restore_completed` | a restore begins / ends | `target`, `mode` (+ `key_source` when completed) |
+| `restore_paused` | the connection dropped | `target` |
+| `restore_failed` | a restore failed | `target`, `mode`, `error_class` |
+| `restore_kept_as_family` | added as a family profile | `target` |
+
+Unexpected failures also go to crash reporting as a `BackupFailure` (stage,
+error class, exception type) with the stack trace, once per app run each. The
+original exception is never sent. Conditions the feature is made to meet (no
+connection, full cloud, wrong password, another phone's backup…) are not errors:
+see `isExpectedBackupError`. The background task reports unexpected failures
+only; its product events are not sent.
+
 ## Release checklist
 
 Tick every box before the `cloud_backup` flag is turned on for real users. The

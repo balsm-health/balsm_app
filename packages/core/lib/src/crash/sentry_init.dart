@@ -1,5 +1,6 @@
 import 'package:balsm_api/balsm_api.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
+import '../backup/backup_telemetry.dart';
 import '../config/flavor.dart';
 import '../telemetry/telemetry_scrubber.dart';
 
@@ -7,26 +8,59 @@ Future<void> initSentry() async {
   final dsn = FlavorConfig.current.sentryDsn;
   if (dsn == null || dsn.isEmpty) return;
 
+  await SentryFlutter.init((options) => _configure(options, dsn));
+  await _tagBuild();
+}
+
+/// The same crash reporting for a background isolate, through the Dart SDK
+/// only: the native one belongs to the app, which may be running in the same
+/// process. Only errors passed to [sendBackgroundError] leave it; what the SDK
+/// catches by itself there is dropped, as its text was not chosen by us.
+Future<void> _initBackgroundSentry() async {
+  final dsn = FlavorConfig.current.sentryDsn;
+  if (dsn == null || dsn.isEmpty) return;
+
+  await Sentry.init((options) {
+    _configure(options, dsn);
+    options.beforeSend = (event, hint) => event.throwable is BackupFailure ? _scrub(event) : null;
+  });
+  await _tagBuild();
+}
+
+Future<void>? _background;
+
+/// Sends [error] from a background isolate, starting crash reporting there
+/// first. Completes once it is sent (the Dart SDK keeps no queue on disk).
+Future<void> sendBackgroundError(Object error, StackTrace? stackTrace, Map<String, Object?>? context) async {
+  await (_background ??= _initBackgroundSentry());
+  await Sentry.captureException(
+    error,
+    stackTrace: stackTrace,
+    withScope: (scope) => scope.setContexts('error_context', scrubTelemetry(context)),
+  );
+}
+
+void _configure(SentryOptions options, String dsn) {
   const version = String.fromEnvironment('APP_VERSION', defaultValue: '0.0.1');
   const build = String.fromEnvironment('BUILD_NUMBER', defaultValue: '1');
   final flavor = FlavorConfig.current.flavor.name;
 
-  await SentryFlutter.init((options) {
-    options
-      ..dsn = dsn
-      ..environment = flavor
-      ..release = 'balsm@$version+$build-$flavor'
-      // Defence-in-depth: scrub every outbound payload against the canonical
-      // non-PHI allowlist. The telemetry logger already scrubs at the source;
-      // this catches anything Sentry auto-instrumentation adds.
-      ..beforeSend = ((event, hint) => _scrub(event))
-      ..beforeBreadcrumb = ((breadcrumb, hint) => _scrubBreadcrumb(breadcrumb))
-      // In-app feedback is its own event type and skips beforeSend. Its message
-      // is the patient's note and is sent as typed; the breadcrumbs and route it
-      // carries get the same scrub as everything else.
-      ..beforeSendFeedback = (event, hint) => _scrub(event);
-  });
+  options
+    ..dsn = dsn
+    ..environment = flavor
+    ..release = 'balsm@$version+$build-$flavor'
+    // Defence-in-depth: scrub every outbound payload against the canonical
+    // non-PHI allowlist. The telemetry logger already scrubs at the source;
+    // this catches anything Sentry auto-instrumentation adds.
+    ..beforeSend = ((event, hint) => _scrub(event))
+    ..beforeBreadcrumb = ((breadcrumb, hint) => _scrubBreadcrumb(breadcrumb))
+    // In-app feedback is its own event type and skips beforeSend. Its message
+    // is the patient's note and is sent as typed; the breadcrumbs and route it
+    // carries get the same scrub as everything else.
+    ..beforeSendFeedback = (event, hint) => _scrub(event);
+}
 
+Future<void> _tagBuild() async {
   // `brand` and `flavor` as tags, the names product analytics uses for the
   // same build fields, so both portals filter builds alike. `environment`
   // above already carries the flavor, but says nothing about the brand.

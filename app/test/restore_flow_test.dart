@@ -52,6 +52,17 @@ class _Analytics extends NoopAnalyticsLogger {
   @override
   void logEvent(String name, {Map<String, Object?>? props, bool key = false}) => events.add((name, props));
   List<String> get names => events.map((e) => e.$1).toList();
+
+  final errors = <({Object error, StackTrace? stackTrace})>[];
+  @override
+  void logError(
+    Object error, {
+    StackTrace? stackTrace,
+    String? message,
+    Map<String, Object?>? context,
+    bool fatal = false,
+  }) =>
+      errors.add((error: error, stackTrace: stackTrace));
 }
 
 class _Offline extends Mock implements OfflineAccountService {}
@@ -299,6 +310,7 @@ void main() {
   setUp(() {
     engine = _Engine();
     keychain = _Keychain();
+    BackupTelemetry.resetForTest();
     analytics = _Analytics();
     offline = _Offline();
     data = _Data();
@@ -842,6 +854,61 @@ void main() {
 
       expect(exit, isA<RestoreExitFresh>());
       expect(engine.restored, isEmpty);
+    });
+  });
+
+  group('error reports', () {
+    testWidgets('an unexpected restore failure is one error with a stack trace', (tester) async {
+      engine
+        ..candidates = [_candidate('b1')]
+        ..restoreError = ArgumentError('fake-private-text');
+      await openFlow(tester);
+      expect(analytics.errors.single.stackTrace, isNotNull);
+    });
+
+    testWidgets('it carries none of the exception text', (tester) async {
+      engine
+        ..candidates = [_candidate('b1')]
+        ..restoreError = ArgumentError('fake-private-text');
+      await openFlow(tester);
+      expect('${analytics.errors.single.error}', 'BackupFailure(restore, other, ArgumentError)');
+    });
+
+    testWidgets('a backup from a newer app is not an error', (tester) async {
+      engine
+        ..candidates = [_candidate('b1')]
+        ..preflightError = const RestoreNewerVersionException();
+      await openFlow(tester);
+      expect(analytics.errors, isEmpty);
+    });
+
+    testWidgets('a key that cannot be read is an error', (tester) async {
+      engine
+        ..candidates = [_candidate('b1')]
+        ..resolve = (_) => throw StateError('fake-private-text');
+      await openFlow(tester);
+      expect(analytics.errors, hasLength(1));
+    });
+
+    testWidgets('a wrong password is not an error', (tester) async {
+      engine
+        ..candidates = [_candidate('b1')]
+        ..resolve = (_) => throw const RestoreWrongPasswordException();
+      await openFlow(tester);
+      expect(analytics.errors, isEmpty);
+    });
+
+    testWidgets('a failed search is an event with its class', (tester) async {
+      engine.discoverError = const SocketException('fake-private-text');
+      await openFlow(tester);
+      expect(analytics.events.single.$1, 'restore_search_failed');
+      expect(analytics.events.single.$2, {'target': 'drive', 'error_class': 'network'});
+    });
+
+    testWidgets('an unexpected search failure is an error', (tester) async {
+      engine.discoverError = StateError('fake-private-text');
+      await openFlow(tester);
+      expect(analytics.errors, hasLength(1));
     });
   });
 

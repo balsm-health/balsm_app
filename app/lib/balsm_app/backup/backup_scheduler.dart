@@ -144,6 +144,7 @@ void backupCallbackDispatcher() {
     if (task != kBackupDailyTask) return true;
     var enabled = true;
     var cellular = false;
+    final errors = BackgroundErrorLogger();
     try {
       final kv = await SharedPrefsKVDataSource.create();
       await kv.delete(_kNextRun);
@@ -156,9 +157,9 @@ void backupCallbackDispatcher() {
     }
     Future<void> work() async {
       try {
-        enabled = await runBackgroundBackup();
-      } on Object {
-        // The same.
+        enabled = await runBackgroundBackup(analytics: errors);
+      } on Object catch (e, st) {
+        BackupTelemetry(errors).unexpected(BackupStage.background, e, st);
       }
       try {
         // Even when the backup failed.
@@ -169,6 +170,7 @@ void backupCallbackDispatcher() {
     }
 
     await work().timeout(kBackgroundRunLimit, onTimeout: () {});
+    await errors.flush();
     // Backup turned off since the task was scheduled: stop waking the phone.
     await registerBackupScheduler(enabled: enabled, cellular: cellular);
     return true;
@@ -185,14 +187,15 @@ void backupCallbackDispatcher() {
 /// (its account still to set up, or files cut short), or when a backup
 /// succeeded within [_recentEnough].
 ///
-/// Limits of the background engine: it has no telemetry backend, and on
-/// Android it lacks the app's own channels (`balsm/disk`, Block Store), so
-/// free space is unknown there and a key that exists only in Block Store
-/// cannot be read (the run then fails and the app retries later).
+/// Limits of the background engine: unexpected failures go to [analytics]
+/// (crash reporting) but product events go nowhere. On Android it lacks the
+/// app's own channels (`balsm/disk`, Block Store), so free space is unknown
+/// there and a key that exists only in Block Store cannot be read (the run
+/// then fails and the app retries later).
 ///
 /// Returns whether automatic backups are still on (so the schedule can be
 /// kept): false when backup is off or set to "Only when I tap Back up now".
-Future<bool> runBackgroundBackup() async {
+Future<bool> runBackgroundBackup({AnalyticsLogger analytics = const NoopAnalyticsLogger()}) async {
   WidgetsFlutterBinding.ensureInitialized();
   FlavorConfig.initFromEnvironment();
   final kv = await SharedPrefsKVDataSource.create();
@@ -240,7 +243,7 @@ Future<bool> runBackgroundBackup() async {
         locations: locations,
       ),
       status: SyncStatusNotifier(),
-      analytics: const NoopAnalyticsLogger(),
+      analytics: analytics,
       settings: settings,
       onWifi: onUnmeteredNetwork,
       local: keychain,

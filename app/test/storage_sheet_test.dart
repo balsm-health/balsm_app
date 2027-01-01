@@ -24,6 +24,17 @@ import 'support/flag_overrides.dart';
 class _Service extends Mock implements BackupService {}
 
 class _Analytics extends NoopAnalyticsLogger {
+  final errors = <Object>[];
+  @override
+  void logError(
+    Object error, {
+    StackTrace? stackTrace,
+    String? message,
+    Map<String, Object?>? context,
+    bool fatal = false,
+  }) =>
+      errors.add(error);
+
   final events = <(String, Map<String, Object?>?)>[];
   @override
   void logEvent(String name, {Map<String, Object?>? props, bool key = false}) => events.add((name, props));
@@ -95,6 +106,7 @@ void main() {
 
   setUp(() {
     service = _Service();
+    BackupTelemetry.resetForTest();
     analytics = _Analytics();
     usage = null;
     backupBytes = null;
@@ -870,6 +882,63 @@ void main() {
 
       expect(s.backup.enabled, isFalse);
       verify(() => service.deleteBackup()).called(1);
+    });
+
+    group('telemetry', () {
+      Future<void> move(WidgetTester tester) async {
+        final s = stateWith();
+        await s.backup.setTarget(BackupTarget.icloud);
+        await s.backup.setEnabled(true);
+        await s.backup.setPasswordSet(true);
+        await openSheet(tester, s, platform: TargetPlatform.iOS);
+        await connect(tester, StorageTarget.gdrive);
+        await tester.tap(find.bySemanticsIdentifier('backup.moveConfirm'));
+        await frames(tester);
+      }
+
+      Future<void> stopAndDelete(WidgetTester tester) async {
+        final s = stateWith();
+        await s.backup.setTarget(BackupTarget.drive);
+        await s.backup.setEnabled(true);
+        await openSheet(tester, s);
+        await tester.tap(find.bySemanticsIdentifier('storage.disconnect'));
+        await frames(tester);
+        await tester.tap(find.bySemanticsIdentifier('backup.stopDeleteCopy'));
+        await frames(tester);
+        await tester.tap(find.bySemanticsIdentifier('backup.stopConfirm'));
+        await frames(tester);
+      }
+
+      testWidgets('a completed move names the new cloud', (tester) async {
+        await move(tester);
+        expect(analytics.events.single.$1, 'backup_cloud_switched');
+        expect(analytics.events.single.$2, {'target': 'drive'});
+      });
+
+      testWidgets('a move that throws is an error', (tester) async {
+        when(() => service.switchTarget(any(), deleteOld: any(named: 'deleteOld')))
+            .thenThrow(StateError('fake-private-text'));
+        await move(tester);
+        expect('${analytics.errors.single}', 'BackupFailure(switch, other, StateError)');
+      });
+
+      testWidgets('turning off says how', (tester) async {
+        await stopAndDelete(tester);
+        expect(analytics.events.single.$1, 'backup_disabled');
+        expect(analytics.events.single.$2, {'target': 'drive', 'action': 'delete'});
+      });
+
+      testWidgets('a delete that fails is an error', (tester) async {
+        when(() => service.deleteBackup()).thenThrow(StateError('fake-private-text'));
+        await stopAndDelete(tester);
+        expect('${analytics.errors.single}', 'BackupFailure(erase, other, StateError)');
+      });
+
+      testWidgets('a delete without a connection is not an error', (tester) async {
+        when(() => service.deleteBackup()).thenThrow(const BackupUnavailableException('fake-private-text'));
+        await stopAndDelete(tester);
+        expect(analytics.errors, isEmpty);
+      });
     });
 
     testWidgets('turning on while paused warns that the backup will be replaced', (tester) async {
