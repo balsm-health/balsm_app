@@ -1826,7 +1826,7 @@ void main() {
       expect((await svc.checkHealth())?.restorable, isFalse);
       expect((await svc.lastHealthCheck())?.restorable, isFalse);
       expect(analytics.events.last.$1, 'backup_health_checked');
-      expect(analytics.events.last.$2, {'target': 'drive', 'restorable': false});
+      expect(analytics.events.last.$2, {'target': 'drive', 'result': 'damaged'});
       svc.dispose();
     });
 

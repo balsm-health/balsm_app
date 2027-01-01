@@ -148,7 +148,7 @@ exception text. `target` is `icloud` or `drive`.
 | `backup_second_enabled` / `backup_second_disabled` | a second cloud is added / stopped | `target` |
 | `backup_completed` | a run finished | `target`, `duration_ms`, `size_bucket`, `files_bucket` |
 | `backup_failed` | a run or a deletion failed | `target`, `error_class` |
-| `backup_health_checked` | the backup was checked | `target`, `restorable` (redacted: not on the allowlist) |
+| `backup_health_checked` | the backup was checked | `target`, `result` (`restorable` or `damaged`) |
 | `restore_search_failed` | looking for backups failed | `target`, `error_class` |
 | `restore_started` / `restore_completed` | a restore begins / ends | `target`, `mode` (+ `key_source` when completed) |
 | `restore_paused` | the connection dropped | `target` |

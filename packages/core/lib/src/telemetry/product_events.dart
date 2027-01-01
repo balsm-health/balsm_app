@@ -106,7 +106,7 @@ abstract final class ProductEvent {
   /// `target` (absent when the run did not get that far), `error_class`.
   static const backupFailed = 'backup_failed';
 
-  /// `target`, `restorable` (redacted: not on the allowlist).
+  /// `target`, `result`: [ProductBackupHealth].
   static const backupHealthChecked = 'backup_health_checked';
 
   /// Looking for backups in a cloud failed. `target`, `error_class`.
@@ -172,4 +172,10 @@ abstract final class ProductLocateResult {
   static const denied = 'denied';
   static const deniedForever = 'denied_forever';
   static const unavailable = 'unavailable';
+}
+
+/// `result` of [ProductEvent.backupHealthChecked].
+abstract final class ProductBackupHealth {
+  static const restorable = 'restorable';
+  static const damaged = 'damaged';
 }

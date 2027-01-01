@@ -1186,7 +1186,10 @@ class BackupService {
     );
     _telemetry.event(
       ProductEvent.backupHealthChecked,
-      props: {'target': target.name, 'restorable': check.restorable},
+      props: {
+        'target': target.name,
+        'result': check.restorable ? ProductBackupHealth.restorable : ProductBackupHealth.damaged,
+      },
     );
     return check;
   }
