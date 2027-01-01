@@ -104,6 +104,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher_platform_interface/link.dart' show LinkDelegate;
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
+import 'either_finder.dart';
+
 const _email = 'design.e2e@example.com';
 const _password = 'design-e2e-pass';
 const _medName = 'Test med';
@@ -155,10 +157,6 @@ class _RecordingAdapter implements dio.HttpClientAdapter {
   @override
   void close({bool force = false}) {}
 }
-
-/// Matches when either finder does.
-Finder _either(Finder a, Finder b) =>
-    find.byElementPredicate((e) => a.evaluate().contains(e) || b.evaluate().contains(e));
 
 Finder _roundBtn(String label) => find.byWidgetPredicate((w) => w is RoundBtn && w.semanticLabel == label);
 
@@ -298,7 +296,7 @@ void main() {
         ...e2eApiOverrides(auth: FakeAuthApi(), maintenance: maintenance),
         // Hermetic: the release manifest is not fetched from the web host.
         maintenanceNoticeSourceProvider.overrideWithValue(FakeManifestMaintenanceSource()),
-        // No device location: Home's "Nearby" would otherwise raise the iOS
+        // No device location: opening Nearby would otherwise raise the iOS
         // location prompt, a native alert that covers every screenshot.
         deviceLocationProvider.overrideWith((ref) async => (position: null, issue: DeviceLocationIssue.denied)),
       ],
@@ -343,8 +341,8 @@ void main() {
     // older one went Get started → Device only.
     final device = find.text(_en.onboarding.w_device);
     final start = find.text(_en.walkthrough.wt_start);
-    final welcome = _either(device, start);
-    await pumpUntil(tester, _either(skip.hitTestable(), welcome));
+    final welcome = either(device, start);
+    await pumpUntil(tester, either(skip.hitTestable(), welcome));
     if (skip.hitTestable().evaluate().isNotEmpty) {
       await tapWhenReady(tester, skip.hitTestable());
       await pumpUntil(tester, welcome);
@@ -397,7 +395,7 @@ void main() {
   /// Meds → + → name → Add medication (as offline_account_test.dart).
   Future<void> addMedication(WidgetTester tester) async {
     await tapWhenReady(tester, find.text(_en.nav.tab_meds));
-    await tapWhenReady(tester, find.bySemanticsLabel('Add'));
+    await tapWhenReady(tester, find.bySemanticsLabel(_en.meds.med_add_title));
     await pumpUntil(tester, find.widgetWithText(TextField, 'Medication name'));
     await tester.enterText(find.widgetWithText(TextField, 'Medication name'), _medName);
     FocusManager.instance.primaryFocus?.unfocus();
@@ -696,8 +694,10 @@ void main() {
     await pumpUntil(tester, find.text(f.medical_intro(_memberShort)));
     expect(find.text(f.medical_allergies_none), findsOneWidget);
     await tapWhenReady(tester, find.text('B+'));
-    // The two chip cards, allergies first, then conditions.
-    Finder card(int i) => find.byType(ChipListCard).at(i);
+    // The two chip cards, allergies then conditions, told apart by their own
+    // text: on a short screen with the keyboard up only one of them is built.
+    final cardTexts = [f.medical_allergies_none, f.medical_conditions_none];
+    Finder card(int i) => find.byWidgetPredicate((w) => w is ChipListCard && w.none == cardTexts[i]);
     Future<void> addTo(int i, String text) async {
       final field = find.descendant(of: card(i), matching: find.byType(TextField));
       await reveal(tester, field);
@@ -759,7 +759,7 @@ void main() {
     // Trends tile → the member's Trends.
     await tapWhenReady(tester, find.text(f.tile_trends));
     await pumpUntil(tester, find.byType(TrendsScreen));
-    await pumpUntil(tester, _either(find.text(f.trends_empty_t), find.text(f.trends_nothing(_memberShort))));
+    await pumpUntil(tester, either(find.text(f.trends_empty_t), find.text(f.trends_nothing(_memberShort))));
     await snap(tester, '20-member-trends');
     await tapWhenReady(tester, _roundBtn(_en.common.a11y_back));
     await pumpUntilGone(tester, find.byType(TrendsScreen));
@@ -770,7 +770,8 @@ void main() {
     expect(find.descendant(of: pregTile, matching: find.text(f.tile_preg_off(Gender.other))), findsOneWidget);
     await tapWhenReady(tester, pregTile);
     await pumpUntil(tester, find.text(p.title_of(_memberShort)));
-    await tapWhenReady(tester, find.text(p.pick_date));
+    // The first date field: the next visit below it has the same placeholder.
+    await tapWhenReady(tester, find.text(p.pick_date).first);
     // Due date: the 15th of next month.
     await tapWhenReady(tester, find.byIcon(Icons.chevron_right));
     await tapWhenReady(tester, find.text('15'));
@@ -1269,7 +1270,9 @@ void main() {
       // Errors raised inside the framework may carry no app frame at all; keep the
       // top of the stack, and the context Flutter prints (the widget being built).
       final context = d.context?.toDescription() ?? '';
-      final frames = '${(app.isNotEmpty ? app : all).take(6).join(' <- ')} | $context';
+      // For layout errors: the widget Flutter blames, with its file and line.
+      final blamed = d.toString().split('\n').skipWhile((l) => !l.contains('error-causing widget')).take(3);
+      final frames = '${(app.isNotEmpty ? app : all).take(6).join(' <- ')} | $context | ${blamed.join(' ')}';
       // Known upstream bug: material_ui 1.11 (latest) calls setState during build from
       // the time picker's hour dial (time_picker.dart) and the InkResponse it drives.
       // Not our code; drop this filter once a fixed material_ui ships.
