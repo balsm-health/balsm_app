@@ -121,6 +121,27 @@ void main() {
     expect(find.byType(MetricLog), findsNothing);
   });
 
+  /// The discard prompt over a sheet with little height left, as with the
+  /// keyboard up on a small phone.
+  Future<void> askInShortSheet(WidgetTester tester) async {
+    await openMood(tester);
+    await pickMood(tester);
+    await tester.tap(find.text(s.strings.common.cancel));
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(402, 560);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 400);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('Keep editing can be reached in a short sheet', (tester) async {
+    await askInShortSheet(tester);
+    await tester.ensureVisible(find.text(s.strings.checkin.ql_keep_editing));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(s.strings.checkin.ql_keep_editing));
+    await tester.pumpAndSettle();
+    expect(find.text(s.strings.checkin.ql_discard_title), findsNothing);
+  });
+
   testWidgets('dismissing the sheet with input asks instead of closing', (tester) async {
     await openMood(tester);
     await pickMood(tester);

@@ -616,10 +616,16 @@ class _QuickLogSheetState extends ConsumerState<_QuickLogSheet> {
                 ),
               if (_confirm != null)
                 Positioned.fill(
-                  child: _DiscardPrompt(
-                    s: s,
-                    onDiscard: _discard,
-                    onKeep: () => setState(() => _confirm = null),
+                  // The sheet already stands on the keyboard; the prompt must not
+                  // leave room for it again.
+                  child: MediaQuery.removeViewInsets(
+                    context: context,
+                    removeBottom: true,
+                    child: _DiscardPrompt(
+                      s: s,
+                      onDiscard: _discard,
+                      onKeep: () => setState(() => _confirm = null),
+                    ),
                   ),
                 ),
             ],
@@ -1139,37 +1145,42 @@ class _DiscardPrompt extends StatelessWidget {
               namesRoute: true,
               explicitChildNodes: true,
               label: c.ql_discard_title,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(c.ql_discard_title, style: Typo.subhead(ar: ar).copyWith(fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 6),
-                  Text(
-                    c.ql_discard_body,
-                    style: Typo.bodySm(ar: ar).copyWith(color: ContrastPalette.of(context).textSecondary, height: 1.5),
-                  ),
-                  const SizedBox(height: 18),
-                  PButton(
-                    c.ql_discard,
-                    variant: BtnVariant.danger,
-                    large: true,
-                    block: true,
-                    accent: s.accent,
-                    ar: ar,
-                    onTap: onDiscard,
-                  ),
-                  const SizedBox(height: 10),
-                  PButton(
-                    c.ql_keep_editing,
-                    variant: BtnVariant.secondary,
-                    large: true,
-                    block: true,
-                    accent: s.accent,
-                    ar: ar,
-                    onTap: onKeep,
-                  ),
-                ],
+              // Scrolls when the sheet is short (keyboard up, small phone), so
+              // both answers can be reached.
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(c.ql_discard_title, style: Typo.subhead(ar: ar).copyWith(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 6),
+                    Text(
+                      c.ql_discard_body,
+                      style:
+                          Typo.bodySm(ar: ar).copyWith(color: ContrastPalette.of(context).textSecondary, height: 1.5),
+                    ),
+                    const SizedBox(height: 18),
+                    PButton(
+                      c.ql_discard,
+                      variant: BtnVariant.danger,
+                      large: true,
+                      block: true,
+                      accent: s.accent,
+                      ar: ar,
+                      onTap: onDiscard,
+                    ),
+                    const SizedBox(height: 10),
+                    PButton(
+                      c.ql_keep_editing,
+                      variant: BtnVariant.secondary,
+                      large: true,
+                      block: true,
+                      accent: s.accent,
+                      ar: ar,
+                      onTap: onKeep,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
