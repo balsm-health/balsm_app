@@ -16,12 +16,19 @@ class _FakeGeo extends GeolocatorPlatform with MockPlatformInterfaceMixin {
   final Position? fix;
   final Position? last;
 
+  /// How many times the system prompt was raised.
+  int asked = 0;
+
   @override
   Future<bool> isLocationServiceEnabled() async => service;
   @override
   Future<LocationPermission> checkPermission() async => perm;
   @override
-  Future<LocationPermission> requestPermission() async => perm;
+  Future<LocationPermission> requestPermission() async {
+    asked++;
+    return perm;
+  }
+
   @override
   Future<Position> getCurrentPosition({LocationSettings? locationSettings}) async =>
       fix ?? (throw const LocationServiceDisabledException());
@@ -80,5 +87,11 @@ void main() {
   test('no fresh fix falls back to the last known position', () async {
     final (d, _) = await read(_FakeGeo(last: _at(30.5, 31)));
     expect(d.position?.latitude, 30.5);
+  });
+
+  test('looking the position up never raises the system prompt by itself', () async {
+    final geo = _FakeGeo(perm: LocationPermission.denied);
+    await read(geo);
+    expect(geo.asked, 0);
   });
 }

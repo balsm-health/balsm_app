@@ -89,6 +89,17 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     ref.listenManual(careDirectoryProvider, (_, __) {});
     final request = widget.filterRequest;
     if (request != null) _applyFilterRequest(request);
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_askForLocation()));
+  }
+
+  /// Nearby is the one screen that asks for the location. Home may have looked
+  /// it up before without asking; refused for that reason, it is looked up
+  /// again, now with the prompt. After the frame: a provider must not change
+  /// while the tree is building.
+  Future<void> _askForLocation() async {
+    if (!mounted || !ref.read(locationPromptProvider.notifier).allow()) return;
+    final known = await ref.read(deviceLocationProvider.future);
+    if (mounted && known.issue == DeviceLocationIssue.denied) ref.invalidate(deviceLocationProvider);
   }
 
   @override

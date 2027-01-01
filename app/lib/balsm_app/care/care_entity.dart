@@ -244,6 +244,25 @@ enum DeviceLocationIssue {
 /// Where the device is, or why that is unknown. Exactly one is set.
 typedef DeviceLocation = ({LatLng? position, DeviceLocationIssue? issue});
 
+/// Whether looking the position up may raise the system's location prompt.
+///
+/// Off until the patient opens Nearby, which is where the location is for.
+/// Home also counts the places around, and a prompt there came out of nowhere,
+/// on top of whatever a new account was being asked first.
+class LocationPromptNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  /// Nearby was opened. True the first time in this run of the app.
+  bool allow() {
+    if (state) return false;
+    return state = true;
+  }
+}
+
+final NotifierProvider<LocationPromptNotifier, bool> locationPromptProvider =
+    NotifierProvider<LocationPromptNotifier, bool>(LocationPromptNotifier.new);
+
 /// The device's real position. Never a stand-in: the map's "you are here" dot
 /// and the recenter button read this, and drawing the Cairo fallback as the
 /// user's position put them somewhere they were not. Never throws.
@@ -251,17 +270,20 @@ typedef DeviceLocation = ({LatLng? position, DeviceLocationIssue? issue});
 /// Kept for the session once found, so leaving the map tab and coming back
 /// does not wait on a fresh GPS fix; the recenter button invalidates it to ask
 /// again. A miss is not kept, so the next visit retries.
+///
+/// Asks for permission only once [locationPromptProvider] allows it. Read, not
+/// watched: a position already found is not looked up again for that.
 final FutureProvider<DeviceLocation> deviceLocationProvider = FutureProvider.autoDispose<DeviceLocation>((ref) async {
-  final found = await _locate();
+  final found = await _locate(mayAsk: ref.read(locationPromptProvider));
   if (found.position != null) ref.keepAlive();
   return found;
 });
 
-Future<DeviceLocation> _locate() async {
+Future<DeviceLocation> _locate({required bool mayAsk}) async {
   try {
     if (!await Geolocator.isLocationServiceEnabled()) return (position: null, issue: DeviceLocationIssue.serviceOff);
     var perm = await Geolocator.checkPermission();
-    if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
+    if (mayAsk && perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
     if (perm == LocationPermission.deniedForever) return (position: null, issue: DeviceLocationIssue.deniedForever);
     if (perm != LocationPermission.always && perm != LocationPermission.whileInUse) {
       return (position: null, issue: DeviceLocationIssue.denied);
