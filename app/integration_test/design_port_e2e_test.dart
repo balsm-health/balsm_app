@@ -90,8 +90,10 @@ import 'package:app/brands/balsm/main_balsm.dart' as app;
 import 'package:balsm_api/balsm_api.dart' show ApiException;
 import 'package:core/core.dart';
 import 'package:dio/dio.dart' as dio;
+import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator_platform_interface/geolocator_platform_interface.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 // The app's TextField is material_ui's, not Flutter's — match the same class.
@@ -137,6 +139,16 @@ class _NoExternalLaunch extends UrlLauncherPlatform {
 
   @override
   Future<bool> launchUrl(String url, LaunchOptions options) async => false;
+}
+
+/// Never leaves for the system settings: a random tap on "Settings" would leave
+/// the test waiting for an app that is no longer in front.
+class _NoSettings extends GeolocatorPlatform {
+  @override
+  Future<bool> openAppSettings() async => false;
+
+  @override
+  Future<bool> openLocationSettings() async => false;
 }
 
 /// Stands in for the network under the real Dio client: records each request
@@ -1255,6 +1267,11 @@ void main() {
   testWidgets('7. monkey: random taps, typing and scrolling across every screen, EN then AR, raise no error',
       skip: _skip(7), timeout: const Timeout(Duration(minutes: 20)), (tester) async {
     UrlLauncherPlatform.instance = _NoExternalLaunch();
+    GeolocatorPlatform.instance = _NoSettings();
+    // "Leave the app?" answered yes would close it under the test.
+    final messenger = tester.binding.defaultBinaryMessenger
+      ..setMockMethodCallHandler(SystemChannels.platform, (_) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
     await freshAccount(tester, motherChild: true);
     const seed = int.fromEnvironment('MONKEY_SEED', defaultValue: 1);
     const steps = int.fromEnvironment('MONKEY_STEPS', defaultValue: 400);
