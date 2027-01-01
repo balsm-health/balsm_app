@@ -1,7 +1,6 @@
 import 'package:app/balsm_app/app_state.dart';
 import 'package:app/balsm_app/backup/app_backup_erasure_port.dart';
 import 'package:app/balsm_app/flags.dart';
-import 'package:app/balsm_app/kit.dart' show Pill;
 import 'package:app/balsm_app/own_sync/own_sync.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_cloud_section.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_deletion.dart';
@@ -76,17 +75,17 @@ void main() {
 
     testWidgets('the cloud that syncs', (tester) async {
       await pump(tester, syncing(careForAll));
-      expect(find.widgetWithText(Pill, 'Google Drive'), findsOneWidget);
+      expect(tester.getSemantics(byId('profile.storage')).label, 'Storage & cloud, Not backed up, Google Drive');
     });
 
-    testWidgets('how many clouds, with the backup in another', (tester) async {
+    testWidgets('both clouds, with the backup in another', (tester) async {
       await pump(tester, syncing(careForAll), backup: BackupTarget.icloud);
-      expect(find.widgetWithText(Pill, '2 clouds'), findsOneWidget);
+      expect(tester.getSemantics(byId('profile.storage')).label, endsWith('iCloud and Google Drive'));
     });
 
     testWidgets('this device when there is neither', (tester) async {
       await pump(tester, notSetUp);
-      expect(find.widgetWithText(Pill, 'On this device'), findsOneWidget);
+      expect(find.text('Only on this device'), findsOneWidget);
     });
   });
 

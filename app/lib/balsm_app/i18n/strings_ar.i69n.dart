@@ -7053,6 +7053,51 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
       "نسختك الاحتياطية تضم دائمًا كل الملفات وكل بياناتها. ويمكن أن يُزامَن كل نوع أيضًا، للجميع أو لملفات بعينها.";
   String get intro_no_backup => "النسخ الاحتياطي متوقف. ويمكن أن يُزامَن كل نوع، للجميع أو لملفات بعينها.";
   String get sync_all => "مزامنة الكل";
+  String get pk_select => "تحديد";
+  String get pk_all => "تحديد الكل";
+  String get pk_none => "إلغاء تحديد الكل";
+  String pk_count(int n, int m) => "اخترت $n من $m";
+  String pk_first(Gender gender) => "اختر${_select(gender, {'female': 'ي', 'other': ''})} نوعًا أو أكثر";
+  String pk_change(int n) =>
+      "تغيير مكان ${_plural(n, one: 'نوع واحد', two: 'نوعين', few: '$n أنواع', many: '$n نوعًا', other: '$n نوع')}";
+  String get pk_back => "رجوع";
+  String pk_kinds(int n) =>
+      "${_plural(n, one: 'نوع واحد', two: 'نوعان', few: '$n أنواع', many: '$n نوعًا', other: '$n نوع')}";
+  String get pk_records => "كل السجلات";
+  String get pk_records_what => "التحاليل والأشعة والأدوية وبقية السجلات معًا";
+  String pk_stop(int n) =>
+      "نوقف مزامنة ${_plural(n, one: 'نوع واحد', two: 'نوعين', few: '$n أنواع', many: '$n نوعًا', other: '$n نوع')}. تبقى على هذا الجهاز.";
+  String pk_only(int n, String clouds) =>
+      "كل ما اخترته (${_plural(n, one: 'نوع واحد', two: 'نوعين', few: '$n أنواع', many: '$n نوعًا', other: '$n نوع')}) يُزامَن مع $clouds فقط.";
+  String pk_move(int n, String from, String to) =>
+      "ننقل ${_plural(n, one: 'نوع واحد', two: 'نوعين', few: '$n أنواع', many: '$n نوعًا', other: '$n نوع')} من $from إلى $to.";
+  String pk_sync(int n, String clouds) =>
+      "نُزامن ${_plural(n, one: 'نوع واحد', two: 'نوعين', few: '$n أنواع', many: '$n نوعًا', other: '$n نوع')} مع $clouds.";
+  String pk_move_btn(int n) =>
+      "نقل ${_plural(n, one: 'نوع واحد', two: 'نوعين', few: '$n أنواع', many: '$n نوعًا', other: '$n نوع')}";
+  String pk_stopped(int n) =>
+      "توقفت مزامنة ${_plural(n, one: 'نوع واحد', two: 'نوعين', few: '$n أنواع', many: '$n نوعًا', other: '$n نوع')}";
+  String pk_moved(int n, String to) =>
+      "تم نقل ${_plural(n, one: 'نوع واحد', two: 'نوعين', few: '$n أنواع', many: '$n نوعًا', other: '$n نوع')} إلى $to";
+  String pk_syncing(int n, String clouds) =>
+      "تتم مزامنة ${_plural(n, one: 'نوع واحد', two: 'نوعين', few: '$n أنواع', many: '$n نوعًا', other: '$n نوع')} مع $clouds";
+  String gl_ok(String when) => "محدَّثة · $when";
+  String get gl_running => "جارٍ النسخ…";
+  String gl_running_n(int percent) => "جارٍ النسخ… $percent%";
+  String get gl_off => "على هذا الجهاز فقط";
+  String get gl_off_synced => "بلا نسخة احتياطية";
+  String get gl_turn_on => "تشغيل";
+  String get gl_never => "لا نسخة بعد";
+  String gl_stale(int n) =>
+      "لا نسخة منذ ${_plural(n, one: 'يوم واحد', two: 'يومين', few: '$n أيام', many: '$n يومًا', other: '$n يوم')}";
+  String get gl_offline => "بانتظار الإنترنت";
+  String get gl_wifi => "بانتظار Wi-Fi";
+  String get gl_paused => "النسخ متوقف مؤقتًا";
+  String get gl_full => "السحابة ممتلئة";
+  String get gl_signed_out => "خرجت من حساب السحابة";
+  String get gl_password => "كلمة المرور مطلوبة";
+  String get gl_low => "مساحة الجهاز قليلة";
+  String get gl_attention => "النسخ يحتاج انتباهك";
   String get for_whom => "لمن";
   String get all_profiles => "كل الملفات";
   String get you => "أنت";
@@ -7158,7 +7203,7 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String ed_moving(String cloud) => "تُحذف بعد وصول الكل إلى $cloud";
   String get ed_connected => "مربوط";
   String get ed_some_people => "تتم المزامنة لبعض هذه الملفات";
-  String get ed_some_kinds => "تتم مزامنة بعض الأنواع هنا";
+  String get ed_some_kinds => "بعض هذه الأنواع هنا";
   String get ed_iphone => "على آيفون فقط";
   String get ed_soon => "قريبًا";
   String get ed_gone => "تُحذف عند الحفظ";
@@ -7193,7 +7238,6 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get ed_same_btn => "استخدم نفس اختيار كل الملفات";
   String get ed_encrypted => "تُشفَّر بياناتك على هذا الهاتف قبل رفعها. ومكانها من اختيارك.";
   String get ed_saved => "تم الحفظ";
-  String ed_applies(String kinds) => "ينطبق على: $kinds";
   String get ed_leave_title => "هل تريد حفظ التغيير؟";
   String get ed_leave_body => "تغيّر مكان المزامنة ولم يُحفظ بعد.";
   String get ed_leave_drop => "عدم الحفظ";
@@ -7549,6 +7593,74 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return intro_no_backup;
       case 'sync_all':
         return sync_all;
+      case 'pk_select':
+        return pk_select;
+      case 'pk_all':
+        return pk_all;
+      case 'pk_none':
+        return pk_none;
+      case 'pk_count':
+        return pk_count;
+      case 'pk_first':
+        return pk_first;
+      case 'pk_change':
+        return pk_change;
+      case 'pk_back':
+        return pk_back;
+      case 'pk_kinds':
+        return pk_kinds;
+      case 'pk_records':
+        return pk_records;
+      case 'pk_records_what':
+        return pk_records_what;
+      case 'pk_stop':
+        return pk_stop;
+      case 'pk_only':
+        return pk_only;
+      case 'pk_move':
+        return pk_move;
+      case 'pk_sync':
+        return pk_sync;
+      case 'pk_move_btn':
+        return pk_move_btn;
+      case 'pk_stopped':
+        return pk_stopped;
+      case 'pk_moved':
+        return pk_moved;
+      case 'pk_syncing':
+        return pk_syncing;
+      case 'gl_ok':
+        return gl_ok;
+      case 'gl_running':
+        return gl_running;
+      case 'gl_running_n':
+        return gl_running_n;
+      case 'gl_off':
+        return gl_off;
+      case 'gl_off_synced':
+        return gl_off_synced;
+      case 'gl_turn_on':
+        return gl_turn_on;
+      case 'gl_never':
+        return gl_never;
+      case 'gl_stale':
+        return gl_stale;
+      case 'gl_offline':
+        return gl_offline;
+      case 'gl_wifi':
+        return gl_wifi;
+      case 'gl_paused':
+        return gl_paused;
+      case 'gl_full':
+        return gl_full;
+      case 'gl_signed_out':
+        return gl_signed_out;
+      case 'gl_password':
+        return gl_password;
+      case 'gl_low':
+        return gl_low;
+      case 'gl_attention':
+        return gl_attention;
       case 'for_whom':
         return for_whom;
       case 'all_profiles':
@@ -7795,8 +7907,6 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return ed_encrypted;
       case 'ed_saved':
         return ed_saved;
-      case 'ed_applies':
-        return ed_applies;
       case 'ed_leave_title':
         return ed_leave_title;
       case 'ed_leave_body':

@@ -159,7 +159,31 @@ void main() {
       (s) => page(OwnSyncAttention(s: s)),
       const [],
     ),
-    ('Sync all', syncing(careForAll), (s) => sheet((c) => showOwnSyncData(c, s)), ['open', 'ownSync.all']),
+    (
+      'picking kinds',
+      syncing(own),
+      (s) => sheet((c) => showOwnSyncData(c, s)),
+      ['open', 'ownSync.select', 'storage.category.care'],
+    ),
+    (
+      'several kinds changed together',
+      syncing(careForAll),
+      (s) => sheet((c) => showOwnSyncData(c, s)),
+      ['open', 'ownSync.select', 'ownSync.selectAll', 'ownSync.changePicked', 'storage.in.gdrive'],
+    ),
+    (
+      'what was done to several kinds',
+      syncing(emptyPolicy),
+      (s) => sheet((c) => showOwnSyncData(c, s)),
+      [
+        'open',
+        'ownSync.select',
+        'storage.category.care',
+        'ownSync.changePicked',
+        'storage.in.gdrive',
+        'ownSync.save',
+      ],
+    ),
     (
       'asking about an adult',
       syncing(careForAll),

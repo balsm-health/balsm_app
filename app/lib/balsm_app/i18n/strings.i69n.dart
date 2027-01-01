@@ -6899,6 +6899,43 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get intro_no_backup =>
       "Backup is off. Choose where each kind is synced, for everyone or for the profiles you pick.";
   String get sync_all => "Sync all";
+  String get pk_select => "Select";
+  String get pk_all => "Select all";
+  String get pk_none => "Clear all";
+  String pk_count(int n, int m) => "$n of $m selected";
+  String pk_first(Gender gender) => "Pick one or more";
+  String pk_change(int n) => "Change location · ${_plural(n, one: '1 kind', other: '$n kinds')}";
+  String get pk_back => "Back";
+  String pk_kinds(int n) => "${_plural(n, one: '1 kind', other: '$n kinds')}";
+  String get pk_records => "All records";
+  String get pk_records_what => "Lab tests, scans, medicines and the rest, together";
+  String pk_stop(int n) =>
+      "${_plural(n, one: 'Stop syncing 1 kind. It stays on this device.', other: 'Stop syncing $n kinds. They stay on this device.')}";
+  String pk_only(int n, String clouds) =>
+      "${_plural(n, one: 'It will sync to $clouds only.', other: 'All $n kinds will sync to $clouds only.')}";
+  String pk_move(int n, String from, String to) =>
+      "Move ${_plural(n, one: '1 kind', other: '$n kinds')} from $from to $to.";
+  String pk_sync(int n, String clouds) => "Sync ${_plural(n, one: '1 kind', other: '$n kinds')} to $clouds.";
+  String pk_move_btn(int n) => "Move ${_plural(n, one: '1 kind', other: '$n kinds')}";
+  String pk_stopped(int n) => "${_plural(n, one: '1 kind', other: '$n kinds')} no longer syncing";
+  String pk_moved(int n, String to) => "${_plural(n, one: '1 kind', other: '$n kinds')} moved to $to";
+  String pk_syncing(int n, String clouds) => "${_plural(n, one: '1 kind', other: '$n kinds')} syncing to $clouds";
+  String gl_ok(String when) => "Up to date · $when";
+  String get gl_running => "Backing up…";
+  String gl_running_n(int percent) => "Backing up… $percent%";
+  String get gl_off => "Only on this device";
+  String get gl_off_synced => "Not backed up";
+  String get gl_turn_on => "Turn on";
+  String get gl_never => "No backup yet";
+  String gl_stale(int n) => "No backup for $n days";
+  String get gl_offline => "Waiting for internet";
+  String get gl_wifi => "Waiting for Wi-Fi";
+  String get gl_paused => "Backup paused";
+  String get gl_full => "Cloud is full";
+  String get gl_signed_out => "Signed out of the cloud";
+  String get gl_password => "Password needed";
+  String get gl_low => "Device storage is low";
+  String get gl_attention => "Backup needs attention";
   String get for_whom => "For whom";
   String get all_profiles => "All profiles";
   String get you => "You";
@@ -6997,7 +7034,7 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String ed_moving(String cloud) => "Deleted once all is in $cloud";
   String get ed_connected => "Connected";
   String get ed_some_people => "Synced for some of these profiles";
-  String get ed_some_kinds => "Some kinds sync here";
+  String get ed_some_kinds => "Some of these are here";
   String get ed_iphone => "Only on iPhone";
   String get ed_soon => "Coming soon";
   String get ed_gone => "Deleted on save";
@@ -7032,7 +7069,6 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get ed_same_btn => "Use the same as all profiles";
   String get ed_encrypted => "Encrypted on this phone before upload. You choose where it goes.";
   String get ed_saved => "Saved";
-  String ed_applies(String kinds) => "Applies to $kinds";
   String get ed_leave_title => "Save your change?";
   String get ed_leave_body => "You changed where this syncs, and it is not saved yet.";
   String get ed_leave_drop => "Don’t save";
@@ -7381,6 +7417,74 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return intro_no_backup;
       case 'sync_all':
         return sync_all;
+      case 'pk_select':
+        return pk_select;
+      case 'pk_all':
+        return pk_all;
+      case 'pk_none':
+        return pk_none;
+      case 'pk_count':
+        return pk_count;
+      case 'pk_first':
+        return pk_first;
+      case 'pk_change':
+        return pk_change;
+      case 'pk_back':
+        return pk_back;
+      case 'pk_kinds':
+        return pk_kinds;
+      case 'pk_records':
+        return pk_records;
+      case 'pk_records_what':
+        return pk_records_what;
+      case 'pk_stop':
+        return pk_stop;
+      case 'pk_only':
+        return pk_only;
+      case 'pk_move':
+        return pk_move;
+      case 'pk_sync':
+        return pk_sync;
+      case 'pk_move_btn':
+        return pk_move_btn;
+      case 'pk_stopped':
+        return pk_stopped;
+      case 'pk_moved':
+        return pk_moved;
+      case 'pk_syncing':
+        return pk_syncing;
+      case 'gl_ok':
+        return gl_ok;
+      case 'gl_running':
+        return gl_running;
+      case 'gl_running_n':
+        return gl_running_n;
+      case 'gl_off':
+        return gl_off;
+      case 'gl_off_synced':
+        return gl_off_synced;
+      case 'gl_turn_on':
+        return gl_turn_on;
+      case 'gl_never':
+        return gl_never;
+      case 'gl_stale':
+        return gl_stale;
+      case 'gl_offline':
+        return gl_offline;
+      case 'gl_wifi':
+        return gl_wifi;
+      case 'gl_paused':
+        return gl_paused;
+      case 'gl_full':
+        return gl_full;
+      case 'gl_signed_out':
+        return gl_signed_out;
+      case 'gl_password':
+        return gl_password;
+      case 'gl_low':
+        return gl_low;
+      case 'gl_attention':
+        return gl_attention;
       case 'for_whom':
         return for_whom;
       case 'all_profiles':
@@ -7627,8 +7731,6 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return ed_encrypted;
       case 'ed_saved':
         return ed_saved;
-      case 'ed_applies':
-        return ed_applies;
       case 'ed_leave_title':
         return ed_leave_title;
       case 'ed_leave_body':

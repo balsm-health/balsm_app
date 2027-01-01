@@ -156,9 +156,9 @@ void main() {
     });
   });
 
-  testWidgets('"Sync all" says that it is not changed there', variant: onIPhone, (tester) async {
+  testWidgets('picking kinds says that it is not changed there', variant: onIPhone, (tester) async {
     await open(tester);
-    await tapId(tester, 'ownSync.all');
+    await Future.forEach(['ownSync.select', 'ownSync.selectAll', 'ownSync.changePicked'], (id) => tapId(tester, id));
     expect(find.textContaining('home cloud isn’t changed here'), findsOneWidget);
   });
 

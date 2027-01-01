@@ -25,7 +25,7 @@ now**, first on the phone that changed something, then on the other.
 | 13 | A: add an adult | Says the adult is not synced until you say they agree. Say so; they appear on B | |
 | 14 | A: pick the child's chip → Care team → untick → Save | "Own choice" on the child, B stops too, both keep their data | |
 | 15 | A: pick You and the child | "Mixed" on Care team; nothing to save until a cloud is ticked, then it says what will change. "Use the same as all profiles" ends it | |
-| 16 | A: "Sync all", from Profiles and data and from Storage & cloud | Names all nine kinds with data, medicines and doses too | |
+| 16 | A: Profiles and data, "Select", two kinds, "Change location", another cloud, save. Then "Sync all" from Storage & cloud | It says what will happen before saving and what was done after; only the two kinds changed. "All records" leaves the home cloud alone | |
 | 17 | A: turn mobile data off for sync, leave Wi-Fi, change something | "Waiting for Wi-Fi". It syncs back on Wi-Fi | |
 | 18 | A: with many items, turn on again and tap Stop; close Balsm; open it; Carry on | It goes on. Nothing is missing or doubled | |
 | 19 | B: Disconnect → Stop on this phone | A goes on syncing. B keeps its data | |

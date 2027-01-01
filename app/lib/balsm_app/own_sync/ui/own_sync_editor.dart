@@ -37,14 +37,19 @@ class OwnSyncEditor extends ConsumerStatefulWidget {
     required this.scope,
     required this.sheet,
     super.key,
+    this.kinds,
     this.people = const [],
     this.onBack,
+    this.onDone,
   });
 
   final PatientAppState s;
 
-  /// Null: "Sync all".
+  /// Null: [kinds] together.
   final DataScope? scope;
+
+  /// The kinds changed together without a [scope]; null: all records.
+  final Set<DataCategory>? kinds;
 
   /// The sheet around it. The main button is its footer: always in reach, and
   /// never moved by what comes and goes above it.
@@ -55,6 +60,10 @@ class OwnSyncEditor extends ConsumerStatefulWidget {
 
   /// Back to the list of kinds; null where the editor is a sheet of its own.
   final VoidCallback? onBack;
+
+  /// Several kinds were changed: what was done, in words, or null when they
+  /// follow "All profiles" again.
+  final ValueChanged<String?>? onDone;
 
   /// The result a sheet is closed with by its close button, which goes past
   /// the list of kinds.
@@ -98,11 +107,21 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
   List<OwnSyncPerson> get _people => _isHome ? const [] : widget.people;
   Set<String> get _profiles => _people.cloudIds;
 
-  late final List<DataCategory> _kinds =
-      // The home cloud is only changed on its own sheet.
-      (_scope?.kinds ?? DataCategory.values.where((k) => !k.syncKind.isInOneCloud))
-          .where((k) => k.canOwnSync)
-          .toList(growable: false);
+  // The home cloud is only changed on its own sheet.
+  static final List<DataCategory> _records =
+      DataCategory.values.where((k) => !k.syncKind.isInOneCloud && k.canOwnSync).toList(growable: false);
+  late final List<DataCategory> _kinds = switch (_scope) {
+    null => _records.where((k) => widget.kinds?.contains(k) ?? true).toList(growable: false),
+    final scope => scope.kinds.where((k) => k.canOwnSync).toList(growable: false),
+  };
+
+  /// What [_kinds] are called together.
+  String get _name => switch (_scope) {
+        final scope? => scope.label(s.strings.storage),
+        null when _kinds.length == 1 => _kinds.single.label(s.strings.storage),
+        null when _kinds.length == _records.length => s.strings.own_sync.pk_records,
+        null => s.strings.own_sync.pk_kinds(_kinds.length),
+      };
   late final List<SyncKind> _syncKinds = _kinds.map((k) => k.syncKind).toList(growable: false);
 
   static const List<StorageTarget> _clouds = [StorageTarget.icloud, StorageTarget.gdrive, StorageTarget.balsmCloud];
@@ -142,8 +161,38 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
     }
   }
 
+  /// Several kinds that are not all in the same clouds: from the first tick
+  /// on they are, in those that are ticked.
+  void _tickTogether(OwnSyncChoices choices, StorageTarget cloud) {
+    final clouds = _clouds.where(choices.sync.clouds.containsKey);
+    final draft = _view.value.draft;
+    final now = {for (final c in clouds) c: draft[c] ?? _saved(choices, c) ?? false};
+    _view.value = _View(
+      draft: Map.fromEntries(
+        {...now, cloud: !now[cloud]!}.entries.where((e) => e.value != _saved(choices, e.key)),
+      ),
+    );
+  }
+
+  bool _isApart(OwnSyncChoices choices) =>
+      _scope == null && choices.sync.clouds.keys.any((c) => _saved(choices, c) == null);
+
+  /// What saving [draft] does to several kinds, and how it is told once done.
+  ({String before, String after, bool isMove})? _summary(OwnSyncChoices choices, Map<StorageTarget, bool> draft) {
+    if (_scope != null || draft.isEmpty) return null;
+    final t = s.strings.own_sync;
+    final n = _kinds.length;
+    final to = s.cloudNames(_clouds.where((c) => draft[c] ?? _saved(choices, c) ?? false).toSet());
+    final from = s.cloudNames(_clouds.where((c) => draft[c] == false).toSet());
+    if (to == null) return (before: t.pk_stop(n), after: t.pk_stopped(n), isMove: false);
+    if (_isApart(choices)) return (before: t.pk_only(n, to), after: t.pk_syncing(n, to), isMove: false);
+    if (from == null) return (before: t.pk_sync(n, to), after: t.pk_syncing(n, to), isMove: false);
+    return (before: t.pk_move(n, from, to), after: t.pk_moved(n, to), isMove: true);
+  }
+
   /// On and off. Where only some of it syncs: on, off, and as it was again.
   void _tick(OwnSyncChoices choices, StorageTarget cloud) {
+    if (_isApart(choices)) return _tickTogether(choices, cloud);
     final saved = _saved(choices, cloud);
     final draft = _view.value.draft;
     final next = switch (draft[cloud]) {
@@ -176,7 +225,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
     final draft = _view.value.draft;
     _view.value = _View(draft: draft, isBusy: true);
     final clouds = ref.read(ownSyncProvider).clouds.keys;
-    final (s, kind) = (this.s, _scope?.label(this.s.strings.storage));
+    final (s, kind) = (this.s, _name);
     // Still there when this sheet is not.
     final app = Navigator.of(context, rootNavigator: true);
     String? error;
@@ -206,22 +255,38 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
   static Future<void> _tellLater(
     NavigatorState app,
     PatientAppState s, {
-    required String? kind,
+    required String kind,
     required String error,
   }) async {
     if (!app.mounted) return;
     await askOwnSync<void>(
       app.context,
       s,
-      title: s.strings.own_sync.ed_failed(kind ?? s.strings.storage.store_all_data),
+      title: s.strings.own_sync.ed_failed(kind),
       body: error,
       answers: const [],
       cancel: s.strings.storage.pd_done,
     );
   }
 
+  /// Back to the list of kinds, which says [what] was done. Where it does not
+  /// sync now, the places here say why; where it is still on its way, it has
+  /// not moved yet.
+  void _tell(({String before, String after, bool isMove})? what, Set<StorageTarget> to) {
+    final sync = ref.read(ownSyncProvider);
+    final onDone = widget.onDone;
+    if (onDone == null || !mounted || _hasLeft || _view.value.error != null) return;
+    if (what == null) return onDone(null);
+    if (to.any((c) => sync.holdUpOf(c, _syncKinds, _profiles) != null)) return;
+    final isMoving = what.isMove && _syncKinds.any((k) => sync.moves.any((m) => m.kinds.contains(k)));
+    onDone(isMoving ? s.strings.own_sync.pk_syncing(_kinds.length, s.cloudNames(to)!) : what.after);
+  }
+
   Future<void> _save() async {
     final changes = _view.value.draft;
+    final before = _people.choices(ref.read(ownSyncProvider));
+    final summary = _summary(before, changes);
+    final to = _clouds.where((c) => changes[c] ?? _saved(before, c) ?? false).toSet();
     // Asked once more: everything moves.
     if (_moving(_people.choices(ref.read(ownSyncProvider)), changes) case final move? when !_view.value.isAsking) {
       _view.value = _View(draft: changes, isAsking: true);
@@ -233,12 +298,14 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
       (c) => c.choose(changes, _syncKinds, profiles: agreed.cloudIds),
       cloud: changes.length == 1 ? changes.keys.single : null,
     );
+    if (summary != null) _tell(summary, to);
   }
 
   Future<void> _follow() async {
     final agreed = await _askAdults();
     if (!mounted || agreed.isEmpty) return;
     await _work((c) => c.followAll(_syncKinds, agreed.cloudIds));
+    if (_scope == null) _tell(null, const {});
   }
 
   /// Those of the people who may sync: an adult only once they agreed.
@@ -310,7 +377,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
         final places = canSync ? choices.syncingPlaces(_syncKinds) : const <StorageTarget>{};
         final state = s.kindStateLine(choices, _kinds, everyone: ref.watch(ownSyncPeopleProvider));
         final kindNames = _kinds.map((k) => k.label(s.strings.storage)).join(t.comma);
-        final label = scope?.label(s.strings.storage) ?? s.strings.storage.store_all_data;
+        final summary = _summary(choices, view.draft);
         final move = view.isAsking ? _moving(choices, view.draft) : null;
         final copies = _isHome ? choices.homeCopies : const <StorageTarget>{};
         return PopScope(
@@ -332,7 +399,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
                       child: OwnSyncTextButton(
                         s: s,
                         id: 'ownSync.back',
-                        label: t.ed_back,
+                        label: scope == null ? t.pk_back : t.ed_back,
                         icon: backChevron(context),
                         iconSize: 15,
                         fontSize: FontSizes.bodySm,
@@ -341,16 +408,21 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
                     ),
                   _Header(
                     s: s,
-                    icon: scope == null ? LucideIcons.layers : categoryIcon(scope),
-                    title: label,
+                    icon: switch (scope) {
+                      final scope? => categoryIcon(scope),
+                      null when _kinds.length == 1 => categoryIcon(_kinds.single),
+                      null => LucideIcons.layers,
+                    },
+                    title: _name,
                     line: [
-                      if (scope == null) t.ed_applies(kindNames),
                       if (_people.isNotEmpty) names,
-                      if (_people.isNotEmpty && canSync && how != null) how,
+                      if (scope == null)
+                        if (_kinds.length == _records.length) t.pk_records_what else kindNames,
+                      if (scope != null && _people.isNotEmpty && canSync && how != null) how,
                       if ((scope, scope?.kinds) case (DataCategory() || HomeCloud(), [final kind]) when !isMixed)
                         s.kindStatus(kind, backup, state, isSyncing: places.isNotEmpty)
-                      else ...[
-                        if (scope != null && !isMixed) s.placesLine(scope, backup, places),
+                      else if (scope != null) ...[
+                        if (!isMixed) s.placesLine(scope, backup, places),
                         if (state != null) state,
                       ],
                     ].join(' · '),
@@ -421,6 +493,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
                     _OneCloudNote(s: s, text: t.home_note),
                   ],
                   if (scope == null) _OneCloudNote(s: s, icon: LucideIcons.house, text: t.home_not_here),
+                  if (summary != null) _Summary(s: s, text: summary.before),
                   if (isMixed && scope != null) _Note(s: s, icon: LucideIcons.users, text: t.ed_differ),
                   if (canSync && (isOwn || choices.waitingFor(_syncKinds).isNotEmpty)) ...[
                     const SizedBox(height: 8),
@@ -459,7 +532,10 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
                     s: s,
                     isBusy: view.isBusy || sync.runningIn != null,
                     isChanged: view.draft.isNotEmpty,
-                    moveTo: move == null ? null : s.cloudName(move.to),
+                    moveLabel: switch (move) {
+                      final move? => t.home_move_btn(s.cloudName(move.to)),
+                      null => summary?.isMove ?? false ? t.pk_move_btn(_kinds.length) : null,
+                    },
                     isSaved: view.isSaved &&
                         _syncKinds
                             .every((k) => sync.stateOf(k, _profiles).state.index >= OwnSyncState.filesUploading.index),
@@ -542,7 +618,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
           _ when stop != null => stop,
           (null, _) when next != null => t.ed_moving(s.cloudName(next)),
           (null, true) => t.ed_syncing,
-          (null, null) => _syncKinds.any(choices.isMixed) ? t.ed_some_people : t.ed_some_kinds,
+          (null, null) => _scope != null && _syncKinds.any(choices.isMixed) ? t.ed_some_people : t.ed_some_kinds,
           (null, false) => hasBackup ? t.ed_backup_here : t.ed_connected,
         };
     return (
@@ -721,6 +797,44 @@ class _Box extends StatelessWidget {
       );
 }
 
+/// What saving does to several kinds.
+class _Summary extends StatelessWidget {
+  const _Summary({required this.s, required this.text});
+  final PatientAppState s;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        identifier: 'ownSync.summary',
+        container: true,
+        liveRegion: true,
+        child: Container(
+          margin: const EdgeInsetsDirectional.only(top: 14),
+          padding: const EdgeInsetsDirectional.symmetric(horizontal: 14, vertical: 11),
+          decoration: BoxDecoration(color: s.accent.bg, borderRadius: BorderRadius.circular(AppRadii.lg)),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ExcludeSemantics(
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(top: 2),
+                  child: Icon(LucideIcons.arrowLeftRight, size: 17, color: s.accent.d),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  text,
+                  style: Typo.bodySm(ar: s.rtl)
+                      .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary, height: 1.45),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
 /// That something syncs to one cloud only, or what this does not change.
 class _OneCloudNote extends StatelessWidget {
   const _OneCloudNote({required this.s, required this.text, this.icon = LucideIcons.lock});
@@ -758,7 +872,7 @@ class _MainButton extends StatelessWidget {
     required this.isSaved,
     required this.hasChosen,
     required this.isAllowed,
-    required this.moveTo,
+    required this.moveLabel,
     required this.onSave,
     required this.onSync,
     required this.onDone,
@@ -770,8 +884,8 @@ class _MainButton extends StatelessWidget {
   final bool hasChosen;
   final bool isAllowed;
 
-  /// Where the home cloud's data goes, once that is asked.
-  final String? moveTo;
+  /// What it says when saving moves data from one cloud to another.
+  final String? moveLabel;
   final VoidCallback onSave;
   final VoidCallback onSync;
   final VoidCallback onDone;
@@ -782,7 +896,7 @@ class _MainButton extends StatelessWidget {
     final (label, icon, onTap) = switch (null) {
       _ when isBusy => (t.ed_syncing_btn, null, null),
       _ when isChanged && !hasChosen => (t.ed_device_only, null, onSave),
-      _ when isChanged && moveTo != null => (t.home_move_btn(moveTo!), null, onSave),
+      _ when isChanged && moveLabel != null => (moveLabel!, null, onSave),
       _ when isChanged => (t.ed_save, null, onSave),
       _ when isSaved => (t.done, LucideIcons.check, onDone),
       _ when hasChosen => (t.ed_sync_now, LucideIcons.refreshCw, onSync),

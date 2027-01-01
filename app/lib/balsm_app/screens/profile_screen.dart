@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:auth/auth.dart';
 import 'package:core/core.dart';
 import 'package:deletion/deletion.dart';
@@ -19,6 +20,7 @@ import '../responsive.dart';
 import '../routes.dart';
 import '../shell.dart';
 import '../widgets/badges.dart';
+import '../widgets/storage_glance_row.dart';
 import 'care_team_screen.dart';
 import 'ecosystem_sheet.dart';
 import 'feedback_sheet.dart';
@@ -191,21 +193,24 @@ class ProfileScreen extends ConsumerWidget {
           // Storage — opens the backup/sync sheet (connect iCloud / Google Drive).
           _ListCard(
             children: [
-              _ListRow(
-                icon: stCfg.icon,
-                label: s.strings.storage.storage,
-                iconBg: stCfg.bg,
-                iconFg: stCfg.color,
-                trailingWidget: Pill(
-                  clouds.length > 1
-                      ? s.strings.own_sync.clouds(clouds.length)
-                      : (clouds.firstOrNull ?? s.storageProvider).label(s.strings.storage),
-                  dot: false,
-                  ar: s.rtl,
+              if (s.backup.featureOn)
+                StorageGlanceRow(onTap: () => openStorageAndSync(context))
+              else
+                _ListRow(
+                  icon: stCfg.icon,
+                  label: s.strings.storage.storage,
+                  iconBg: stCfg.bg,
+                  iconFg: stCfg.color,
+                  trailingWidget: Pill(
+                    clouds.length > 1
+                        ? s.strings.own_sync.clouds(clouds.length)
+                        : (clouds.firstOrNull ?? s.storageProvider).label(s.strings.storage),
+                    dot: false,
+                    ar: s.rtl,
+                  ),
+                  first: true,
+                  onTap: () => openStorageAndSync(context),
                 ),
-                first: true,
-                onTap: () => openStorageAndSync(context),
-              ),
               // Device-only accounts: the way to a server account (Balsm Cloud,
               // sharing). Same row widget as Storage, directly beneath it.
               if (s.accountMode == AccountMode.deviceOnly)

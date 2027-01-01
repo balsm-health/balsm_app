@@ -12,16 +12,29 @@ import '../own_sync.dart';
 import '../own_sync_choices.dart';
 import '../own_sync_controller.dart';
 import 'own_sync_people.dart';
+import 'own_sync_text_button.dart';
 import 'own_sync_words.dart';
 
 /// Every kind of data with where it is for [people] and how it stands
 /// (`storage.jsx` KindLocList). Tapped, [onOpen] opens its editor.
 class OwnSyncKindList extends ConsumerWidget {
-  const OwnSyncKindList({required this.s, required this.onOpen, super.key, this.people = const []});
+  const OwnSyncKindList({
+    required this.s,
+    required this.onOpen,
+    super.key,
+    this.people = const [],
+    this.picked,
+    this.onPick,
+  });
   final PatientAppState s;
   final List<OwnSyncPerson> people;
 
   final ValueChanged<DataScope> onOpen;
+
+  /// The kinds picked to be changed together, and what is picked next; null:
+  /// a tap opens the kind. Without [onPick] there is no "Select".
+  final Set<DataCategory>? picked;
+  final ValueChanged<Set<DataCategory>?>? onPick;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -57,7 +70,15 @@ class OwnSyncKindList extends ConsumerWidget {
           ...syncTargetsFor(kind, s, backup),
           if (kind.canOwnSync) ...choices.placesOf([kind.syncKind]),
         }.toList(),
-        onOpen: () => onOpen(kind),
+        isPicked: picked == null || !kind.canOwnSync ? null : picked!.contains(kind),
+        onOpen: switch (picked) {
+          null => () => onOpen(kind),
+          _ when !kind.canOwnSync => null,
+          final picked => () => onPick?.call(
+                picked.contains(kind) ? picked.difference({kind}) : {...picked, kind},
+              ),
+        },
+        isLocked: false,
       );
     }
 
@@ -89,7 +110,8 @@ class OwnSyncKindList extends ConsumerWidget {
         // cloud it would look like one of many.
         places: home,
         // Set once, for the whole account.
-        onOpen: people.isNotEmpty ? null : () => onOpen(HomeCloud.home),
+        onOpen: people.isNotEmpty || picked != null ? null : () => onOpen(HomeCloud.home),
+        isLocked: people.isNotEmpty,
       );
     }
 
@@ -100,7 +122,15 @@ class OwnSyncKindList extends ConsumerWidget {
         _GroupTitle(s: s, text: t.group_home, icon: LucideIcons.house),
         _Group(rows: [homeRow()]),
         const SizedBox(height: 6),
-        _GroupTitle(s: s, text: t.group_rest),
+        if (onPick case final onPick?)
+          _PickTitle(
+            s: s,
+            picked: picked,
+            kinds: others.where((k) => k.canOwnSync).toSet(),
+            onPick: onPick,
+          )
+        else
+          _GroupTitle(s: s, text: t.group_rest),
         _Group(rows: others.map((k) => row(k, isFirst: k == others.first)).toList()),
       ],
     );
@@ -133,6 +163,83 @@ class _GroupTitle extends StatelessWidget {
   }
 }
 
+/// The title of the records with "Select"; while picking, how many are, and
+/// the ways to pick all or stop.
+class _PickTitle extends StatelessWidget {
+  const _PickTitle({required this.s, required this.picked, required this.kinds, required this.onPick});
+  final PatientAppState s;
+  final Set<DataCategory>? picked;
+
+  /// All that can be picked.
+  final Set<DataCategory> kinds;
+  final ValueChanged<Set<DataCategory>?> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = s.strings.own_sync;
+    final picked = this.picked;
+    final hasAll = picked != null && picked.length == kinds.length;
+    final title = Semantics(
+      header: true,
+      liveRegion: picked != null,
+      child: Text(
+        picked == null ? t.group_rest : t.pk_count(picked.length, kinds.length),
+        style:
+            Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: ContrastPalette.of(context).textTertiary),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(4, 4, 0, 4),
+      child: picked == null
+          ? Row(
+              children: [
+                Expanded(child: title),
+                Semantics(
+                  identifier: 'ownSync.select',
+                  container: true,
+                  child: PButton(
+                    t.pk_select,
+                    icon: LucideIcons.listChecks,
+                    size: BtnSize.sm,
+                    variant: BtnVariant.secondary,
+                    accent: s.accent,
+                    ar: s.rtl,
+                    onTap: () => onPick(const {}),
+                  ),
+                ),
+              ],
+            )
+          : Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                title,
+                Wrap(
+                  spacing: 12,
+                  children: [
+                    OwnSyncTextButton(
+                      s: s,
+                      id: 'ownSync.selectAll',
+                      label: hasAll ? t.pk_none : t.pk_all,
+                      fontSize: FontSizes.bodySm,
+                      onTap: () => onPick(hasAll ? const {} : kinds),
+                    ),
+                    OwnSyncTextButton(
+                      s: s,
+                      id: 'ownSync.selectCancel',
+                      label: t.cl_cancel,
+                      fontSize: FontSizes.bodySm,
+                      color: AppColors.textSecondary,
+                      onTap: () => onPick(null),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+    );
+  }
+}
+
 class _Group extends StatelessWidget {
   const _Group({required this.rows});
   final List<Widget> rows;
@@ -161,6 +268,8 @@ class _KindRow extends StatelessWidget {
     required this.badge,
     required this.places,
     required this.onOpen,
+    required this.isLocked,
+    this.isPicked,
   });
   final PatientAppState s;
   final DataScope scope;
@@ -172,8 +281,14 @@ class _KindRow extends StatelessWidget {
   final _Badge? badge;
   final List<StorageTarget> places;
 
-  /// Null when there is nothing to choose.
+  /// Opens it, or picks it. Null when there is nothing to choose.
   final VoidCallback? onOpen;
+
+  /// It is changed elsewhere.
+  final bool isLocked;
+
+  /// Null while kinds are not picked, or this one cannot be.
+  final bool? isPicked;
 
   @override
   Widget build(BuildContext context) {
@@ -187,13 +302,14 @@ class _KindRow extends StatelessWidget {
     return Semantics(
       identifier: 'storage.category.${scope.id}',
       container: true,
-      button: true,
+      button: isPicked == null,
+      checked: isPicked,
       enabled: onOpen != null,
       label: [title, badgeText, spoken].nonNulls.join(', '),
       onTap: onOpen,
       excludeSemantics: true,
       child: Material(
-        color: Colors.transparent,
+        color: isPicked ?? false ? s.accent.bg : Colors.transparent,
         child: InkWell(
           onTap: onOpen,
           child: Container(
@@ -202,6 +318,8 @@ class _KindRow extends StatelessWidget {
             decoration: BoxDecoration(
               border: isFirst ? null : const Border(top: BorderSide(color: AppColors.ink100)),
             ),
+            // Nothing to pick here, for now.
+            foregroundDecoration: onOpen == null && !isLocked ? const BoxDecoration(color: Color(0x80FFFFFF)) : null,
             child: Row(
               children: [
                 Icon(categoryIcon(scope), size: 18, color: ContrastPalette.of(context).textTertiary),
@@ -230,7 +348,9 @@ class _KindRow extends StatelessWidget {
                 const SizedBox(width: 8),
                 LocIcons(targets: places),
                 const SizedBox(width: 6),
-                if (onOpen != null)
+                if (isPicked case final isPicked?)
+                  _PickBox(s: s, isPicked: isPicked)
+                else if (!isLocked)
                   const Chevron()
                 else
                   Icon(LucideIcons.lock, size: 14, color: ContrastPalette.of(context).textTertiary),
@@ -241,6 +361,24 @@ class _KindRow extends StatelessWidget {
       ),
     );
   }
+}
+
+class _PickBox extends StatelessWidget {
+  const _PickBox({required this.s, required this.isPicked});
+  final PatientAppState s;
+  final bool isPicked;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 22,
+        height: 22,
+        decoration: BoxDecoration(
+          color: isPicked ? s.accent.d : AppColors.white,
+          borderRadius: BorderRadius.circular(AppRadii.sm),
+          border: isPicked ? null : Border.all(color: AppColors.ink500, width: 1.5),
+        ),
+        child: isPicked ? const Icon(LucideIcons.check, size: 14, color: AppColors.white) : null,
+      );
 }
 
 class _BadgePill extends StatelessWidget {

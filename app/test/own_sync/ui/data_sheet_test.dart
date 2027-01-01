@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/sync_screen.dart';
 
-/// "Profiles and data" with own-cloud sync: chips, badges, switch, Sync all.
+/// "Profiles and data" with own-cloud sync: chips, badges, switch.
 void main() {
   Future<SyncScreen> open(
     WidgetTester tester,
@@ -335,36 +335,16 @@ void main() {
     expect(labelOf(tester, 'storage.category.care'), endsWith('Synced 5 min ago'));
   });
 
-  group('"Sync all"', () {
+  group('all kinds picked', () {
     Future<void> openAll(WidgetTester tester, OwnSync sync, [List<String> people = const []]) async {
       await open(tester, sync);
       await Future.forEach(people, (p) => tapId(tester, 'ownSync.for.$p'));
-      await tapId(tester, 'ownSync.all');
+      await Future.forEach(['ownSync.select', 'ownSync.selectAll', 'ownSync.changePicked'], (id) => tapId(tester, id));
     }
-
-    testWidgets('says which kinds it is about', (tester) async {
-      await openAll(tester, syncing(careForAll));
-      expect(
-        find.textContaining(
-          'Applies to Lab tests, Scans and X-rays, Reports and visit notes, Prescriptions, Medicines and doses, Vitals and readings, Check-ins and symptoms, Care team',
-        ),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('and not that it is about every category', (tester) async {
-      await openAll(tester, syncing(careForAll));
-      expect(find.textContaining('Applies to every category'), findsNothing);
-    });
 
     testWidgets('says that some kinds sync, not some people', (tester) async {
       await openAll(tester, syncing(careForAll));
-      expect(labelOf(tester, 'storage.in.gdrive'), 'Google Drive, Some kinds sync here');
-    });
-
-    testWidgets('says which kind is synced', (tester) async {
-      await openAll(tester, syncing(careForAll));
-      expect(find.textContaining('Only Care team: Synced 5 min ago'), findsOneWidget);
+      expect(labelOf(tester, 'storage.in.gdrive'), 'Google Drive, Some of these are here');
     });
 
     testWidgets('a chosen profile can go back to All profiles', (tester) async {

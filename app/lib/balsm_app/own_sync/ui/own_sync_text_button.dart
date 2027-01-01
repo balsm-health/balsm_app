@@ -10,9 +10,10 @@ class OwnSyncTextButton extends StatelessWidget {
     required this.s,
     required this.id,
     required this.label,
-    required this.icon,
     required this.onTap,
     super.key,
+    this.icon,
+    this.color,
     this.fontSize = FontSizes.meta,
     this.iconSize = 13,
   });
@@ -20,7 +21,10 @@ class OwnSyncTextButton extends StatelessWidget {
   final PatientAppState s;
   final String id;
   final String label;
-  final IconData icon;
+  final IconData? icon;
+
+  /// The accent's when null.
+  final Color? color;
   final VoidCallback onTap;
   final double fontSize;
   final double iconSize;
@@ -43,13 +47,15 @@ class OwnSyncTextButton extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: iconSize, color: s.accent.d),
-                const SizedBox(width: 5),
+                if (icon != null) ...[
+                  Icon(icon, size: iconSize, color: color ?? s.accent.d),
+                  const SizedBox(width: 5),
+                ],
                 Flexible(
                   child: Text(
                     label,
                     style: Typo.meta(ar: s.rtl)
-                        .copyWith(fontSize: fontSize, fontWeight: FontWeight.w700, color: s.accent.d),
+                        .copyWith(fontSize: fontSize, fontWeight: FontWeight.w700, color: color ?? s.accent.d),
                   ),
                 ),
               ],

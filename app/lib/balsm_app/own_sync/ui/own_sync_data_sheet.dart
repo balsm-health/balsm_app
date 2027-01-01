@@ -17,7 +17,6 @@ import 'own_sync_editor.dart';
 import 'own_sync_kind_list.dart';
 import 'own_sync_people.dart';
 import 'own_sync_profile_chips.dart';
-import 'own_sync_text_button.dart';
 
 /// "Profiles and data" with sync: for whom, where each kind is, and what
 /// happens to profiles added later (`backup.jsx` BkProfilesSheet). A kind's
@@ -37,7 +36,7 @@ Future<void> showOwnSyncData(BuildContext context, PatientAppState s) async {
 }
 
 /// The editor of one kind in a sheet of its own, from a pill or the storage
-/// sheet; without a [scope], "Sync all". For [people] when their own choice is what the pill shows.
+/// sheet; without a [scope], of all records. For [people] when their own choice is what the pill shows.
 Future<void> showOwnSyncEditor(
   BuildContext context,
   PatientAppState s,
@@ -75,10 +74,26 @@ class _DataSheet extends ConsumerStatefulWidget {
   ConsumerState<_DataSheet> createState() => _DataSheetState();
 }
 
+/// What "Profiles and data" shows.
+@immutable
+class _DataView {
+  const _DataView({this.people = const {}, this.open, this.kinds, this.note});
+
+  /// The people picked, by their id in the cloud.
+  final Set<String> people;
+
+  /// The editor that is open; its scope is null for the [kinds] picked.
+  final ({DataScope? scope})? open;
+
+  /// The kinds picked to be changed together; null while none can be.
+  final Set<DataCategory>? kinds;
+
+  /// What was last done to several kinds.
+  final String? note;
+}
+
 class _DataSheetState extends ConsumerState<_DataSheet> {
-  /// The people picked, by their id in the cloud, and the editor that is
-  /// open; its scope is null for "Sync all".
-  final _view = ValueNotifier<({Set<String> picked, ({DataScope? scope})? open})>((picked: const {}, open: null));
+  final ValueNotifier<_DataView> _view = ValueNotifier(const _DataView());
 
   @override
   void dispose() {
@@ -86,9 +101,15 @@ class _DataSheetState extends ConsumerState<_DataSheet> {
     super.dispose();
   }
 
-  void _pick(Set<String> picked) => _view.value = (picked: picked, open: null);
+  void _pick(Set<String> people) =>
+      _view.value = _DataView(people: people, kinds: _view.value.kinds, note: _view.value.note);
 
-  void _show(({DataScope? scope})? open) => _view.value = (picked: _view.value.picked, open: open);
+  void _show(({DataScope? scope})? open) =>
+      _view.value = _DataView(people: _view.value.people, kinds: _view.value.kinds, open: open);
+
+  /// Picks [kinds] to change together; null ends it, saying [note].
+  void _pickKinds(Set<DataCategory>? kinds, {String? note}) =>
+      _view.value = _DataView(people: _view.value.people, kinds: kinds, note: note);
 
   @override
   Widget build(BuildContext context) {
@@ -100,13 +121,15 @@ class _DataSheetState extends ConsumerState<_DataSheet> {
       builder: (context, view, _) {
         final open = view.open;
         // A linked or removed profile may have another id by now.
-        final people = everyone.where((p) => view.picked.contains(p.cloudId)).toList();
+        final people = everyone.where((p) => view.people.contains(p.cloudId)).toList();
         if (open != null) {
           return OwnSyncEditor(
             key: ValueKey(open),
             s: s,
             scope: open.scope,
+            kinds: open.scope == null ? view.kinds : null,
             people: people,
+            onDone: (note) => _pickKinds(null, note: note),
             onBack: () => _show(null),
             sheet: (body, footer) => StorageSheetChrome(
               isSteady: true,
@@ -124,18 +147,32 @@ class _DataSheetState extends ConsumerState<_DataSheet> {
           s: s,
           icon: LucideIcons.users,
           title: s.strings.storage.pd_title,
-          footer: Semantics(
-            identifier: 'storage.profilesData.done',
-            container: true,
-            child: PButton(
-              t.done,
-              large: true,
-              block: true,
-              accent: s.accent,
-              ar: s.rtl,
-              onTap: () => Navigator.pop(context),
-            ),
-          ),
+          footer: switch (view.kinds) {
+            null => Semantics(
+                identifier: 'storage.profilesData.done',
+                container: true,
+                child: PButton(
+                  t.done,
+                  large: true,
+                  block: true,
+                  accent: s.accent,
+                  ar: s.rtl,
+                  onTap: () => Navigator.pop(context),
+                ),
+              ),
+            final kinds => Semantics(
+                identifier: 'ownSync.changePicked',
+                container: true,
+                child: PButton(
+                  kinds.isEmpty ? t.pk_first(s.gender) : t.pk_change(kinds.length),
+                  large: true,
+                  block: true,
+                  accent: s.accent,
+                  ar: s.rtl,
+                  onTap: kinds.isEmpty ? null : () => _show((scope: null)),
+                ),
+              ),
+          },
           children: [
             Padding(
               padding: const EdgeInsetsDirectional.only(top: 14),
@@ -145,23 +182,10 @@ class _DataSheetState extends ConsumerState<_DataSheet> {
               ),
             ),
             OwnSyncAttention(s: s),
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                StorageEyebrow(s: s, text: s.strings.storage.pd_save_location),
-                OwnSyncTextButton(
-                  s: s,
-                  id: 'ownSync.all',
-                  label: t.sync_all,
-                  icon: LucideIcons.refreshCw,
-                  onTap: () => _show((scope: null)),
-                ),
-              ],
-            ),
+            StorageEyebrow(s: s, text: s.strings.storage.pd_save_location),
             OwnSyncProfileChips(
               s: s,
-              picked: view.picked,
+              picked: view.people,
               onChanged: _pick,
             ),
             Padding(
@@ -175,17 +199,57 @@ class _DataSheetState extends ConsumerState<_DataSheet> {
               OwnSyncLeftOut(s: s, picked: people),
               const SizedBox(height: 12),
             ],
+            if (view.note case final note?) _DoneNote(s: s, text: note),
             OwnSyncKindList(
               s: s,
               people: people,
               onOpen: (scope) => _show((scope: scope)),
+              picked: view.kinds,
+              onPick: _pickKinds,
             ),
-            _NewProfiles(s: s),
+            if (view.kinds == null) _NewProfiles(s: s),
           ],
         );
       },
     );
   }
+}
+
+/// What was done to several kinds, said once over their list.
+class _DoneNote extends StatelessWidget {
+  const _DoneNote({required this.s, required this.text});
+  final PatientAppState s;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        identifier: 'ownSync.note',
+        container: true,
+        liveRegion: true,
+        child: Container(
+          margin: const EdgeInsetsDirectional.symmetric(vertical: 4),
+          padding: const EdgeInsetsDirectional.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: AppColors.successBackground,
+            borderRadius: BorderRadius.circular(AppRadii.md),
+          ),
+          child: Row(
+            children: [
+              const ExcludeSemantics(
+                child: Icon(LucideIcons.circleCheck, size: 17, color: AppColors.onSuccessBackground),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  text,
+                  style: Typo.bodySm(ar: s.rtl)
+                      .copyWith(fontWeight: FontWeight.w600, color: AppColors.onSuccessBackground),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
 }
 
 /// "Add new profiles automatically". Before sync is set up the choice is kept

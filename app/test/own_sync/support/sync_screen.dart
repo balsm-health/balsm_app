@@ -316,6 +316,7 @@ class SyncScreen {
     bool isSyncOn = true,
     List<Override> overrides = const [],
     StorageUsage usage = const StorageUsage({}),
+    SyncStatus? status,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -355,7 +356,7 @@ class SyncScreen {
       ],
     );
     addTearDown(container.dispose);
-    container.read(syncStatusProvider.notifier).current = backedUp;
+    container.read(syncStatusProvider.notifier).current = status ?? backedUp;
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
