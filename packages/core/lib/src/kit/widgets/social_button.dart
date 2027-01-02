@@ -44,6 +44,9 @@ class SocialButton extends StatelessWidget {
     final ar = Directionality.maybeOf(context) == TextDirection.rtl;
     // Inactive because another flow is running: dim it, as PButton does.
     final dimmed = onTap == null && !busy;
+    // As PButton: with larger system text the height is a minimum and the
+    // label wraps, so the provider's name is never cut off.
+    final wrap = MediaQuery.textScalerOf(context).scale(1) > 1;
     return Semantics(
       button: true,
       enabled: onTap != null,
@@ -58,8 +61,10 @@ class SocialButton extends StatelessWidget {
         child: Pressable(
           onTap: onTap,
           child: Container(
-            height: height,
+            height: wrap ? null : height,
+            constraints: wrap ? BoxConstraints(minHeight: height) : null,
             width: double.infinity,
+            padding: EdgeInsets.symmetric(horizontal: 14, vertical: wrap ? 8 : 0),
             decoration: BoxDecoration(
               color: dark ? AppColors.nearBlack : AppColors.white,
               borderRadius: BorderRadius.circular(AppRadii.md),
@@ -67,6 +72,7 @@ class SocialButton extends StatelessWidget {
             ),
             child: busy
                 ? Center(
+                    heightFactor: wrap ? 1 : null,
                     child: SizedBox(
                       width: 20,
                       height: 20,
@@ -83,8 +89,9 @@ class SocialButton extends StatelessWidget {
                       Flexible(
                         child: Text(
                           label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          maxLines: wrap ? null : 1,
+                          overflow: wrap ? null : TextOverflow.ellipsis,
                           style: Typo.body(ar: ar).copyWith(fontWeight: FontWeight.w600, color: foreground),
                         ),
                       ),

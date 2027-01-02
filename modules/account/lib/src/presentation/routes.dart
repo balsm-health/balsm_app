@@ -35,6 +35,8 @@ final accountRoutes = <RouteBase>[
     name: 'account.backup',
     builder: (_, __) => const BackupSettingsScreen(),
   ),
+  // `kBackupRestoreRoute` (the restore flow) is registered by the app's host:
+  // the flow lives in the app, which this module cannot import.
   // Developer route: registered always but only meaningful in dev builds.
   // `ServerSelectorScreen` lives in core (dev-gated export) and needs a
   // BalsmApiController; we read it from the provider. In non-dev builds we

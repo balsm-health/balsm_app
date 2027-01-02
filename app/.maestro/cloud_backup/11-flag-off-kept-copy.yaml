@@ -1,0 +1,37 @@
+appId: app.balsm.health
+# Row 11: flag on, backup made (row 00 state), then `run.sh noflag` -> open
+# the app: no new backups run; the "kept · Restore" row is shown and a
+# restore from it works. With the flag off, Profile -> Storage & cloud opens
+# the Storage & cloud sheet (phone space and the kept row, no cloud accounts).
+# The restore is this account's own backup (its header's owner tag matches),
+# so it is restored without a list and without "Other backups". (With the flag
+# off, "Use on this device only" still looks for a backup before setup, and on
+# Android the setup keeps "Restore from a backup": the flag never strands a
+# backup. Widget-tested; this row starts from an unlocked account.)
+env:
+  BACKUP_PASSWORD: "BackupPw2026x"
+---
+- runFlow: _unlock.yaml
+- tapOn: "Profile"
+- tapOn: "Storage & cloud.*"
+- extendedWaitUntil:
+    visible: ".*Your backup in Google Drive is kept.*"
+    timeout: 10000
+- assertNotVisible: ".*Back up now.*"
+- assertNotVisible:
+    id: "storage.connect.gdrive"
+- takeScreenshot: 11-kept-row
+- tapOn: ".*Your backup in Google Drive is kept.*"
+- assertNotVisible:
+    id: "restore.otherBackups"
+- runFlow: _restore_replace.yaml
+- extendedWaitUntil:
+    visible: "Storage & cloud"
+    timeout: 60000
+# Open screens refresh after a restore (row 18): no relaunch needed.
+- back
+- tapOn: "Meds"
+- extendedWaitUntil:
+    visible: ".*TestMedAlpha.*"
+    timeout: 15000
+- takeScreenshot: 11-restored

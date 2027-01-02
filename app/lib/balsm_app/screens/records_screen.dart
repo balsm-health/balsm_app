@@ -10,9 +10,10 @@ import 'package:records/records.dart';
 import '../app_state.dart';
 import '../flags.dart';
 import '../kit.dart';
+import '../own_sync/ui/own_sync_deletion.dart';
 import '../responsive.dart';
-import '../widgets/badges.dart';
 import '../widgets/entry_attribution.dart';
+import '../widgets/record_places.dart';
 import 'family/profile_bar.dart';
 import 'records_detail.dart';
 
@@ -115,7 +116,7 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen> {
     final userId = ref.read(currentUserIdProvider);
     if (sel == null || sel.isEmpty || userId == null) return;
     final doomed = shown.where((r) => sel.contains(r.id.value)).toList();
-    final confirmed = await _confirmDelete(doomed.length);
+    final confirmed = await _confirmDelete(doomed);
     // Riverpod 3 throws on a disposed ConsumerState's ref.
     if (!confirmed || !mounted) return;
     final deleteRecord = ref.read(deleteRecordDocumentUseCaseProvider);
@@ -138,8 +139,15 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen> {
 
   /// Deleting PHI in bulk is irreversible, so it asks first — the design's
   /// destructive affordance sits in a selection bar where a mis-tap is easy.
-  Future<bool> _confirmDelete(int count) async {
+  Future<bool> _confirmDelete(List<RecordDocument> doomed) async {
+    final count = doomed.length;
     final s = AppScope.of(context);
+    final also = ref.alsoDeletedAll(
+      s,
+      doomed.map((r) => r.type.syncKind),
+      ref.read(currentProfileIdProvider),
+      count: count,
+    );
     final r = s.strings.records;
     return await showDialog<bool>(
           routeSettings: const RouteSettings(name: 'records/delete'),
@@ -150,7 +158,7 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen> {
               count == 1 ? r.rec_delete_1_title : r.rec_delete_n_title('$count'),
               style: Typo.subhead(ar: s.rtl),
             ),
-            content: Text(r.rec_delete_n_body, style: Typo.bodyOf(context, ar: s.rtl)),
+            content: Text([r.rec_delete_n_body, also].nonNulls.join(' '), style: Typo.bodyOf(context, ar: s.rtl)),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
@@ -465,7 +473,7 @@ class _FilterChips extends StatelessWidget {
   }
 }
 
-class _RecordCard extends StatelessWidget {
+class _RecordCard extends ConsumerWidget {
   const _RecordCard({required this.record, required this.onTap, this.selected, this.onLongPress});
   final RecordDocument record;
   final VoidCallback onTap;
@@ -475,9 +483,10 @@ class _RecordCard extends StatelessWidget {
   final VoidCallback? onLongPress;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final s = AppScope.of(context);
     final style = recordTypeStyle(record.type);
+    final icons = RecordPlaces(record: record);
     // Someone else's entry is named by its chip, never "You uploaded".
     final attributed = record.history.isAttributed;
     final source = record.source.isSelf ? (attributed ? null : s.strings.records.rec_self) : record.source.value;
@@ -564,12 +573,12 @@ class _RecordCard extends StatelessWidget {
                   if (large)
                     Padding(
                       padding: const EdgeInsetsDirectional.only(top: 6),
-                      child: StorageBadge(storage: s.storageProvider),
+                      child: icons,
                     ),
                 ],
               ),
             ),
-            if (!large) ...[const SizedBox(width: 8), StorageBadge(storage: s.storageProvider)],
+            if (!large) ...[const SizedBox(width: 8), icons],
             if (selected == null) ...[
               const SizedBox(width: 6),
               Chevron(rtl: s.rtl),

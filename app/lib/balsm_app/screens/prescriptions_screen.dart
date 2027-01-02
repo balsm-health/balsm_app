@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:core/core.dart';
+import 'package:core/own_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,12 +10,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
 import '../kit.dart';
+import '../own_sync/own_sync_files.dart';
+import '../own_sync/ui/own_sync_away_file.dart';
+import '../own_sync/ui/own_sync_deletion.dart';
 import '../responsive.dart';
 import '../routes.dart';
-import '../tokens.dart';
 import '../widgets/attachment_thumb.dart';
 import '../widgets/delete_kit.dart';
-import '../widgets/vault_file_viewer.dart';
 import 'add_prescription_sheet.dart';
 
 /// Prescriptions the patient holds — grouped active / expired.
@@ -43,7 +46,10 @@ class _PrescriptionsScreenState extends ConsumerState<PrescriptionsScreen>
     unawaited(
       confirmDelete(
         title: s.strings.common.del_title(what),
-        body: one != null ? m.rx_del_body_one : m.rx_del_body_n,
+        body: [
+          if (one != null) m.rx_del_body_one else m.rx_del_body_n,
+          ref.alsoDeletedAll(s, [SyncKind.rx], ref.read(currentProfileIdProvider), count: rxs.length),
+        ].nonNulls.join(' '),
         done: what,
         onConfirmed: () async {
           final delete = ref.read(deletePrescriptionUseCaseProvider);
@@ -318,12 +324,15 @@ class PrescriptionDetailScreen extends ConsumerWidget {
   /// Asks first (design delete-kit); pops `true` so the list confirms it.
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
     final s = AppScope.of(context);
+    final also = ref.alsoDeletedBySync(s, SyncKind.rx, ref.read(currentProfileIdProvider));
     final ok = await showDialog<bool>(
       routeSettings: const RouteSettings(name: 'prescriptions/delete'),
       context: context,
       barrierColor: AppColors.scrim,
-      builder: (_) =>
-          ConfirmDeleteDialog(title: s.strings.common.del_title(_rxLabel(rx)), body: s.strings.meds.rx_del_body_one),
+      builder: (_) => ConfirmDeleteDialog(
+        title: s.strings.common.del_title(_rxLabel(rx)),
+        body: [s.strings.meds.rx_del_body_one, also].nonNulls.join(' '),
+      ),
     );
     if (ok != true) return;
     await ref.read(deletePrescriptionUseCaseProvider)(rx);
@@ -483,7 +492,7 @@ class PrescriptionDetailScreen extends ConsumerWidget {
                   if (rx.isSelf && rx.attachmentPath != null)
                     Padding(
                       padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 20),
-                      child: rx.attachmentKind == 'image'
+                      child: const {'image', 'pdf'}.contains(rx.attachmentKind)
                           ? VaultAttachmentThumb(
                               path: rx.attachmentPath!,
                               title: rx.title,
@@ -492,10 +501,16 @@ class PrescriptionDetailScreen extends ConsumerWidget {
                             )
                           : _LinkAttach(
                               path: rx.attachmentPath!,
-                              kind: rx.attachmentKind ?? 'url',
-                              title: rx.title,
-                              date: rx.issuedAt,
                             ),
+                    )
+                  // It came without its file.
+                  else if (rx.isSelf && rx.attachmentKind != null)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 20),
+                      child: Consumer(
+                        builder: (context, ref, _) =>
+                            OwnSyncAwayFile(s: s, standing: ref.watch(fileToComeProvider), of: rx.title),
+                      ),
                     ),
                   if (active && !rx.isSelf && (rx.reference ?? '').isNotEmpty) _QrBlock(reference: rx.reference!),
                   if (rx.items.isNotEmpty) ...[
@@ -642,30 +657,17 @@ class _QrBlock extends StatelessWidget {
 }
 
 class _LinkAttach extends StatelessWidget {
-  const _LinkAttach({required this.path, required this.kind, this.title, this.date});
+  const _LinkAttach({required this.path});
   final String path;
-  final String kind;
-  final String? title;
-
-  /// The prescription's date, said with the file in the viewer.
-  final DateTime? date;
 
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    final isPdf = kind == 'pdf';
-    // PDF: decrypt-in-memory viewer (bytes never touch disk). Link: browser.
     return Semantics(
       button: true,
-      link: !isPdf,
+      link: true,
       child: Pressable(
-        onTap: () {
-          if (isPdf) {
-            unawaited(VaultFileViewer.open(context, path: path, title: title, date: date));
-          } else {
-            unawaited(launchUrl(Uri.parse(path), mode: LaunchMode.externalApplication));
-          }
-        },
+        onTap: () => unawaited(launchUrl(Uri.parse(path), mode: LaunchMode.externalApplication)),
         child: Container(
           padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 14),
           decoration: BoxDecoration(
@@ -681,7 +683,7 @@ class _LinkAttach extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration:
                     BoxDecoration(color: AppColors.hueViolet50, borderRadius: BorderRadius.circular(AppRadii.md)),
-                child: Icon(isPdf ? LucideIcons.fileText : LucideIcons.link, size: 20, color: AppColors.hueViolet),
+                child: const Icon(LucideIcons.link, size: 20, color: AppColors.hueViolet),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -694,12 +696,12 @@ class _LinkAttach extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                     ),
-                    Text(isPdf ? 'PDF' : 'Link', style: Typo.metaOf(context, ar: s.rtl)),
+                    Text('Link', style: Typo.metaOf(context, ar: s.rtl)),
                   ],
                 ),
               ),
               Icon(
-                isPdf ? LucideIcons.eye : LucideIcons.externalLink,
+                LucideIcons.externalLink,
                 size: 16,
                 color: ContrastPalette.of(context).textHint,
               ),
@@ -773,7 +775,7 @@ class _ItemRow extends StatelessWidget {
                     style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                   ),
                   if (item.dose case final dose? when item.dose!.isNotEmpty)
-                    Text(dose, style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary)),
+                    Text(isolatedParts(dose, s.dir), style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary)),
                   if (item.notes case final notes? when item.notes!.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 3),

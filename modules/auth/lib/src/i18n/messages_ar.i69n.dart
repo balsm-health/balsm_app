@@ -7,15 +7,8 @@ import 'messages.i69n.dart';
 String get _languageCode => 'ar';
 String get _localeName => 'ar';
 
-String _plural(int count,
-        {String? zero,
-        String? one,
-        String? two,
-        String? few,
-        String? many,
-        String? other}) =>
-    i69n.plural(count, _languageCode,
-        zero: zero, one: one, two: two, few: few, many: many, other: other);
+String _plural(int count, {String? zero, String? one, String? two, String? few, String? many, String? other}) =>
+    i69n.plural(count, _languageCode, zero: zero, one: one, two: two, few: few, many: many, other: other);
 
 class Messages_ar extends Messages {
   const Messages_ar();
@@ -26,14 +19,12 @@ class Messages_ar extends Messages {
   LockoutMessages_ar get lockout => LockoutMessages_ar(this);
   String errorLockedFor(int seconds) =>
       "محاولات كثيرة. حاول مرة أخرى بعد ${_plural(seconds, one: 'ثانية واحدة', two: 'ثانيتين', few: '$seconds ثوانٍ', many: '$seconds ثانية', other: '$seconds ثانية')}.";
-  String get errorInvalidRequest =>
-      "بعض البيانات غير صحيحة. راجعها وحاول مرة أخرى.";
+  String get errorInvalidRequest => "بعض البيانات غير صحيحة. راجعها وحاول مرة أخرى.";
   String get errorUnauthorized => "سجّل الدخول مرة أخرى.";
   String get errorForbidden => "ليس لديك إذن لفتح هذا.";
   String get errorNotFound => "لم نجد ما تبحث عنه.";
   String get errorConflict => "هذا الحساب موجود بالفعل. جرّب تسجيل الدخول.";
-  String get errorValidation =>
-      "بعض البيانات غير صحيحة. راجعها وحاول مرة أخرى.";
+  String get errorValidation => "بعض البيانات غير صحيحة. راجعها وحاول مرة أخرى.";
   String get errorLocked => "محاولات كثيرة. انتظر قليلًا ثم حاول مرة أخرى.";
   String get errorRateLimited => "محاولات كثيرة. انتظر لحظة ثم حاول مرة أخرى.";
   String get errorServer => "حدث خطأ من جانبنا. حاول مرة أخرى بعد بضع دقائق.";
@@ -43,8 +34,7 @@ class Messages_ar extends Messages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'country':
@@ -97,8 +87,7 @@ class CountryMessages_ar extends CountryMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'title':
@@ -119,8 +108,7 @@ class EmailMessages_ar extends EmailMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'title':
@@ -142,8 +130,7 @@ class SocialMessages_ar extends SocialMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'google':
@@ -166,8 +153,7 @@ class ErrorSocialMessages_ar extends ErrorSocialMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'google':
@@ -183,24 +169,18 @@ class ErrorSocialMessages_ar extends ErrorSocialMessages {
 class IdentityMessages_ar extends IdentityMessages {
   final Messages_ar _parent;
   const IdentityMessages_ar(this._parent) : super(_parent);
-  String get inUse =>
-      "طريقة تسجيل الدخول هذه مرتبطة بحساب آخر في بلسم. سجّل الدخول إليه، أو استخدم طريقة أخرى.";
-  String get alreadyLinked =>
-      "حساب آخر من نفس خدمة تسجيل الدخول متصل بالفعل. افصله أولًا.";
-  String get lastMethod =>
-      "لا يمكنك فصل طريقتك الوحيدة لتسجيل الدخول. اربط طريقة أخرى أولًا.";
+  String get inUse => "طريقة تسجيل الدخول هذه مرتبطة بحساب آخر في بلسم. سجّل الدخول إليه، أو استخدم طريقة أخرى.";
+  String get alreadyLinked => "حساب آخر من نفس خدمة تسجيل الدخول متصل بالفعل. افصله أولًا.";
+  String get lastMethod => "لا يمكنك فصل طريقتك الوحيدة لتسجيل الدخول. اربط طريقة أخرى أولًا.";
   String get unavailable => "طريقة تسجيل الدخول هذه غير متاحة حاليًا.";
-  String get emailInUse =>
-      "هذا البريد الإلكتروني مستخدم بالفعل مع حساب آخر في بلسم. استخدم بريدًا مختلفًا.";
-  String get invalidCode =>
-      "الرمز غير صحيح أو انتهت صلاحيته. تحقّق منه، أو اطلب رمزًا جديدًا.";
+  String get emailInUse => "هذا البريد الإلكتروني مستخدم بالفعل مع حساب آخر في بلسم. استخدم بريدًا مختلفًا.";
+  String get invalidCode => "الرمز غير صحيح أو انتهت صلاحيته. تحقّق منه، أو اطلب رمزًا جديدًا.";
   String get weakPassword => "استخدم 8 أحرف على الأقل لكلمة المرور.";
   String get invalidEmail => "أدخل عنوان بريد إلكتروني صحيحًا.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'inUse':
@@ -229,13 +209,11 @@ class LockoutMessages_ar extends LockoutMessages {
   final Messages_ar _parent;
   const LockoutMessages_ar(this._parent) : super(_parent);
   String get title => "محاولات كثيرة جدًا";
-  String get body =>
-      "محاولات كثيرة. تم إيقاف حسابك مؤقتًا. حاول مرة أخرى لاحقًا.";
+  String get body => "محاولات كثيرة. تم إيقاف حسابك مؤقتًا. حاول مرة أخرى لاحقًا.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'title':

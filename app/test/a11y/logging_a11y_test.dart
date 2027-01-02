@@ -373,7 +373,8 @@ void main() {
   });
 
   for (final ar in [false, true]) {
-    testWidgets('blood pressure: a number out of range says so in words and passes the guidelines (${ar ? 'ar' : 'en'})',
+    testWidgets(
+        'blood pressure: a number out of range says so in words and passes the guidelines (${ar ? 'ar' : 'en'})',
         (tester) async {
       final (s, handle) = await pump(tester, form(CheckInMetric.bloodPressure), ar: ar);
       final c = s.strings.checkin;
@@ -410,7 +411,10 @@ void main() {
       // "6" is on its way to "60".
       await tester.tap(find.descendant(of: find.byType(NumPad), matching: find.text('6')));
       await tester.pump();
-      expect(find.text(s.strings.checkin.err_sys(VitalLimits.systolicMin, VitalLimits.systolicMax, s.gender)), findsNothing);
+      expect(
+        find.text(s.strings.checkin.err_sys(VitalLimits.systolicMin, VitalLimits.systolicMax, s.gender)),
+        findsNothing,
+      );
       handle.dispose();
     });
   }

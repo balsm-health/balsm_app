@@ -135,6 +135,26 @@ void main() {
       expect(refused.error, isA<StorageFailure>());
     });
 
+    test('UpdateGrowthEntryUseCase keeps what another phone changed while the form was open', () async {
+      const id = GrowthEntryId.value('e1');
+      final use = UpdateGrowthEntryUseCase(ds);
+      Future<void> save(double? weight, double? height, {GrowthEntry? since}) => use(
+            id: id,
+            measuredOn: DateTime(2026, 9),
+            weightKg: weight,
+            heightCm: height,
+            now: now,
+            profileId: child,
+            since: since,
+          );
+      await ds.put(id, entry('e1', DateTime(2026, 9)), scope: child);
+      final opened = (await ds.find(id, scope: child))!;
+      await save(opened.weightKg, 81);
+      await save(12.5, opened.heightCm, since: opened);
+      final stored = (await ds.find(id, scope: child))!;
+      expect((stored.weightKg, stored.heightCm), (12.5, 81));
+    });
+
     test('UpdateGrowthEntryUseCase edits in place, keeping id and first-recorded time', () async {
       await ds.put(const GrowthEntryId.value('e1'), entry('e1', DateTime(2026, 9)), scope: child);
       final use = UpdateGrowthEntryUseCase(ds);

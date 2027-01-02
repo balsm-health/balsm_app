@@ -36,9 +36,23 @@ final _pngBytes = Uint8List.fromList([
 
 void main() {
   group('vaultFileKind', () {
-    test('pdf by extension, regardless of bytes', () {
-      expect(vaultFileKind('rec-1.pdf', _pngBytes), VaultFileKind.pdf);
-      expect(vaultFileKind('a/b/REC-2.PDF', _pngBytes), VaultFileKind.pdf);
+    test('pdf by extension, when the bytes say nothing', () {
+      expect(vaultFileKind('a/b/REC-2.PDF', Uint8List(20)), VaultFileKind.pdf);
+    });
+
+    for (final (kind, start) in [
+      ('PNG', _pngBytes),
+      ('JPEG', const [0xFF, 0xD8, 0xFF, 0xE0]),
+      ('WebP', 'RIFF0000WEBPVP8 '.codeUnits),
+      ('HEIC', '0000ftypheic'.codeUnits),
+    ]) {
+      test('a $kind picture wrongly named .pdf is a picture', () {
+        expect(vaultFileKind('rec-1.pdf', Uint8List.fromList(start)), VaultFileKind.image);
+      });
+    }
+
+    test('a PDF wrongly named .jpg is a PDF', () {
+      expect(vaultFileKind('rec-1.jpg', Uint8List.fromList('%PDF-1.7 rest'.codeUnits)), VaultFileKind.pdf);
     });
 
     test('pdf by %PDF header when the extension says nothing', () {

@@ -55,7 +55,7 @@ void main() {
       entry('draft', vitals: const Vitals(systolic: 131, diastolic: 84), recordedAt: later, note: 'New note'),
     );
 
-    expect(stored.id, original.id);
+    expect(stored!.id, original.id);
     final back = (await ds.findAll()).single;
     expect(back.id, original.id, reason: 'an edit never adds a second entry');
     expect(back.vitals.systolic, 131);
@@ -138,5 +138,102 @@ void main() {
     expect(kept.photoRecordId, 'rec-photo');
     final removed = original.withReading(CheckInMetric.spo2, entry('d', vitals: const Vitals(spo2: 98)));
     expect(removed.photoRecordId, isNull);
+  });
+
+  group("another phone's part arrived while the form was open:", () {
+    const later = '2026-07-24T11:00:00.000Z';
+    final edits = <String, (CheckIn, Object? Function(CheckIn), Object?)>{
+      'its mood stays': (entry('x', vitals: const Vitals(heartRate: 70)), (c) => c.mood, Mood.good),
+      'its note stays': (entry('x', vitals: const Vitals(heartRate: 70)), (c) => c.note, 'From the other phone'),
+      'its time stays': (entry('x', vitals: const Vitals(heartRate: 70)), (c) => c.recordedAt, DateTime.parse(later)),
+      'its photo stays': (entry('x', vitals: const Vitals(heartRate: 70)), (c) => c.photoRecordId, 'photo'),
+      'the reading is the edited one': (
+        entry('x', vitals: const Vitals(heartRate: 70)),
+        (c) => c.vitals.heartRate,
+        70,
+      ),
+      'a note typed here is used': (
+        entry('x', vitals: const Vitals(heartRate: 70), note: 'Typed here'),
+        (c) => c.note,
+        'Typed here',
+      ),
+    };
+    for (final MapEntry(key: name, value: (change, read, expected)) in edits.entries) {
+      test(name, () async {
+        final original = entry('chk', vitals: const Vitals(heartRate: 60));
+        await ds.put(original.id, original);
+        await db.customStatement(
+          "UPDATE check_in SET mood = ${Mood.good.score}, note = 'From the other phone', recorded_at = '$later', "
+          "photo_record_id = 'photo'",
+        );
+        await edit(original, CheckInMetric.heartRate, change);
+        expect(read((await ds.findAll()).single), expected);
+      });
+    }
+  });
+
+  group('a form nobody touched keeps what another phone changed meanwhile:', () {
+    for (final (metric, opened, changed) in <(CheckInMetric, CheckIn, CheckIn)>[
+      (
+        CheckInMetric.bloodPressure,
+        entry('chk-1', vitals: const Vitals(systolic: 120, diastolic: 80)),
+        entry('chk-1', vitals: const Vitals(systolic: 151, diastolic: 95)),
+      ),
+      (
+        CheckInMetric.glucose,
+        entry('chk-1', vitals: const Vitals(glucoseFasting: 95)),
+        entry('chk-1', vitals: const Vitals(glucoseFasting: 195)),
+      ),
+      (CheckInMetric.mood, entry('chk-1', mood: Mood.good), entry('chk-1', mood: Mood.low)),
+      (
+        CheckInMetric.pain,
+        entry('chk-1', painLevel: const PainLevel(2)),
+        entry('chk-1', painLevel: const PainLevel(7)),
+      ),
+      (
+        CheckInMetric.symptoms,
+        entry('chk-1', symptoms: {SymptomId.headache}),
+        entry('chk-1', symptoms: {SymptomId.headache, SymptomId.nausea}),
+      ),
+    ]) {
+      test('$metric', () async {
+        await ds.put(changed.id, changed);
+        await edit(opened, metric, opened);
+        final stored = (await ds.find(changed.id))!;
+        expect(
+          (stored.vitals, stored.mood, stored.painLevel, stored.symptoms.length),
+          (changed.vitals, changed.mood, changed.painLevel, changed.symptoms.length),
+        );
+      });
+    }
+  });
+
+  test('one of two symptoms nobody touched here is not brought back', () async {
+    final opened = entry('chk-1', symptoms: {SymptomId.headache, SymptomId.nausea});
+    await ds.put(opened.id, entry('chk-1', symptoms: {SymptomId.nausea}));
+    await edit(
+      opened,
+      CheckInMetric.symptoms,
+      entry('chk-1', symptoms: {SymptomId.headache}),
+      symptom: SymptomId.headache,
+    );
+    expect((await ds.find(opened.id))!.symptoms, {SymptomId.nausea});
+  });
+
+  test('a reading that was changed here is stored over what another phone changed', () async {
+    final opened = entry('chk-1', vitals: const Vitals(systolic: 120, diastolic: 80));
+    await ds.put(opened.id, entry('chk-1', vitals: const Vitals(systolic: 151, diastolic: 95)));
+    await edit(opened, CheckInMetric.bloodPressure, entry('chk-1', vitals: const Vitals(systolic: 118, diastolic: 80)));
+    final stored = (await ds.find(opened.id))!.vitals;
+    expect((stored.systolic, stored.diastolic), (118, 80));
+  });
+
+  group('deleted by another phone while the form was open:', () {
+    final original = entry('chk-1', vitals: const Vitals(heartRate: 60));
+    late CheckIn? stored;
+    setUp(() async => stored = await edit(original, CheckInMetric.heartRate, original));
+
+    test('saving does not bring it back', () async => expect(await ds.find(original.id), isNull));
+    test('and says that it is gone', () => expect(stored, isNull));
   });
 }

@@ -1,0 +1,1 @@
+The first screens show everything on every iPhone and iPad: the welcome logo is no longer cut off at the top, with large text the buttons and tabs keep whole words, every way to sign in fits on the welcome screen of a small phone, and a small arrow under a page shows when it goes on below. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

@@ -19,6 +19,11 @@ import 'add_care_provider_use_case.dart';
 /// values are trimmed, and anything past the length ceiling is truncated
 /// rather than rejected. Phone numbers arrive already normalized (FR-213).
 ///
+/// `provider` is the entry as the form opened on it. What the patient left as
+/// it was there is kept as it is stored now: it may have come from another
+/// phone while the form was open. One that was deleted meanwhile is a
+/// [NotFoundFailure]: saving does not bring it back.
+///
 /// On-device SQLCipher only: no network call, and no provider detail in logs.
 class UpdateCareProviderUseCase {
   const UpdateCareProviderUseCase({
@@ -56,19 +61,27 @@ class UpdateCareProviderUseCase {
     }
 
     try {
+      final stored = await _providers.find(provider.id, scope: provider.healthProfileId);
+      if (stored == null) return AppResult.failure(const NotFoundFailure('care provider'));
+      String? edited(
+        String? value,
+        String? Function(CareProvider p) of, {
+        int max = AddCareProviderUseCase.maxFieldLength,
+      }) =>
+          editedSince(clean(value, max: max), since: clean(of(provider), max: max), stored: of(stored));
       final updated = CareProvider(
         id: provider.id,
         healthProfileId: provider.healthProfileId,
-        type: type,
-        name: cleanName,
-        specialty: clean(specialty),
-        phone: clean(phone),
-        phone2: clean(phone2),
-        email: clean(email),
-        clinic: clean(clinic),
-        address: clean(address),
-        mapUrl: clean(mapUrl),
-        notes: clean(notes, max: AddCareProviderUseCase.maxNotesLength),
+        type: editedSince(type, since: provider.type, stored: stored.type),
+        name: editedSince(cleanName, since: clean(provider.name), stored: stored.name)!,
+        specialty: edited(specialty, (p) => p.specialty),
+        phone: edited(phone, (p) => p.phone),
+        phone2: edited(phone2, (p) => p.phone2),
+        email: edited(email, (p) => p.email),
+        clinic: edited(clinic, (p) => p.clinic),
+        address: edited(address, (p) => p.address),
+        mapUrl: edited(mapUrl, (p) => p.mapUrl),
+        notes: edited(notes, (p) => p.notes, max: AddCareProviderUseCase.maxNotesLength),
         // The row keeps the date it was first saved.
         createdAt: provider.createdAt,
       );

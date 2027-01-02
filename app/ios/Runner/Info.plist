@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>health.balsm.backup.daily</string>
+	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
@@ -43,6 +47,10 @@
 	<string>Balsm lets you pick a doctor or pharmacy from your contacts to add to your care team. Only the contact you choose is used.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Balsm uses the camera so you can photograph a prescription or health record.</string>
+	<!-- Own-cloud sync: asked before a code for the patient's other phone is
+	     shown. Without this key iOS would not offer Face ID. -->
+	<key>NSFaceIDUsageDescription</key>
+	<string>Balsm uses Face ID to make sure it is you before it shows the code that opens your synced data on another phone.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Balsm uses your photo library so you can attach a prescription or health record.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
@@ -96,6 +104,10 @@
 			</array>
 		</dict>
 	</dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>processing</string>
+	</array>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

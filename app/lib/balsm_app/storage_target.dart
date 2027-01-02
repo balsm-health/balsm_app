@@ -1,3 +1,7 @@
+import 'package:core/core.dart';
+import 'package:flutter/foundation.dart';
+
+import 'flags.dart';
 import 'i18n/strings.i69n.dart';
 
 /// Where the on-device journal is backed up. Closed catalog — adding a
@@ -36,51 +40,132 @@ enum StorageTarget {
       };
 }
 
-/// Whether a target can actually receive data today.
+/// Whether a target can receive data in this build, on this phone, right now.
 ///
-/// `storage.jsx` offers all three clouds as connectable. In this build none of
-/// them is: `ICloudBackupAdapter` throws (the `cloud_kit` plugin was removed),
-/// Balsm Cloud has no adapter at all, and `BackupService` is not wired to
-/// Drive. A target that cannot receive a byte must not render as a switch —
-/// telling a patient their health record reached a cloud it never left for is
-/// the one failure this screen cannot have.
+/// The device always can. iCloud needs the cloud-backup flag and an iPhone;
+/// Google Drive needs the flag. Balsm Cloud has no backup adapter yet (the
+/// care team mirrors to it on its own switch), so it is "Coming soon". A
+/// target that cannot receive a byte must not render as selectable: telling a
+/// patient their health record reached a cloud it never left for is the one
+/// failure this screen cannot have.
 extension StorageTargetAvailability on StorageTarget {
-  bool get isAvailable => isLocal;
+  bool isAvailable(FeatureFlags flags) => switch (this) {
+        StorageTarget.local => true,
+        StorageTarget.icloud => cloudBackupAllowed(flags) && defaultTargetPlatform == TargetPlatform.iOS,
+        StorageTarget.gdrive => cloudBackupAllowed(flags),
+        StorageTarget.balsmCloud => false,
+      };
+
+  /// The backup engine's name for this target; the device and Balsm Cloud
+  /// are not backup targets.
+  BackupTarget? toBackupTarget() => switch (this) {
+        StorageTarget.icloud => BackupTarget.icloud,
+        StorageTarget.gdrive => BackupTarget.drive,
+        StorageTarget.local || StorageTarget.balsmCloud => null,
+      };
 }
 
-/// The kinds of data the storage screen accounts for, in the order
-/// `storage.jsx` lists them (`DATA_CATS`).
+/// The picker entry for a backup engine target.
+StorageTarget storageTargetFor(BackupTarget t) => switch (t) {
+      BackupTarget.icloud => StorageTarget.icloud,
+      BackupTarget.drive => StorageTarget.gdrive,
+    };
+
+/// What a storage pill, row or sheet can be about: one kind of data
+/// ([DataCategory]) or several shown on one screen ([DataGroup]).
+sealed class DataScope {
+  /// Stable key, for the `cat` a screen's pill names and for test ids.
+  String get id;
+
+  /// The kinds of data it covers.
+  List<DataCategory> get kinds;
+
+  /// Label in the app bundle (`storage.cat_*`).
+  String label(StorageStrings s);
+
+  static final Map<String, DataScope> _byId = Map.fromEntries(
+    <DataScope>[...DataCategory.values, ...DataGroup.values].map((c) => MapEntry(c.id, c)),
+  );
+
+  /// Resolves a key, or null if unknown. `records` and `symptoms`, kinds of
+  /// their own before labs, scans and reports were split, resolve to their
+  /// groups.
+  static DataScope? tryFromId(String id) => _byId[id];
+}
+
+/// The kinds of data the storage screens account for, in the order the design
+/// lists them.
 ///
 /// A closed catalog on purpose: this is the patient's answer to "where is my
 /// X kept", so every category must map to something the app actually stores.
-enum DataCategory {
-  records,
+enum DataCategory implements DataScope {
+  labs,
+  scans,
+  reports,
   rx,
   meds,
-  checkins,
-  symptoms,
   vitals,
+  checkins,
   medical,
   care,
   appts;
 
-  /// Stable key, for prefs and for the `cat` a screen's pill names.
+  @override
   String get id => name;
 
-  static final Map<String, DataCategory> _byId = Map.fromEntries(values.map((c) => MapEntry(c.id, c)));
+  @override
+  List<DataCategory> get kinds => [this];
 
-  static DataCategory? tryFromId(String id) => _byId[id];
-
-  /// Label in the app bundle (`storage.cat_*`).
+  @override
   String label(StorageStrings s) => switch (this) {
-        records => s.cat_records,
+        labs => s.cat_labs,
+        scans => s.cat_scans,
+        reports => s.cat_reports,
         rx => s.cat_rx,
         meds => s.cat_meds,
-        checkins => s.cat_checkins,
-        symptoms => s.cat_symptoms,
         vitals => s.cat_vitals,
+        checkins => s.cat_checkins,
         medical => s.cat_medical,
         care => s.cat_care,
         appts => s.cat_appts,
+      };
+}
+
+/// The one cloud that keeps, for the whole account, what is in one cloud at a
+/// time: who the family is, basic info, medical profiles and the app settings
+/// (`HOME_CAT`).
+enum HomeCloud implements DataScope {
+  home;
+
+  @override
+  String get id => name;
+
+  @override
+  List<DataCategory> get kinds => const [DataCategory.medical];
+
+  @override
+  String label(StorageStrings s) => s.cat_home;
+}
+
+/// Kinds of data that one screen holds together, so its pill opens one sheet.
+enum DataGroup implements DataScope {
+  /// Medical records: lab tests, scans and reports.
+  records([DataCategory.labs, DataCategory.scans, DataCategory.reports]),
+
+  /// Symptoms, which are logged with the check-ins.
+  symptoms([DataCategory.checkins]);
+
+  const DataGroup(this.kinds);
+
+  @override
+  final List<DataCategory> kinds;
+
+  @override
+  String get id => name;
+
+  @override
+  String label(StorageStrings s) => switch (this) {
+        records => s.cat_records,
+        symptoms => s.cat_checkins,
       };
 }

@@ -1,0 +1,60 @@
+appId: app.balsm.health
+# Row 39: Backup history -> an older copy -> Add what's missing (design 4.5,
+# `BkHistory` -> `BkRestoreOnto`). Needs at least two copies in the history:
+# run.sh row 39 backs up, adds TestMedBeta, then backs up again. The history
+# lists the newest as Latest (not tappable); the second copy
+# (`backup.history.version.<generation>`, index 1) opens "Restore the copy
+# from <date>?" -> Continue (`backup.historyRestore`) -> the restore of that
+# copy -> "This device already has your journal" -> Add (default) ->
+# Everything's back. Cancel (`backup.historyCancel`) is checked first.
+env:
+  BACKUP_PASSWORD: "BackupPw2026x"
+---
+# run.sh ends the setup on Storage & cloud: relaunch to the tab bar.
+- runFlow: _unlock.yaml
+- runFlow: _open_backup_settings.yaml
+- tapOn:
+    id: "backup.cloud.gdrive"
+- scrollUntilVisible:
+    element:
+      id: "backup.history"
+    direction: DOWN
+- tapOn:
+    id: "backup.history"
+- extendedWaitUntil:
+    visible:
+      id: "backup.history.version.[0-9]+"
+    timeout: 30000
+- takeScreenshot: 39-history
+- tapOn:
+    id: "backup.history.version.[0-9]+"
+    index: 1
+- extendedWaitUntil:
+    visible:
+      id: "backup.historyRestore"
+    timeout: 10000
+- takeScreenshot: 39-restore-copy-ask
+- tapOn:
+    id: "backup.historyCancel"
+- assertNotVisible:
+    id: "backup.historyRestore"
+- tapOn:
+    id: "backup.history.version.[0-9]+"
+    index: 1
+- tapOn:
+    id: "backup.historyRestore"
+- runFlow: _restore_add.yaml
+# Continue goes back to where the restore started (Backup history, under
+# Google Drive's screen and Storage & cloud): back out to the tab bar.
+- repeat:
+    while:
+      notVisible: "Meds"
+    times: 4
+    commands:
+      - back
+- tapOn: "Meds"
+- extendedWaitUntil:
+    visible: ".*TestMedAlpha.*"
+    timeout: 10000
+- assertVisible: ".*TestMedBeta.*"
+- takeScreenshot: 39-meds-after-add

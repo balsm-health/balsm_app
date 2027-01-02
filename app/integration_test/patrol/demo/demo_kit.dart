@@ -29,6 +29,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:patrol/patrol.dart';
 
+import '../../either_finder.dart';
+
+export '../../either_finder.dart';
+
 /// The Arabic bundle every label is read from.
 const t = ar.Strings_ar();
 
@@ -68,10 +72,6 @@ Future<void> tapWhenReady(WidgetTester tester, Finder finder, {Duration timeout 
   await tester.tap(finder.hitTestable().last);
   await settle(tester, 5);
 }
-
-/// Matches when either finder does.
-Finder either(Finder a, Finder b) =>
-    find.byElementPredicate((e) => a.evaluate().contains(e) || b.evaluate().contains(e));
 
 /// A gendered label in any of its forms.
 Finder textAnyGender(String Function(Gender) label) {
@@ -156,8 +156,8 @@ Future<void> pickDate(WidgetTester tester, {int? year, int monthsAhead = 0, int?
 // Boot
 // ---------------------------------------------------------------------------
 
-/// Grants a native permission dialog if one is showing (location is asked as
-/// soon as Home renders; the camera on the QR scan screen).
+/// Grants a native permission dialog if one is showing (location is asked when
+/// Nearby opens; the camera on the QR scan screen).
 Future<void> grantPermissionIfAsked(PatrolIntegrationTester $) async {
   if (await $.platform.mobile.isPermissionDialogVisible(timeout: const Duration(seconds: 2))) {
     await $.platform.mobile.grantPermissionWhenInUse();
@@ -220,20 +220,21 @@ Future<String> signUp(PatrolIntegrationTester $, {required String tag}) async {
   return email;
 }
 
-/// Scrolls the privacy notice to its end, then accepts it.
-Future<void> acceptDisclosure(WidgetTester tester) async {
-  await pumpUntil(tester, find.text(t.privacy.pv_agree), timeout: const Duration(seconds: 60));
+/// Scrolls the privacy notice to its end, then accepts it. [agree] is the
+/// button's label when the app is not in the demo's language.
+Future<void> acceptDisclosure(WidgetTester tester, {String? agree}) async {
+  final button = find.text(agree ?? t.privacy.pv_agree);
+  await pumpUntil(tester, button, timeout: const Duration(seconds: 60));
   for (var i = 0; i < 8; i++) {
     await tester.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, -2000));
     await settle(tester, 2);
   }
-  await tapWhenReady(tester, find.text(t.privacy.pv_agree));
+  await tapWhenReady(tester, button);
 }
 
-/// Waits for the tab bar, granting the location prompt Home raises.
+/// Waits for the tab bar. Nothing is asked here: location belongs to Nearby.
 Future<void> waitForShell(PatrolIntegrationTester $) async {
   await pumpUntil($.tester, find.text(t.nav.tab_meds).hitTestable(), timeout: const Duration(seconds: 60));
-  await grantPermissionIfAsked($);
   await settle($.tester);
 }
 

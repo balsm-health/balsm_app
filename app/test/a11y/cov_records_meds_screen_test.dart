@@ -17,16 +17,17 @@ class _Doses implements RecordDoseOutcomeUseCase {
 
   @override
   Future<DoseEvent> call({
-    required MedicationId medicationId,
+    required Medication medication,
     required DateTime scheduledAt,
     required DoseOutcome outcome,
     DateTime? snoozeUntil,
     DoseEventId? parentEventId,
+    List<DoseEvent> seen = const [],
   }) async {
     calls.add((outcome, snoozeUntil));
     return DoseEvent(
       id: DoseEventId.uuid(),
-      medicationId: medicationId,
+      medicationId: medication.id,
       scheduledAt: scheduledAt,
       recordedAt: scheduledAt,
       outcome: outcome,
@@ -86,13 +87,15 @@ void main() {
   final logged = TodayDose(
     medication: med,
     scheduledAt: DateTime(now.year, now.month, now.day, 8),
-    event: DoseEvent(
-      id: const DoseEventId.value('ev-1'),
-      medicationId: med.id,
-      scheduledAt: DateTime(now.year, now.month, now.day, 8),
-      recordedAt: now,
-      outcome: DoseOutcome.taken,
-    ),
+    entries: [
+      DoseEvent(
+        id: const DoseEventId.value('ev-1'),
+        medicationId: med.id,
+        scheduledAt: DateTime(now.year, now.month, now.day, 8),
+        recordedAt: now,
+        outcome: DoseOutcome.taken,
+      ),
+    ],
   );
 
   late _Doses doses;
@@ -179,9 +182,11 @@ void main() {
     expect(doses.calls.last.$2, isNull);
   });
 
-  testWidgets('a logged dose opens straight into Edit; its X closes without saving', (tester) async {
+  testWidgets('a logged dose opens Edit from its sheet; its X closes without saving', (tester) async {
     final s = await pump(tester, today: [logged]);
     await tester.tap(find.text('Testamol'));
+    await tester.pumpAndSettle();
+    await tester.tap(sheetButton(s.strings.meds.med_edit_title));
     await tester.pumpAndSettle();
     expect(find.text(s.strings.meds.med_edit_title), findsOne);
     await _expectAccessible(tester);

@@ -118,8 +118,8 @@ void main() {
   });
 
   test('closed catalogs resolve their stored ids', () {
-    expect(DataCategory.tryFromId('vitals'), DataCategory.vitals);
-    expect(DataCategory.tryFromId('nope'), isNull);
+    expect(DataScope.tryFromId('vitals'), DataCategory.vitals);
+    expect(DataScope.tryFromId('nope'), isNull);
     expect(StorageTarget.tryFromId('balsm-cloud'), StorageTarget.balsmCloud);
   });
 

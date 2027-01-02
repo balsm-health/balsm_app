@@ -1,0 +1,237 @@
+appId: app.balsm.health
+# Design check: walks every new backup screen once and takes a screenshot of
+# each, named <L>-<screen> (L = en / ar). Starts on the one-time backup ask
+# right after a fresh install's account setup (design-check-en / -ar), and
+# needs earlier backups in Drive so the restore list has entries. Taps by
+# Semantics id; the few text steps come from the caller's env.
+#   PROFILE_TAB, STORAGE_ROW: localized texts.
+env:
+  DRIVE_ACCOUNT: ".*@balsm\\.health"
+  BACKUP_PASSWORD: "BackupPw2026x"
+---
+# Backup ask and Where.
+- extendedWaitUntil:
+    visible:
+      id: "backup.consentTurnOn"
+    timeout: 20000
+- takeScreenshot: ${L}-consent-sheet
+- tapOn:
+    id: "backup.consentTurnOn"
+- extendedWaitUntil:
+    visible:
+      id: "backup.whereContinue"
+    timeout: 10000
+- takeScreenshot: ${L}-consent-where
+- tapOn:
+    id: "backup.whereContinue"
+# Google's chooser (English: it is Google's UI), optional when access is cached.
+- extendedWaitUntil:
+    visible: "Choose an account"
+    timeout: 20000
+    optional: true
+- runFlow:
+    when:
+      visible: "Choose an account"
+    commands:
+      - tapOn: ${DRIVE_ACCOUNT}
+- runFlow:
+    when:
+      visible: "Allow"
+    commands:
+      - tapOn: "Allow"
+# Backup password sheet.
+- extendedWaitUntil:
+    visible:
+      id: "backup.password"
+    timeout: 30000
+- takeScreenshot: ${L}-backup-password-sheet
+- tapOn:
+    id: "backup.password"
+- inputText: ${BACKUP_PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: "backup.passwordConfirm"
+- inputText: ${BACKUP_PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: "backup.passwordSaved"
+- takeScreenshot: ${L}-backup-password-sheet-filled
+- tapOn:
+    id: "backup.passwordSave"
+# Storage & cloud hub.
+- extendedWaitUntil:
+    visible: ${PROFILE_TAB}
+    timeout: 20000
+- tapOn: ${PROFILE_TAB}
+- tapOn: ${STORAGE_ROW}
+- extendedWaitUntil:
+    visible:
+      id: "backup.backUpNow"
+    timeout: 10000
+- tapOn:
+    id: "backup.backUpNow"
+# Let the first backup finish so the hub shows its settled state and the
+# restore list's newest entry is this install's own backup.
+- waitForAnimationToEnd:
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "Backing up.*|جارٍ.*"
+    timeout: 3000
+    optional: true
+- extendedWaitUntil:
+    notVisible: ".*(Backing up|جارٍ).*"
+    timeout: 90000
+    optional: true
+- takeScreenshot: ${L}-storage-sync-hub
+- scroll
+- takeScreenshot: ${L}-storage-sync-hub-2
+- scroll
+- takeScreenshot: ${L}-storage-sync-hub-3
+# Each cloud's own screen.
+- scrollUntilVisible:
+    element:
+      id: "backup.cloud.gdrive"
+    direction: UP
+- tapOn:
+    id: "backup.cloud.gdrive"
+- extendedWaitUntil:
+    visible:
+      id: "backup.cloudDisconnect"
+    timeout: 10000
+- takeScreenshot: ${L}-cloud-gdrive
+- scroll
+- takeScreenshot: ${L}-cloud-gdrive-2
+- scrollUntilVisible:
+    element:
+      id: "backup.cloudDisconnect"
+    direction: UP
+# Disconnect sheet (cancelled).
+- tapOn:
+    id: "backup.cloudDisconnect"
+- extendedWaitUntil:
+    visible:
+      id: "backup.disconnectCancel"
+    timeout: 5000
+- takeScreenshot: ${L}-disconnect-sheet
+- tapOn:
+    id: "backup.disconnectCancel"
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      visible:
+        id: "backup.cloudDisconnect"
+    commands:
+      - back
+- waitForAnimationToEnd
+# Back on Storage & cloud (reopen it if Back went further).
+- runFlow:
+    when:
+      notVisible:
+        id: "backup.cloud.gdrive"
+    commands:
+      - runFlow:
+          when:
+            visible: ${PROFILE_TAB}
+          commands:
+            - tapOn: ${PROFILE_TAB}
+            - tapOn: ${STORAGE_ROW}
+      - scrollUntilVisible:
+          element:
+            id: "backup.cloud.gdrive"
+          direction: DOWN
+- runFlow:
+    when:
+      visible:
+        id: "backup.cloud.balsm-cloud"
+    commands:
+      - tapOn:
+          id: "backup.cloud.balsm-cloud"
+      - waitForAnimationToEnd
+      - takeScreenshot: ${L}-cloud-balsm-cloud
+      - back
+      - waitForAnimationToEnd
+      - runFlow:
+          when:
+            notVisible:
+              id: "backup.cloud.gdrive"
+          commands:
+            - runFlow:
+                when:
+                  visible: ${PROFILE_TAB}
+                commands:
+                  - tapOn: ${PROFILE_TAB}
+                  - tapOn: ${STORAGE_ROW}
+            - scrollUntilVisible:
+                element:
+                  id: "backup.cloud.gdrive"
+                direction: DOWN
+- runFlow:
+    when:
+      visible:
+        id: "backup.cloud.icloud"
+    commands:
+      - tapOn:
+          id: "backup.cloud.icloud"
+      - waitForAnimationToEnd
+      - takeScreenshot: ${L}-cloud-icloud
+      - back
+# Restore steps: choose a backup, password, replace, finish.
+- scrollUntilVisible:
+    element:
+      id: "restore.open"
+    direction: DOWN
+- tapOn:
+    id: "restore.open"
+- extendedWaitUntil:
+    visible:
+      id: "restore.candidate.0"
+    timeout: 60000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: "restore.candidate.0"
+    commands:
+      - takeScreenshot: ${L}-restore-choose-backup
+      # "Your backups": the newest is first; tapping it opens its restore.
+      - tapOn:
+          id: "restore.candidate.0"
+- extendedWaitUntil:
+    visible:
+      id: "restore.password"
+    timeout: 60000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: "restore.password"
+    commands:
+      - takeScreenshot: ${L}-restore-password
+      - runFlow: _unlock_backup.yaml
+- extendedWaitUntil:
+    visible:
+      id: "restore.replaceAck"
+    timeout: 60000
+- takeScreenshot: ${L}-restore-replace
+- runFlow: _replace_confirm.yaml
+- extendedWaitUntil:
+    visible:
+      id: "restore.done"
+    timeout: 120000
+    optional: true
+# Another account's backup asks first; keep it to reach the finish screen.
+- runFlow:
+    when:
+      visible:
+        id: "restore.keep"
+    commands:
+      - takeScreenshot: ${L}-restore-other-account
+      - tapOn:
+          id: "restore.keep"
+      - extendedWaitUntil:
+          visible:
+            id: "restore.done"
+          timeout: 60000
+- takeScreenshot: ${L}-restore-finish
+- tapOn:
+    id: "restore.done"

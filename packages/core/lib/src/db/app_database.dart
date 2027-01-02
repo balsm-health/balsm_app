@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/value_objects/health_profile_id.dart';
 import '../domain/value_objects/user_id.dart';
+import '../own_sync/track/sync_schema.dart';
 // Conditional executor: SQLCipher (dart:ffi) on device, encrypted WASM SQLite on web.
 import 'database_connection_io.dart' if (dart.library.js_interop) 'database_connection_web.dart';
 
@@ -11,6 +12,11 @@ part 'app_database.g.dart';
 @DriftDatabase()
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
+
+  /// The SQLCipher database file at [path] (not the app's own), keyed with
+  /// [keyHex], with this app's schema upgrade run on it when it opens. Used
+  /// for a backup snapshot staged for a merge restore. Not on the web.
+  AppDatabase.openKeyed(String path, String keyHex) : this(openKeyedExecutor(path, keyHex));
 
   @override
   int get schemaVersion => 1;
@@ -49,6 +55,16 @@ class AppDatabase extends _$AppDatabase {
           await _ensureColumn('check_in_symptom', 'urine_color', 'TEXT');
           await _ensureColumn('check_in_symptom', 'urine_ml', 'INTEGER');
           await _ensureColumn('medications', 'notes', 'TEXT');
+          // Stopped because another medicine of the same name was kept: which
+          // one, and the end it had before.
+          await _ensureColumn('medications', 'replaced_by', 'TEXT');
+          await _ensureColumn('medications', 'end_date_before', 'TEXT');
+          // Stopped by the patient: which medicines were known then to be
+          // stopped because this one was kept.
+          await _ensureColumn('medications', 'stopped_knowing', 'TEXT');
+          // The plan a dose was logged for; null in older entries.
+          await _ensureColumn('dose_events', 'medication_name', 'TEXT');
+          await _ensureColumn('dose_events', 'dose_amount', 'TEXT');
           await _ensureColumn('check_in_symptom', 'blood', 'INTEGER NOT NULL DEFAULT 0');
           await _ensureColumn('care_provider', 'map_url', 'TEXT');
           // Pre-existing attachment rows are all vault files, which is exactly
@@ -79,6 +95,8 @@ class AppDatabase extends _$AppDatabase {
           await customStatement(
             'CREATE INDEX IF NOT EXISTS idx_health_profile_user ON health_profile(user_id, is_self)',
           );
+          // After every patch above: rebuilding a table drops its triggers.
+          await ensureSyncSchema(this);
           await runProfileAnchorBackfill();
         },
       );
@@ -295,7 +313,7 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
 /// whole table is always safe: every row can be re-fetched. It shares the
 /// encrypted database only to reuse the one connection and the one key.
 ///
-/// `cache_entry` must NEVER appear in `SnapshotService._tables`.
+/// `cache_entry` must NEVER appear in the backup table list.
 const _cacheSchema = <String>[
   '''
   CREATE TABLE IF NOT EXISTS cache_entry (
@@ -312,7 +330,7 @@ const _cacheSchema = <String>[
 /// [_cacheSchema]: not PHI, not a TTL cache (rows are written once per
 /// verified download, not per fetch), and every row/file is safely
 /// re-downloadable from the CDN. Must never appear in
-/// `SnapshotService._tables`, same rule as `cache_entry`.
+/// the backup table list, same rule as `cache_entry`.
 const _mapPacksSchema = <String>[
   '''
   CREATE TABLE IF NOT EXISTS map_pack_download (
@@ -357,6 +375,34 @@ const _phiSchema = <String>[
     closed_on TEXT,
     pregnancy_id TEXT,
     sequence INTEGER
+  )''',
+  // The details of a device-only account (it has no profile on the server):
+  // one row per account, none for an online one. PHI. Moved and dropped with
+  // its account by `owner_rekey.dart`, in the backup's snapshot like every
+  // table. `updated_at` is epoch milliseconds.
+  '''
+  CREATE TABLE IF NOT EXISTS account_details (
+    user_id TEXT PRIMARY KEY,
+    first_name TEXT,
+    last_name TEXT,
+    handle TEXT,
+    bio TEXT,
+    gender TEXT,
+    nationality TEXT,
+    phone TEXT,
+    date_of_birth TEXT,
+    national_id TEXT,
+    updated_at INTEGER NOT NULL
+  )''',
+  // The app settings that go with the account rather than the device:
+  // the language. Here, and not only in the preferences, so
+  // that they are in the backup and sync. `updated_at` is epoch milliseconds,
+  // 0 until the patient changes one of them.
+  '''
+  CREATE TABLE IF NOT EXISTS account_settings (
+    user_id TEXT PRIMARY KEY,
+    lang TEXT,
+    updated_at INTEGER NOT NULL
   )''',
   // The profile each account last selected on this device (the profile
   // switcher). Not PHI, but it names a PHI partition, so it lives in the
@@ -577,7 +623,10 @@ const _phiSchema = <String>[
     start_date TEXT NOT NULL,
     end_date TEXT,
     is_controlled INTEGER NOT NULL DEFAULT 0,
-    notes TEXT
+    notes TEXT,
+    replaced_by TEXT,
+    end_date_before TEXT,
+    stopped_knowing TEXT
   )''',
   '''
   CREATE TABLE IF NOT EXISTS dose_events (
@@ -587,7 +636,9 @@ const _phiSchema = <String>[
     recorded_at TEXT NOT NULL,
     outcome TEXT NOT NULL,
     parent_event_id TEXT,
-    snooze_until TEXT
+    snooze_until TEXT,
+    medication_name TEXT,
+    dose_amount TEXT
   )''',
   // Append-only invariant (FR-019): dose events cannot be updated or deleted.
   '''

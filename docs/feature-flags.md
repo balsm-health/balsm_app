@@ -30,18 +30,25 @@ All off by default, so nothing syncs until someone turns it on.
 |---|---|
 | `sync` | Master switch. Off stops every type below. |
 | `sync_care` | Care team |
-| `sync_records` | Health records |
+| `sync_records` | Medical records: lab tests, scans and reports |
 | `sync_rx` | Prescriptions |
-| `sync_meds` | Medications |
-| `sync_checkins` | Check-ins |
-| `sync_symptoms` | Symptoms |
-| `sync_vitals` | Vitals |
+| `sync_meds` | Medicines and doses |
+| `sync_checkins` | Check-ins and symptoms |
+| `sync_vitals` | Vitals and readings |
 | `sync_medical` | Medical profile |
 | `sync_appts` | Appointments |
 
-A type syncs only when `sync` **and** its own flag are on. Only the care team
-has a sync engine today: turning on any other type's flag does nothing, and the
-app will not claim a cloud copy for it.
+`sync_symptoms` is obsolete: symptoms are logged with the check-ins, so they are
+one kind of data now and `sync_checkins` covers both. The app no longer reads
+the key; a value left in a flag tool or on a device is ignored.
+
+**None of these does anything today.** Balsm Cloud is not open yet: every type,
+the care team included, stays on the device and in the patient's own iCloud or
+Google Drive backup (`DataCategorySync.hasSyncEngine` in `flags.dart`). The app
+shows Balsm Cloud as "Coming soon" whatever the flags say. The rest of this
+section describes the care team's engine for when it opens.
+
+A type syncs only when `sync` **and** its own flag are on. 
 
 With care-team sync on, the patient's own switch in Storage & sync still
 applies on top. With it off, that switch is hidden and the care team reads
@@ -58,6 +65,9 @@ the device.
 | `account_delete_now` | off | Dev-flavor builds only: "Delete now (dev)" on the account-deletion confirm screen erases the account at once (`POST /deletion/immediate`), signs out and returns to Welcome. The server must also allow it (`Deletion:AllowImmediate`, 404 otherwise). Staging and prod builds never show it, whatever the flag says. |
 | `beta_banner` | on | The amber corner ribbon marking the release as a beta ("Beta" / "إطلاق تجريبي"). Turn it off when the app is declared stable. For store screenshots, build with `FEATURE_FLAGS=beta_banner=false`. |
 | `mother_child` | off | Mother & Child: family member profiles kept on this phone, the people picker under the Home header that switches every screen to one of them, each member's emergency card, children's vaccinations and growth log, and pregnancy tracking (babies, pregnancy records, birth). Off, the app keeps one profile and the account switcher's session-only family list, exactly as before. |
+| `cloud_backup` | off | Encrypted backup of the whole phone to the patient's own iCloud or Google Drive. Off, no backup runs and its screens are hidden; an existing backup stays restorable. See [cloud-backup-setup.md](cloud-backup-setup.md). |
+| `own_cloud_sync` | off | Sync of the chosen kinds of data between the patient's own phones through their own Google Drive or iCloud. Takes effect only with `cloud_backup` on, never on the web. Has nothing to do with `sync` and `sync_*`, which are about Balsm Cloud. Off, nothing syncs and nothing is deleted; a copy made before can still be deleted from Storage & cloud. On, several privacy texts change to mention the patient's cloud, and the rules for doses logged on two phones apply. **Do not turn it on for patients before the privacy texts are approved.** See [own-cloud-sync-setup.md](own-cloud-sync-setup.md). |
+| `own_cloud_sync_push` | off | iCloud tells an iPhone at once that another phone synced. Takes effect only with `own_cloud_sync` on. Needs Apple's push capability, which the app does not have: until then turning it on does nothing. Sync works the same without it. See [own-cloud-sync-setup.md](own-cloud-sync-setup.md#silent-push-not-set-up). |
 | `family_link` | off | Family links: in the Add family member sheet, "Scan their QR code" asks someone with their own Balsm account to link; they approve or decline in their own app (pulled on app start, resume, the Family screen and pull-to-refresh — there is no push). Linked people show in Family as read-only, with their emergency card when they choose to share it — sealed so only the other person's phone can open it. Sends the link request, the relation and the device public keys to the server; never a readable card. Needs `mother_child` on as well. Off, nothing is sent and Family is as before. |
 | `maintenance` | on | Maintenance mode: the app reads the `maintenance` block of the release manifest (`/version/<brand>.json` on the web host, see `docs/app-update.md`) and `GET /api/v1/maintenance` (anonymous, no patient data), taking the stricter answer, on launch, on resume, every 5 minutes and on "Check again". In read-only maintenance a strip sits above the tab bar and logging, adding, syncing, sharing and sign-in are paused; in a full block only the emergency card and the emergency number stay reachable. Neither source answering never blocks the app. Off, neither is read. |
 | `sign_in_apple` | off | Rollout **brake** for Sign in with Apple (iOS only) on Welcome, the email screen and Account details. Whether the button shows is the server's switch, `GET /auth/providers` (see [Social sign-in: who sees a button](social-sign-in-setup.md#who-sees-a-button)); this flag explicitly **off** hides it on the next flag refresh, no release needed. Unreadable (analytics opted out, flags not loaded yet) does **not** hide it. Against an older API without that route (404) the flag alone decides and must be on. |
@@ -66,9 +76,10 @@ the device.
 ## Turning a flag on
 
 - **Everyone, remotely:** create a boolean flag with the same key in PostHog
-  and roll it out. To sync the care team, both `sync` and `sync_care` must be
-  on.
-- **One build:** `--dart-define=FEATURE_FLAGS=sync=true,sync_care=true`
+  and roll it out. `sync` and the `sync_*` flags do nothing today, `sync_care`
+  included: Balsm Cloud is not open yet, so no kind of data has a sync engine
+  (`DataCategory.hasSyncEngine` is false).
+- **One build:** `--dart-define=FEATURE_FLAGS=cloud_backup=true,mother_child=true`
 - **One device (dev/staging):** Dev Config → App feature flags. A tap cycles
   forced on → forced off → back to normal.
 

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app_state.dart';
 import '../../kit.dart';
+import '../../own_sync/ui/own_sync_texts.dart';
 import 'family_kit.dart';
 import 'member_form.dart';
 import 'member_medical_screen.dart';
@@ -118,6 +119,7 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> {
             form.toSave(editing: true, storedBlood: _storedBlood(editing)),
             userId: userId,
             now: now,
+            since: editing,
           );
     if (!mounted) return;
     setState(() => _saving = false);
@@ -539,7 +541,7 @@ class _ConsentStep extends ConsumerWidget {
           style: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
         ),
         const SizedBox(height: 16),
-        ...[f.consent_stays, f.consent_close(s.gender)].map(
+        ...[s.adultStaysText, f.consent_close(s.gender)].map(
           (line) => Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Row(

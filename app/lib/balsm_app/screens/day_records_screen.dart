@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:collection/collection.dart';
 import 'package:core/core.dart';
+import 'package:core/own_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +12,8 @@ import 'package:self_report/self_report.dart';
 
 import '../app_state.dart';
 import '../kit.dart';
+import '../own_sync/ui/own_sync_deletion.dart';
+import '../own_sync/ui/own_sync_file_note.dart';
 import '../responsive.dart';
 import '../widgets/attachment_thumb.dart';
 import '../widgets/body_map.dart';
@@ -71,11 +75,15 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
         null => widget.checkIns,
       };
 
-  // Read once up front: a store still running when the screen closes must
-  // not reach for ref.
-  late final UpdateCheckInUseCase _update;
-  late final RecordsDataSource _records;
-  late final DeleteRecordDocumentUseCase _deleteRecord;
+  // Kept from the last build: a store still running when the screen closes must
+  // not reach for ref. What sync brings in replaces them, and only the current
+  // ones tell the screen of a write.
+  late RemoveCheckInReadingsUseCase _remove;
+  late RecordsDataSource _records;
+  late DeleteRecordDocumentUseCase _deleteRecord;
+
+  /// Whether check-ins of this person reach the patient's other phones.
+  bool _syncs = false;
   late final UserFileStore _files;
   late final UserId? _userId;
   late final HealthProfileId? _profileId;
@@ -83,17 +91,9 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
   /// Stores run one after another, so a later edit never lands first.
   Future<void> _saving = Future.value();
 
-  /// Check-ins a delete is still storing. The screen reads the day from the
-  /// store, which has not shown that delete yet, so a second delete on the same
-  /// check-in starts from this and does not bring the first one back.
-  final _inFlight = <CheckInId, CheckIn>{};
-
   @override
   void initState() {
     super.initState();
-    _update = ref.read(updateCheckInUseCaseProvider);
-    _records = ref.read(recordsDataSourceProvider);
-    _deleteRecord = ref.read(deleteRecordDocumentUseCaseProvider);
     _files = ref.read(userFileStoreProvider);
     _userId = ref.read(currentUserIdProvider);
     _profileId = ref.read(currentProfileIdProvider);
@@ -101,29 +101,32 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
 
   /// An emptied check-in loses its photo first, so a failure part-way never
   /// leaves a hidden photo with no check-in pointing at it.
-  Future<void> _persist(CheckIn edited) async {
-    final photoId = RecordDocumentId.fromString(edited.photoRecordId);
+  Future<void> _dropPhoto(CheckIn emptied) async {
+    final photoId = RecordDocumentId.fromString(emptied.photoRecordId);
     final user = _userId;
     final profile = _profileId;
-    if (edited.isEmpty && photoId != null && user != null && profile != null) {
-      final photo = await _records.find(photoId, scope: profile);
-      if (photo != null) await _deleteRecord(photo, scope: user, profile: profile);
-    }
-    await _update(edited);
+    if (photoId == null || user == null || profile == null) return;
+    final photo = await _records.find(photoId, scope: profile);
+    if (photo != null) await _deleteRecord(photo, scope: user, profile: profile);
   }
 
   /// The check-in's photo, decrypted for the edit form; null when there is
-  /// none or it cannot be read (the check-in then keeps it as it is).
-  Future<Uint8List?> _photoOf(CheckIn checkIn) async {
+  /// none, it cannot be read (the check-in then keeps it as it is), or it is
+  /// only on another phone.
+  Future<({Uint8List? bytes, bool isElsewhere})> _photoOf(CheckIn checkIn) async {
+    const none = (bytes: null, isElsewhere: false);
     final id = RecordDocumentId.fromString(checkIn.photoRecordId);
     final profile = _profileId;
-    if (id == null || profile == null) return null;
-    final path = (await _records.find(id, scope: profile))?.filePath;
-    if (path == null) return null;
+    if (id == null || profile == null) return none;
+    final record = await _records.find(id, scope: profile);
+    if (record == null) return (bytes: null, isElsewhere: _syncs);
+    final path = record.filePath;
+    if (path == null) return (bytes: null, isElsewhere: true);
     try {
-      return await _files.read(path, scope: _userId);
+      final bytes = await _files.read(path, scope: _userId);
+      return (bytes: bytes, isElsewhere: bytes == null && _syncs);
     } on StorageDecodeException {
-      return null;
+      return none;
     }
   }
 
@@ -139,7 +142,8 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
       checkIn: r.checkIn,
       metric: r.metric,
       symptom: symptom,
-      photoBytes: photo,
+      photoBytes: photo.bytes,
+      isPhotoElsewhere: photo.isElsewhere,
       onDelete: d == null ? null : () => _ask([r], day: d),
     );
   }
@@ -156,25 +160,17 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
       confirmDelete(
         // English names sit mid-sentence; lowercasing leaves Arabic untouched.
         title: AppScope.of(context).strings.common.del_title(one?.label.toLowerCase() ?? what),
-        body: one != null ? c.rec_del_body_one(day, one.time) : c.rec_del_body_n(day),
+        body: [
+          if (one != null) c.rec_del_body_one(day, one.time) else c.rec_del_body_n(day),
+          ref.alsoDeletedAll(AppScope.of(context), readings.map((r) => r.kind), _owner, count: readings.length),
+        ].nonNulls.join(' '),
         done: what,
         onConfirmed: () {
           if (!mounted) return;
           // One store per check-in touched, however many of its readings went.
-          final gone = readings.fold(<CheckInId, List<CheckInMetric>>{}, (acc, r) {
-            (acc[r.checkIn.id] ??= []).add(r.metric);
-            return acc;
-          });
-          // From the check-ins as stored now, or as an earlier delete is still
-          // storing them, so that delete holds.
-          for (final ci in _dayOf(ref.read(profileCheckInsProvider(_owner)))) {
-            if (gone[ci.id] case final metrics?) {
-              final edited = metrics.fold(_inFlight[ci.id] ?? ci, (x, m) => x.without(m));
-              _inFlight[ci.id] = edited;
-              _saving = _saving.then((_) => _persist(edited)).whenComplete(() {
-                if (identical(_inFlight[ci.id], edited)) _inFlight.remove(ci.id);
-              });
-            }
+          final gone = readings.groupListsBy((r) => r.checkIn.id);
+          for (final MapEntry(key: id, value: of) in gone.entries) {
+            _saving = _saving.then((_) => _remove(id, of.map((r) => r.metric), beforeDelete: _dropPhoto));
           }
         },
       ),
@@ -277,11 +273,16 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
+    _remove = ref.watch(removeCheckInReadingsUseCaseProvider);
+    _records = ref.watch(recordsDataSourceProvider);
+    _deleteRecord = ref.watch(deleteRecordDocumentUseCaseProvider);
+    _syncs = ref.syncedClouds(SyncKind.checkins, _owner).isNotEmpty;
     final shown = _dayOf(ref.watch(profileCheckInsProvider(_owner)));
     final c = s.strings.checkin;
     final day = _dayLabel();
     final localizations = MaterialLocalizations.of(context);
-    String timeOf(CheckIn ci) => localizations.formatTimeOfDay(TimeOfDay.fromDateTime(ci.recordedAt.toLocal()));
+    String timeOf(CheckIn ci) =>
+        s.isolate(localizations.formatTimeOfDay(TimeOfDay.fromDateTime(ci.recordedAt.toLocal())));
 
     final moods = shown
         .expand(
@@ -570,7 +571,12 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
                             if (ci.photoRecordId case final photoRecordId? when !ci.isEmpty)
                               Padding(
                                 padding: const EdgeInsetsDirectional.fromSTEB(20, 14, 20, 0),
-                                child: RecordAttachmentThumb(recordId: photoRecordId, height: 160),
+                                child: RecordAttachmentThumb(
+                                  recordId: photoRecordId,
+                                  height: 160,
+                                  elsewhere: OwnSyncNote(s: s, text: s.strings.own_sync.photo_elsewhere),
+                                  mayBeElsewhere: _syncs,
+                                ),
                               ),
                           ],
                         ),
@@ -628,6 +634,11 @@ class _Reading {
   String get spokenValue => _spoken ?? (unit.isEmpty ? value : '$value $unit');
 
   _Key get key => (checkIn.id, metric);
+
+  /// Which half of the check-in it belongs to.
+  SyncKind get kind => {CheckInMetric.mood, CheckInMetric.pain, CheckInMetric.symptoms}.contains(metric)
+      ? SyncKind.checkins
+      : SyncKind.vitals;
 }
 
 /// One symptom of a check-in, under its symptoms card: tap to edit it.
@@ -751,6 +762,7 @@ class _ValueText extends StatelessWidget {
           ],
         ),
         maxLines: 1,
+        textDirection: readingDirection(row.unit),
       );
 }
 

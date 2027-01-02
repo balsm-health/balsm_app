@@ -121,3 +121,48 @@ Format — one entry per lesson, newest first:
   takes a smaller build number back (App Store Connect per version; Play and AppGallery for the app). Before any run
   that uploads to a store with a new numbering, version or channel, say the build number it will carry and what
   each store already holds, and get the user's go. Staging builds never go to a store.
+
+- **Rule (2026-12-27):** about 720 screenshots and logs of cloud backup test runs were committed under
+  `docs/qa/evidence/` and pushed, which buried the pull request (77 MB, in a public repo). Never commit screenshots,
+  recordings or logs of a test run, nor renders of the design: they stay in the git-ignored `docs/qa/evidence/`.
+  Commit the test, its steps and a short written result, link the design, and put a few key images in the pull
+  request description. Golden images that a test compares against are the exception. When a push is unusually large,
+  stop and ask what is in it instead of finding a way to get it through.
+
+- **Rule (2026-12-27):** own-cloud sync marks a touched **row**, and the code stamped every field of it "changed now". On
+  a phone that had just joined, one edit therefore beat the other phone's newer values, and blanks erased them. A mark
+  is evidence that something was touched, never that a value changed: give a value a new time only when another value
+  was known there before, and test "never filled in" and "cleared on purpose" as two cases.
+
+- **Rule (2026-12-27):** several sync tests passed without proving their names: "both phones agree" held with both
+  empty, "deletes nothing on the other phone" never read that phone, and the random test only checked that phones agree,
+  which they also do after losing the same data. A test reads the very thing its name claims, compares it with exact
+  contents, and is seen to fail on the broken code before it counts as proof or ticks a box in a plan.
+
+- **Rule (2026-12-28):** CloudKit ended a refused save as a success of the whole operation and gave the reason only in
+  the per-record block, so iCloud sync never made its zone and could not store anything, while every test on a pretend
+  cloud passed. In every `CKModify…Operation` keep the per-item failure and answer with it first, and run the gated test
+  against real iCloud (`app/integration_test/patrol/own_sync/`) before a change to the plugin counts as working.
+
+- **Rule (2026-12-28):** the hint under the cloud list came, went and grew with every tick, and the sheet is as high as
+  its content, so everything jumped under the user's finger. Text that changes while the patient chooses keeps its room
+  from the start (`OwnSyncSteadyText`), a sheet whose content changes while it is open keeps its height
+  (`StorageSheetChrome.isSteady`), and a test compares the position of what is tapped before and after.
+
+- **Rule (2026-12-28):** forms compared what they hold with the stored value to see what the patient touched, but showed
+  it rounded, or had opened empty, so an untouched field counted as typed and overwrote the other phone's. Compare with
+  what the form itself showed when it opened, and test with a stored value finer than the form shows.
+
+- **Rule (2026-12-28):** using a code read the copy's first object and wrote it back later, and so undid a password
+  changed in between. What is read and written again in a cloud is checked once more after the write, or the short-lived
+  part gets an object of its own; the test lets the other phone act before every call.
+
+- **Rule (2026-12-28):** rows the design does not have ("Sync now", "Profiles and data" on a cloud's page) were added
+  without saying so, and the user found them on the phone. Before adding a control, look for the same one on that screen
+  or one step back; if the design has no place for something needed, name it as an addition when reporting.
+- **A design section is one section.** The cloud page had sync's own rows, a status line and a second heading around the
+  design's "Syncing here". Before calling a screen done, put its headings, rows and buttons beside the design's, in order;
+  anything extra is left out, or asked about first.
+- **Show where data is, not where it will go.** A record just added had the cloud's icon, because the icon followed the
+  chosen location. A place mark names this device, and a cloud only once the item, as it is now and with its file, has
+  reached it (`recordClouds`).

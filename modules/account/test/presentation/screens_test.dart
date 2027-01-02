@@ -1,10 +1,8 @@
 import 'dart:async';
 
 import 'package:account/account.dart';
-import 'package:account/src/i18n/strings.dart';
 import 'package:account/src/presentation/providers/account_setting_change.dart';
 import 'package:account/src/presentation/providers/handle_check.dart';
-import 'package:account/src/presentation/screens/backup_settings_screen.dart';
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -14,6 +12,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _Backup extends Mock implements BackupService {}
+
+/// Backup not available on this phone; no other setting is read.
+class _NoBackup extends BackupPrefs {
+  @override
+  bool get featureOn => false;
+  @override
+  bool get hasKeptBackup => false;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _Repo extends Mock implements ReadAccountRepository {}
 
@@ -58,6 +66,7 @@ void main() {
         readAccountRepositoryProvider.overrideWithValue(repo),
         accountApiProvider.overrideWithValue(api),
         backupServiceProvider.overrideWithValue(backup),
+        backupPrefsProvider.overrideWith((ref) => _NoBackup()),
         translationCatalogProvider.overrideWithValue(FakeTranslationCatalog()),
         eventBusProvider.overrideWithValue(FakeEventBus()),
       ];
@@ -328,78 +337,6 @@ void main() {
       show(const HandleCheck(handle: 'abc', claimFailure: OfflineFailure()));
       await tester.pumpAndSettle();
       expect(find.text(m.account.offline), findsOneWidget);
-    });
-  });
-
-  group('backup', () {
-    Future<void> open(WidgetTester tester, String row) async {
-      await pump(tester, const BackupSettingsScreen());
-      await tester.tap(find.text(row));
-      await tester.pumpAndSettle();
-    }
-
-    void upload(SyncState result) => when(() => backup.backUpNow()).thenAnswer((_) async {
-          container.read(syncStatusProvider.notifier).set(result);
-        });
-
-    testWidgets('back up now provisions, shows the code once and reports success', (tester) async {
-      final semantics = tester.ensureSemantics();
-      when(() => backup.isProvisioned()).thenAnswer((_) async => false);
-      when(() => backup.provisionIfNeeded()).thenAnswer((_) async => 'CODE-TEST');
-      upload(SyncState.synced);
-      await open(tester, m.backupNow);
-      expect(find.text('CODE-TEST'), findsOneWidget);
-      await expectAccessible(tester);
-      await tester.tap(find.byType(FilledButton));
-      await tester.pumpAndSettle();
-      expect(find.text(m.backupComplete), findsOneWidget);
-      semantics.dispose();
-    });
-
-    testWidgets('a failed upload is not reported as complete', (tester) async {
-      when(() => backup.isProvisioned()).thenAnswer((_) async => true);
-      upload(SyncState.offline);
-      await open(tester, m.backupNow);
-      expect(find.text(m.backupComplete), findsNothing);
-      expect(find.text(m.backupFailed), findsOneWidget);
-    });
-
-    testWidgets('leaving mid-upload neither throws nor reports', (tester) async {
-      final answer = Completer<void>();
-      when(() => backup.isProvisioned()).thenAnswer((_) async => true);
-      when(() => backup.backUpNow()).thenAnswer((_) => answer.future);
-      await open(tester, m.backupNow);
-      await tester.pumpWidget(const SizedBox());
-      answer.complete();
-      await tester.pump();
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('viewing the code: none yet, then the stored one', (tester) async {
-      when(() => backup.revealCode()).thenAnswer((_) async => null);
-      await open(tester, m.viewRecoveryCode);
-      expect(find.text(m.noBackupYet), findsOneWidget);
-      when(() => backup.revealCode()).thenAnswer((_) async => 'CODE-TEST');
-      await tester.tap(find.text(m.viewRecoveryCode));
-      await tester.pumpAndSettle();
-      expect(find.text('CODE-TEST'), findsOneWidget);
-    });
-
-    testWidgets('changing the code asks first', (tester) async {
-      final semantics = tester.ensureSemantics();
-      when(() => backup.rotate()).thenAnswer((_) async => 'CODE-NEW');
-      await open(tester, m.rotateRecoveryCode);
-      await expectAccessible(tester);
-      await tester.tap(find.byType(TextButton));
-      await tester.pumpAndSettle();
-      verifyNever(() => backup.rotate());
-
-      await tester.tap(find.text(m.rotateRecoveryCode));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(m.rotateAction));
-      await tester.pumpAndSettle();
-      expect(find.text('CODE-NEW'), findsOneWidget);
-      semantics.dispose();
     });
   });
 

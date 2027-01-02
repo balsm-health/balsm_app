@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:flutter/foundation.dart' show mapEquals, setEquals;
 
 import '../value_objects/check_in_metric.dart';
 import '../value_objects/ids.dart';
@@ -119,6 +120,35 @@ class CheckIn {
       photoRecordId: photoRecordId,
       history: history,
     );
+  }
+
+  /// Whether [other] says the same of [metric], or of only its [symptom]. The
+  /// time, note and photo are not part of a reading.
+  bool hasSameReading(CheckInMetric metric, CheckIn other, {SymptomId? symptom}) {
+    // The others of the check-in are not in question.
+    if (metric == CheckInMetric.symptoms && symptom != null) {
+      return symptoms.contains(symptom) == other.symptoms.contains(symptom) &&
+          symptoms.difference(other.symptoms).isEmpty &&
+          symptomDetails[symptom] == other.symptomDetails[symptom] &&
+          (!symptom.hasLocation || setEquals(painSites, other.painSites));
+    }
+    final blank = CheckIn(
+      id: id,
+      healthProfileId: healthProfileId,
+      recordedAt: recordedAt,
+      painLevel: PainLevel.none,
+      painSites: const {},
+      symptoms: const {},
+      vitals: Vitals.empty,
+    );
+    final a = blank.withReading(metric, this);
+    final b = blank.withReading(metric, other);
+    return a.vitals == b.vitals &&
+        a.mood == b.mood &&
+        a.painLevel == b.painLevel &&
+        setEquals(a.painSites, b.painSites) &&
+        setEquals(a.symptoms, b.symptoms) &&
+        mapEquals(a.symptomDetails, b.symptomDetails);
   }
 
   /// This check-in with one reading replaced by the patient's edit of it

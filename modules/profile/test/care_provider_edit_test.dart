@@ -41,6 +41,52 @@ void main() {
     return r.value;
   }
 
+  group('changed by another phone while the form was open:', () {
+    late CareProvider stored;
+    setUp(() async {
+      final opened = await seed();
+      await update.execute(
+        userId: user,
+        provider: opened,
+        type: opened.type,
+        name: opened.name,
+        specialty: opened.specialty,
+        phone: '+20 2 2555 0155',
+        clinic: opened.clinic,
+        notes: 'Invented note',
+      );
+      await update.execute(
+        userId: user,
+        provider: opened,
+        type: CareProviderType.pharmacy,
+        name: opened.name,
+        phone: opened.phone,
+        clinic: opened.clinic,
+      );
+      stored = (await providers.find(opened.id, scope: opened.healthProfileId))!;
+    });
+
+    test('its phone number stays', () => expect(stored.phone, '+20 2 2555 0155'));
+    test('its note stays', () => expect(stored.notes, 'Invented note'));
+    test('what was picked here is stored', () => expect(stored.type, CareProviderType.pharmacy));
+    test('what was emptied here is empty', () => expect(stored.specialty, isNull));
+  });
+
+  group('deleted by another phone while the form was open:', () {
+    late CareProvider opened;
+    late AppResult<CareProvider> result;
+    setUp(() async {
+      opened = await seed();
+      await providers.delete(opened.id, scope: opened.healthProfileId);
+      result = await update.execute(userId: user, provider: opened, type: opened.type, name: 'Dr. Other Name');
+    });
+
+    test('saving does not bring it back', () async {
+      expect(await providers.find(opened.id, scope: opened.healthProfileId), isNull);
+    });
+    test('and says that it is gone', () => expect(result.error, isA<NotFoundFailure>()));
+  });
+
   group('editing', () {
     test('an edit keeps the row id, so attached files survive it', () async {
       final p = await seed();

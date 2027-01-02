@@ -31,11 +31,13 @@ Iterable<DateTime> dosesOn(Medication med, DateTime dayStart) sync* {
       slots = _everyHours(startDay, cfg, day, next);
   }
 
-  yield* slots.where(
-    // Schedules made before today's rules began at the moment of adding, not
-    // at midnight; their earlier slots that day never existed.
-    (at) => !at.isBefore(med.startDate) && !(med.endDate != null && !at.isBefore(med.endDate!)),
-  );
+  // Each time once: two times can be the same one on the day the clocks change,
+  // and a dose is told apart by its time alone.
+  yield* slots.toSet().where(
+        // Schedules made before today's rules began at the moment of adding, not
+        // at midnight; their earlier slots that day never existed.
+        (at) => !at.isBefore(med.startDate) && !(med.endDate != null && !at.isBefore(med.endDate!)),
+      );
 }
 
 /// Default dose times for [perDay] doses a day: spread from 08:00 to 20:00
@@ -94,6 +96,9 @@ int _daysBetween(DateTime a, DateTime b) =>
     DateTime.utc(b.year, b.month, b.day).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
 
 int _positive(int? n) => n == null || n < 1 ? 1 : n;
+
+/// "08:00": the time of a dose, or of an entry about it, on the patient's clock.
+String doseTime(DateTime at) => _hhmm(at.hour * 60 + at.minute);
 
 String _hhmm(int minutes) =>
     '${(minutes ~/ 60).toString().padLeft(2, '0')}:${(minutes % 60).toString().padLeft(2, '0')}';

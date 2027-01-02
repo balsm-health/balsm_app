@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
+import 'package:core/own_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -8,13 +11,18 @@ import 'package:records/records.dart';
 import '../app_state.dart';
 import '../kit.dart';
 import '../maintenance/maintenance_guard.dart';
+import '../own_sync/own_sync_controller.dart';
+import '../own_sync/own_sync_files.dart';
+import '../own_sync/ui/own_sync_away_file.dart';
+import '../own_sync/ui/own_sync_deletion.dart';
+import '../own_sync/ui/own_sync_file_note.dart';
 import '../responsive.dart';
 import '../vault/vault_blob.dart';
 import '../widgets/attachment_thumb.dart';
-import '../widgets/badges.dart';
 import '../widgets/date_time_row.dart';
 import '../widgets/entry_attribution.dart';
 import '../widgets/photo_attach.dart';
+import '../widgets/record_places.dart';
 import '../widgets/vault_file_viewer.dart';
 import 'record_draft.dart';
 import 'records_screen.dart';
@@ -42,6 +50,9 @@ class RecordDetailScreen extends ConsumerWidget {
     final s = AppScope.of(context);
     final r = s.strings.records;
     final style = recordTypeStyle(record.type);
+    final standing = ref.watch(_standingProvider(record));
+    final away = standing == null || standing.isHere ? null : standing;
+    final canView = away == null && _canViewRecord(record);
 
     final meta = <String>[
       formatRecordDate(record.takenAt, s),
@@ -120,34 +131,15 @@ class RecordDetailScreen extends ConsumerWidget {
                   ),
                   Padding(
                     padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 20, 0),
-                    // The preview is a picture of the document; to a screen reader it
-                    // is the "View document" action when there is one to open.
-                    child: Semantics(
-                      button: _canViewRecord(record),
-                      image: !_canViewRecord(record),
-                      label: _canViewRecord(record) ? r.rec_view : r.rec_preview,
-                      excludeSemantics: true,
-                      onTap: _canViewRecord(record)
-                          ? () => VaultFileViewer.open(
-                                context,
-                                path: record.filePath!,
-                                title: record.title,
-                                date: record.takenAt,
-                              )
-                          : null,
-                      child: GestureDetector(
-                        onTap: _canViewRecord(record)
-                            ? () => VaultFileViewer.open(
-                                  context,
-                                  path: record.filePath!,
-                                  title: record.title,
-                                  date: record.takenAt,
-                                )
-                            : null,
-                        child: _DocPreview(type: record.type, filePath: record.filePath, isPdf: _isPdfRecord(record)),
-                      ),
-                    ),
+                    child: away == null
+                        ? _ViewablePreview(record: record, canView: canView)
+                        : OwnSyncAwayFile(s: s, standing: away, of: r.rec_preview, height: 200),
                   ),
+                  if (record.filePath case final path? when away == null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: OwnSyncFileNote(s: s, paths: [path]),
+                    ),
                   if (record.resultNote case final resultNote? when record.resultNote!.isNotEmpty)
                     Padding(
                       padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 20, 0),
@@ -164,7 +156,10 @@ class RecordDetailScreen extends ConsumerWidget {
                     ),
                   Padding(
                     padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 20, 0),
-                    child: _StorageRow(s: s, record: record),
+                    child: RecordPlaceCard(
+                      record: record,
+                      onTap: () => showManageRecordStorage(context, record: record),
+                    ),
                   ),
                   Semantics(header: true, child: RowHead(r.rec_source, ar: s.rtl)),
                   PCard(
@@ -202,14 +197,7 @@ class RecordDetailScreen extends ConsumerWidget {
                           block: true,
                           accent: s.accent,
                           ar: s.rtl,
-                          onTap: _canViewRecord(record)
-                              ? () => VaultFileViewer.open(
-                                    context,
-                                    path: record.filePath!,
-                                    title: record.title,
-                                    date: record.takenAt,
-                                  )
-                              : null,
+                          onTap: canView ? () => _viewRecord(context, record) : null,
                         ),
                         const SizedBox(height: 10),
                         PButton(
@@ -233,12 +221,22 @@ class RecordDetailScreen extends ConsumerWidget {
   }
 }
 
+/// Where the record's document is, when there is something to say of it. One
+/// that came without its file is waiting for it.
+final ProviderFamily<FileStanding?, RecordDocument> _standingProvider =
+    Provider.autoDispose.family<FileStanding?, RecordDocument>(
+  (ref, record) => switch (record.filePath ?? '') {
+    '' => (record.fileType ?? '').isEmpty ? null : ref.watch(fileToComeProvider),
+    final path => ref.watch(fileStandingProvider(path)).value,
+  },
+);
+
 bool _canViewRecord(RecordDocument record) {
   final path = record.filePath;
   if (path == null || path.isEmpty) return false;
   final type = (record.fileType ?? '').toLowerCase();
   if (type == 'image' || type.startsWith('image/') || type == 'pdf' || type == 'application/pdf') return true;
-  final lower = path.toLowerCase();
+  final lower = vaultFileName(path).toLowerCase();
   return lower.endsWith('.jpg') ||
       lower.endsWith('.jpeg') ||
       lower.endsWith('.png') ||
@@ -248,7 +246,35 @@ bool _canViewRecord(RecordDocument record) {
 
 bool _isPdfRecord(RecordDocument record) {
   final type = (record.fileType ?? '').toLowerCase();
-  return type == 'pdf' || type == 'application/pdf' || (record.filePath ?? '').toLowerCase().endsWith('.pdf');
+  return type == 'pdf' || type == 'application/pdf' || isVaultPdf(record.filePath ?? '');
+}
+
+Future<void> _viewRecord(BuildContext context, RecordDocument record) =>
+    VaultFileViewer.open(context, path: record.filePath!, title: record.title, date: record.takenAt);
+
+/// The preview is a picture of the document; to a screen reader it is the
+/// "View document" action when there is one to open.
+class _ViewablePreview extends StatelessWidget {
+  const _ViewablePreview({required this.record, required this.canView});
+  final RecordDocument record;
+  final bool canView;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = AppScope.of(context).strings.records;
+    final open = canView ? () => unawaited(_viewRecord(context, record)) : null;
+    return Semantics(
+      button: canView,
+      image: !canView,
+      label: canView ? r.rec_view : r.rec_preview,
+      excludeSemantics: true,
+      onTap: open,
+      child: GestureDetector(
+        onTap: open,
+        child: _DocPreview(type: record.type, filePath: record.filePath, isPdf: _isPdfRecord(record)),
+      ),
+    );
+  }
 }
 
 /// Document plate — vault images render in-place; other types show a type placeholder.
@@ -322,82 +348,6 @@ class _ResultCallout extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Where this record's backup lives. Backup target is an app-wide setting —
-/// records follow it as a set — so the row reports the real target and taps
-/// through to the storage sheet rather than pretending to be per-record.
-class _StorageRow extends StatelessWidget {
-  const _StorageRow({required this.s, required this.record});
-  final PatientAppState s;
-  final RecordDocument record;
-
-  @override
-  Widget build(BuildContext context) {
-    final target = s.storageProvider;
-    final c = storageCfg(target);
-    return Semantics(
-      button: true,
-      child: Pressable(
-        // records.jsx opens the per-record manage sheet here, not the global
-        // Storage & sync sheet — this row is about *this* record's copy.
-        onTap: () => showManageRecordStorage(context, record: record),
-        scale: 0.99,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
-            color: c.bg,
-            borderRadius: BorderRadius.circular(AppRadii.lg),
-            border: Border.all(color: c.border, width: 1.5),
-          ),
-          child: Row(
-            children: [
-              Icon(c.icon, size: 18, color: c.color),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: target.isLocal ? s.strings.storage.store_local_only : s.strings.storage.store_backed,
-                            style: Typo.bodySm(ar: s.rtl)
-                                .copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-                          ),
-                          TextSpan(
-                            text: '  · ${target.label(s.strings.storage)}',
-                            style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
-                          ),
-                        ],
-                      ),
-                      // Where the record is kept is read in full; it wraps.
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        Icon(LucideIcons.settings2, size: 11, color: ContrastPalette.of(context).textTertiary),
-                        const SizedBox(width: 5),
-                        Flexible(
-                          child: Text(
-                            s.strings.storage.store_manage,
-                            style: Typo.metaOf(context, ar: s.rtl).copyWith(fontSize: FontSizes.meta),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              StorageBadge(storage: target),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -484,8 +434,6 @@ class _ManageStorageSheetState extends ConsumerState<_ManageStorageSheet> {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final st = s.strings.storage;
-    final target = s.storageProvider;
-    final cfg = storageCfg(target);
 
     return Container(
       constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.92),
@@ -506,8 +454,6 @@ class _ManageStorageSheetState extends ConsumerState<_ManageStorageSheet> {
                   decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.ink100))),
                   child: Row(
                     children: [
-                      StorageIcon(target, size: 19, color: cfg.color),
-                      const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           confirming ? st.store_delete_rec : st.store_manage,
@@ -540,47 +486,10 @@ class _ManageStorageSheetState extends ConsumerState<_ManageStorageSheet> {
 
   Widget _actions(PatientAppState s) {
     final st = s.strings.storage;
-    final target = s.storageProvider;
-    final cfg = storageCfg(target);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Current location — `.b-badge` row over the provider's tinted card.
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-          decoration: BoxDecoration(
-            color: cfg.bg,
-            borderRadius: BorderRadius.circular(AppRadii.lg),
-            border: Border.all(color: cfg.border),
-          ),
-          child: Row(
-            children: [
-              StorageIcon(target, size: 16, color: cfg.color),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: target.isLocal ? st.store_local_only : st.store_backed,
-                        style:
-                            Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                      ),
-                      TextSpan(
-                        text: '  · ${target.label(st)}',
-                        style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
-                      ),
-                    ],
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(width: 8),
-              StorageBadge(storage: target),
-            ],
-          ),
-        ),
+        RecordPlaceCard(record: widget.record),
         const SizedBox(height: 16),
         // Design's "no clouds connected" hint — the same copy the storage sheet
         // shows, so the two never disagree about what backup is available.
@@ -591,7 +500,14 @@ class _ManageStorageSheetState extends ConsumerState<_ManageStorageSheet> {
             children: [
               Icon(LucideIcons.info, size: 16, color: ContrastPalette.of(context).textTertiary),
               const SizedBox(width: 10),
-              Expanded(child: Text(st.store_choose_help, style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.4))),
+              Expanded(
+                child: Text(
+                  ref.watch(ownSyncProvider.select((v) => v.isAllowed))
+                      ? s.strings.own_sync.kind_where_help(widget.record.type.category.label(st))
+                      : st.store_choose_help,
+                  style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.4),
+                ),
+              ),
             ],
           ),
         ),
@@ -610,10 +526,14 @@ class _ManageStorageSheetState extends ConsumerState<_ManageStorageSheet> {
 
   Widget _confirm(PatientAppState s) {
     final st = s.strings.storage;
+    final also = ref.alsoDeletedBySync(s, widget.record.type.syncKind, ref.watch(currentProfileIdProvider));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(st.store_delete_rec_h, style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5)),
+        Text(
+          [st.store_delete_rec_h, also].nonNulls.join(' '),
+          style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5),
+        ),
         const SizedBox(height: 16),
         PButton(
           st.store_delete_rec,
@@ -704,11 +624,14 @@ class _AddRecordSheetState extends ConsumerState<_AddRecordSheet> {
       type: typeValue,
       takenAt: draft.takenAt,
       tags: draft.tags,
+      since: record,
     );
     if (!mounted) return;
     if (result.isFailure) {
       setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.strings.records.rec_save_failed(s.gender))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(s.saveFailed(result.error, orElse: s.strings.records.rec_save_failed(s.gender)))),
+      );
       return;
     }
     setState(() {

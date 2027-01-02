@@ -21,6 +21,7 @@ void main() {
     );
     final c = ProviderContainer(
       overrides: [
+        appDatabaseProvider.overrideWithValue(db),
         secureStorageProvider.overrideWithValue(storage),
         accountApiProvider.overrideWithValue(FakeAccountApi()),
         cacheStoreProvider.overrideWithValue(DriftCacheStore(db)),

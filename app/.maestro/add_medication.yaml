@@ -25,7 +25,7 @@ appId: app.balsm.health
     text: "Open"
     optional: true
 - extendedWaitUntil:
-    visible: ".*Your daily regimen.*"
+    visible: ".*Your daily medicines.*"
     timeout: 15000
 - takeScreenshot: med-00-empty
 

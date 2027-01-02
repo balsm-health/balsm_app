@@ -1,0 +1,17 @@
+appId: app.balsm.health
+# Right after "Use on this device only": "Account on this device" opens at
+# once. A backup is looked for quietly there (iPhone: iCloud; Android looks
+# for nothing by itself); one found shows as a card above the form
+# (`deviceOnly.found`), which this flow leaves alone to start fresh. Waits
+# for the form (`emailField`).
+---
+- extendedWaitUntil:
+    visible:
+      id: "emailField"
+    timeout: 20000
+- runFlow:
+    when:
+      visible:
+        id: "deviceOnly.found"
+    commands:
+      - takeScreenshot: device-only-found

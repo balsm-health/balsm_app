@@ -358,6 +358,7 @@ class DriftPregnanciesDataSource implements PregnanciesDataSource {
 /// profile is active — so the data source is bound to the self profile.
 /// Requires [appDatabaseProvider] to be overridden at bootstrap.
 final pregnanciesDataSourceProvider = Provider<PregnanciesDataSource>((ref) {
+  ref.watch(dataRevisionProvider);
   return DriftPregnanciesDataSource(
     db: ref.watch(appDatabaseProvider),
     activeProfile: () => ref.read(selfProfileIdProvider).value,

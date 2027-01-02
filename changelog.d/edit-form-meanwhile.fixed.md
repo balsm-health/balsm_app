@@ -1,0 +1,1 @@
+Saving an edit form no longer undoes what changed while it was open, for example on another phone. For a medicine, Balsm shows both plans and asks which is right, and asks before a stopped medicine starts again ([#230](https://github.com/balsm-health/balsm_app/pull/230))

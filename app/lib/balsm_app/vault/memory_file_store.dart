@@ -6,6 +6,10 @@ import 'package:core/core.dart';
 class MemoryUserFileStore implements UserFileStore {
   final _files = <String, Uint8List>{};
 
+  /// Not partitioned by owner and not durable, so there is nothing to back up.
+  @override
+  Future<List<VaultFile>> listAll() async => [];
+
   @override
   Future<String> save(String fileName, Uint8List bytes, {UserId? scope}) async {
     final path = 'mem/$fileName';
@@ -15,6 +19,9 @@ class MemoryUserFileStore implements UserFileStore {
 
   @override
   Future<Uint8List?> read(String path, {UserId? scope}) async => _files[path];
+
+  @override
+  Future<int?> sizeOf(String path, {UserId? scope}) async => _files[path]?.length;
 
   @override
   Future<bool> exists(String path, {UserId? scope}) async => _files.containsKey(path);

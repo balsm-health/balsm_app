@@ -154,7 +154,7 @@ class _SectionLabel extends StatelessWidget {
             style: TextStyle(
               fontSize: FontSizes.meta,
               fontWeight: FontWeight.w700,
-              letterSpacing: 0.6,
+              letterSpacing: Directionality.of(context) == TextDirection.rtl ? 0 : 0.6,
               color: ContrastPalette.of(context).textTertiary,
             ),
           ),

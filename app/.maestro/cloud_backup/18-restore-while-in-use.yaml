@@ -1,0 +1,33 @@
+appId: app.balsm.health
+# Row 18: app in use (Meds open) -> Storage & cloud -> Restore from a backup
+# -> after the restore the open Meds screen shows the restored data with no
+# relaunch, and no "This backup belongs to someone else" question.
+# Runs on the state row 03 leaves: a restored device-only account, whose
+# backup a successful restore turned back on.
+env:
+  BACKUP_PASSWORD: "BackupPw2026x"
+---
+- runFlow: _unlock.yaml
+- tapOn: "Meds"
+- extendedWaitUntil:
+    visible: ".*TestMedAlpha.*"
+    timeout: 10000
+- runFlow: _open_backup_settings.yaml
+- scrollUntilVisible:
+    element:
+      id: "restore.open"
+    direction: DOWN
+- tapOn:
+    id: "restore.open"
+- runFlow: _restore_replace.yaml
+# Back on Storage & cloud, still scrolled down to Restore.
+- extendedWaitUntil:
+    visible: "Storage & cloud"
+    timeout: 60000
+- back
+- tapOn: "Meds"
+- extendedWaitUntil:
+    visible: ".*TestMedAlpha.*"
+    timeout: 10000
+- takeScreenshot: 18-meds-after-restore
+- assertNotVisible: "No medications yet.*"

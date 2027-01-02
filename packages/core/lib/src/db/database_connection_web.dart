@@ -8,6 +8,13 @@ import 'db_key.dart';
 
 /// Encrypted SQLite build (SQLite3 Multiple Ciphers) served next to the app.
 /// Must match the pinned package:sqlite3 version — see docs/web-app.md.
+/// Not on the web: there are no database files to open there.
+QueryExecutor openKeyedExecutor(String path, String keyHex) =>
+    throw UnsupportedError('a database file cannot be opened on the web');
+
+/// Not on the web, as [openKeyedExecutor].
+CommonDatabase openRawDatabase(String path) => throw UnsupportedError('a database file cannot be opened on the web');
+
 const _sqliteWasm = 'sqlite3mc.wasm';
 
 /// IndexedDB database holding the encrypted file's pages.

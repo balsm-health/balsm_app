@@ -5,7 +5,8 @@
      the privacy answers given in App Store Connect: change both together.
 
      Health data (medications, records, symptoms, vitals) is not listed because
-     it stays on the device. -->
+     Balsm never receives it: it stays on the device or goes, encrypted with a
+     key only the patient has, to their own iCloud or Google Drive. -->
 <plist version="1.0">
 <dict>
 	<key>NSPrivacyTracking</key>
@@ -13,7 +14,16 @@
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
 	<key>NSPrivacyAccessedAPITypes</key>
-	<array/>
+	<array>
+		<!-- E174.1: AppDelegate reads the free space before a backup or a
+		     restore writes files. It is not sent anywhere. -->
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryDiskSpace</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array><string>E174.1</string></array>
+		</dict>
+	</array>
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array>
 		<!-- Account: sign-in and the profile the patient fills in. -->

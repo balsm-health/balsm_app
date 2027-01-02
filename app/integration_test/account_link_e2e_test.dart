@@ -27,6 +27,7 @@ import 'package:balsm_api/balsm_api.dart'
 import 'package:core/core.dart';
 import 'package:disclosure/disclosure.dart'
     show DisclosureAcceptance, DisclosureDao, DisclosureId, disclosureDaoProvider;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -109,6 +110,9 @@ class _Root extends StatelessWidget {
         : const Material(type: MaterialType.transparency, child: AuthRouter());
   }
 }
+
+/// Sign in with Apple is offered on iOS only.
+final _noApple = defaultTargetPlatform != TargetPlatform.iOS;
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -314,7 +318,7 @@ void main() {
   });
 
   // ── 6 ──────────────────────────────────────────────────────────────────
-  testWidgets('6 · Apple, shared address: Found(apple) → code → Linked', (tester) async {
+  testWidgets('6 · Apple, shared address: Found(apple) → code → Linked', skip: _noApple, (tester) async {
     final r = await start(tester, api: FakeAuthApi()..nextLinkRequired = _offer(provider: 'apple'));
     await continueWith(tester, r, apple: true);
     expect(find.textContaining(r.t.link.why_apple), findsOneWidget);
@@ -329,7 +333,7 @@ void main() {
   });
 
   // ── 7 ──────────────────────────────────────────────────────────────────
-  testWidgets('7a · Hide My Email → new: a separate account', (tester) async {
+  testWidgets('7a · Hide My Email → new: a separate account', skip: _noApple, (tester) async {
     final r = await start(
       tester,
       api: FakeAuthApi()..nextLinkRequired = _offer(provider: 'apple', hidden: true),
@@ -372,7 +376,7 @@ void main() {
     expect(r.linkOutcome, 'linked_by_code');
   }
 
-  testWidgets('7b · Hide My Email → have an account → email → neutral Verify → Linked', (tester) async {
+  testWidgets('7b · Hide My Email → have an account → email → neutral Verify → Linked', skip: _noApple, (tester) async {
     final r = await start(
       tester,
       api: FakeAuthApi()..nextLinkRequired = _offer(provider: 'apple', hidden: true),
@@ -495,7 +499,7 @@ void main() {
     await linkByCode(tester, r);
   });
 
-  testWidgets('14b · Arabic: scenario 7', (tester) async {
+  testWidgets('14b · Arabic: scenario 7', skip: _noApple, (tester) async {
     final r = await start(
       tester,
       api: FakeAuthApi()..nextLinkRequired = _offer(provider: 'apple', hidden: true),

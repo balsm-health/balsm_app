@@ -79,7 +79,7 @@ void main() {
       await expectLater(container.read(deniedCountriesPortProvider).isDenied('EG'), throwsA(anything));
     });
     expect(container.read(backupServiceProvider), isNotNull);
-    expect(container.read(restoreServiceProvider), isNotNull);
+    expect(container.read(restoreEngineProvider), isNotNull);
 
     // A framework error reaches telemetry without throwing. The platform
     // handler can't be called here: the test dispatcher drops the setter.

@@ -1,0 +1,72 @@
+appId: app.balsm.health
+# Fresh install ("new phone") -> Welcome -> Use on this device only ->
+# "Account on this device" opens at once (Android looks for nothing by
+# itself) -> its "Restore from a backup" link (`deviceOnly.restoreLink`) ->
+# "You may have a Balsm backup in Google Drive" -> Look in Google Drive
+# (`restore.drive.look`) -> Google account (Drive access only, no Balsm
+# sign-in) -> "We found a Balsm backup" (one, or several, newest picked) ->
+# Restore (`restore.found.restore`). The backups are device-only accounts',
+# so the restored account becomes this phone's device-only account. Ends on
+# the password prompt or "Restore <name>'s journal?". Welcome itself has no
+# Restore button (an online account's backup is offered after signing in).
+env:
+  DRIVE_ACCOUNT: ".*@balsm\\.health"
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Skip|Use on this device only"
+    timeout: 20000
+- runFlow:
+    when:
+      visible: "Skip"
+    commands:
+      - tapOn: "Skip"
+- assertNotVisible: "Restore from backup"
+- tapOn:
+    id: "welcome.deviceOnly"
+- extendedWaitUntil:
+    visible:
+      id: "deviceOnly.restoreLink"
+    timeout: 20000
+- takeScreenshot: device-only-setup-restore-link
+- tapOn:
+    id: "deviceOnly.restoreLink"
+- extendedWaitUntil:
+    visible:
+      id: "restore.drive.look"
+    timeout: 10000
+- takeScreenshot: device-only-drive-ask
+- tapOn:
+    id: "restore.drive.look"
+# Google's chooser opens a moment later, or not at all when this install
+# already has Drive access.
+- extendedWaitUntil:
+    visible: "Choose an account|We found .*Balsm backup.*"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "Choose an account"
+    commands:
+      - tapOn: ${DRIVE_ACCOUNT}
+- extendedWaitUntil:
+    visible:
+      id: "restore.found.restore"
+    timeout: 60000
+# Each install writes its own backup, so earlier runs leave more than one:
+# they are listed newest first (RestoreEngine.discover sorts by createdAt),
+# and the newest is already picked.
+- takeScreenshot: restore-found
+- runFlow:
+    when:
+      visible:
+        id: "restore.candidate.0"
+    commands:
+      - tapOn:
+          id: "restore.candidate.0"
+- tapOn:
+    id: "restore.found.restore"
+- extendedWaitUntil:
+    visible: "Enter your backup password|Restore .*journal\\?"
+    timeout: 60000
+- takeScreenshot: restore-after-choose

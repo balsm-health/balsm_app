@@ -118,6 +118,8 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // Backup master key custody (BlockStorePlugin.kt).
+    implementation("com.google.android.gms:play-services-auth-blockstore:16.4.0")
     // ANDROIDX_TEST_ORCHESTRATOR (testOptions above) runs each Patrol test
     // through these two APKs; without them `am instrument` aborts (134) and
     // no test starts.

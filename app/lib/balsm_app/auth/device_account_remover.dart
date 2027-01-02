@@ -2,6 +2,7 @@ import 'package:auth/auth.dart';
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../own_sync/own_sync_controller.dart';
 import 'go_online_controller.dart';
 
 /// Secure-storage keys the go-online flow keeps for a device-only account,
@@ -15,7 +16,7 @@ const List<String> kDeviceAccountFlowKeys = [
 ];
 
 /// Session tokens a go-online that never finished may have stored.
-const _kSessionTokens = ['balsm.access_token', 'balsm.refresh_token'];
+const List<String> kDeviceAccountSessionTokens = ['balsm.access_token', 'balsm.refresh_token'];
 
 /// "Remove this account from this phone" for a device-only account — what
 /// Profile offers instead of Sign out, and what Unlock's "Forgot password?
@@ -37,11 +38,13 @@ class DeviceAccountRemover {
     required UserFileStore files,
     required SecureStorageWrapper storage,
     required EventBus eventBus,
+    Future<void> Function(String userId, {required bool deletesCopies})? endSync,
   })  : _offline = offline,
         _db = db,
         _files = files,
         _storage = storage,
-        _bus = eventBus;
+        _bus = eventBus,
+        _endSync = endSync;
 
   final OfflineAccountService _offline;
   final GeneratedDatabase _db;
@@ -49,10 +52,15 @@ class DeviceAccountRemover {
   final SecureStorageWrapper _storage;
   final EventBus _bus;
 
+  /// Own-cloud sync ends here first, so the removal is never taken for
+  /// deletions. The synced copy stays for the patient's other phones, unless
+  /// they said that it goes too.
+  final Future<void> Function(String userId, {required bool deletesCopies})? _endSync;
+
   /// Deletes the device-only account and all its data. Throws [StateError]
   /// for an online account (that one signs out normally). Idempotent: a
   /// re-run after a crash finds less to delete and finishes the rest.
-  Future<void> remove() async {
+  Future<void> remove({bool deletesSyncedCopy = false}) async {
     if (await _offline.mode() != AccountMode.deviceOnly) {
       throw StateError('not a device-only account');
     }
@@ -64,10 +72,11 @@ class DeviceAccountRemover {
     final current = await _storage.readToken(OfflineAccountService.kUserId);
     final owner = (pinned != null && pinned.isNotEmpty) ? pinned : current;
     if (owner != null && owner.isNotEmpty) {
+      await _endSync?.call(owner, deletesCopies: deletesSyncedCopy);
       await discardOwner(_db, owner: owner);
       await _files.deleteOwnerFiles(owner: owner);
     }
-    await Future.forEach([...kDeviceAccountFlowKeys, ..._kSessionTokens], _storage.deleteToken);
+    await Future.forEach([...kDeviceAccountFlowKeys, ...kDeviceAccountSessionTokens], _storage.deleteToken);
     // Last: until the mode is gone, a crash lands back on Unlock and this
     // can run again.
     await _offline.wipe();
@@ -83,5 +92,6 @@ final deviceAccountRemoverProvider = Provider<DeviceAccountRemover>((ref) {
     files: ref.watch(userFileStoreProvider),
     storage: ref.watch(secureStorageProvider),
     eventBus: ref.watch(eventBusProvider),
+    endSync: (userId, {required deletesCopies}) => ref.read(endOwnSyncProvider)(userId, deletesCopies: deletesCopies),
   );
 });

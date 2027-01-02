@@ -28,6 +28,7 @@ import 'pregnancy/pregnancy_home_card.dart';
 import 'profile_subscreens.dart';
 import 'records_screen.dart';
 import 'report_flow.dart';
+import 'restore_home.dart' show RestoreHomeCards;
 
 // The first name under the greeting, between heading and subhead.
 const _greetingNameFontSize = 19.0;
@@ -126,6 +127,10 @@ class HomeScreen extends ConsumerWidget {
                     ),
                   ] else ...[
                     const AwayBanner(),
+
+                    // A restore cut short, or this account's backup found after
+                    // sign-in carried on without it (design R3.8, R3.9).
+                    RestoreHomeCards(gutter: g),
 
                     // The pregnancy card / "start pregnancy" prompt (design
                     // `MCHomeCards`), on the patient's own profile.

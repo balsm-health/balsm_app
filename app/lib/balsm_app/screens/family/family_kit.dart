@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app_state.dart';
 import '../../kit.dart';
+import '../../own_sync/ui/own_sync_texts.dart';
 import '../../responsive.dart';
 import '../../shell.dart';
 import '../emergency_card_speech.dart';
@@ -510,7 +511,7 @@ class StaysLocalNote extends StatelessWidget {
         children: [
           Icon(LucideIcons.lock, size: 13, color: ContrastPalette.of(context).textTertiary),
           const SizedBox(width: 6),
-          Flexible(child: Text(s.strings.family.stays_local, style: Typo.metaOf(context, ar: s.rtl))),
+          Flexible(child: Text(s.familyStaysText, style: Typo.metaOf(context, ar: s.rtl))),
         ],
       ),
     );

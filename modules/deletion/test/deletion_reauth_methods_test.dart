@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/fake_backup_erasure.dart';
 import 'support/fake_deletion_api.dart';
 
 /// The re-auth sheet is built from what the server says this account can use
@@ -154,7 +155,7 @@ void main() {
   group('re-auth is recognised by its code, not its text', () {
     test('403 ReauthRequired becomes a typed failure carrying the methods', () async {
       final api = FakeDeletion(reauthMethods: ['password', 'email_code']);
-      final result = await RequestDeletionUseCase(api, EventBus()).call();
+      final result = await RequestDeletionUseCase(api, EventBus(), FakeBackupErasure(), () => null).call();
       final failure = (result as AppFailureResult).failure;
 
       expect(failure, isA<ReauthRequiredFailure>());

@@ -66,7 +66,9 @@ class GoOnlineController {
     required EventBus eventBus,
     required String Function() countryCode,
     required AccountProfileUseCase profile,
-  })  : _signIn = signIn,
+    Future<void> Function({required String from, required String to})? onAccountMoved,
+  })  : _onAccountMoved = onAccountMoved,
+        _signIn = signIn,
         _profile = profile,
         _offline = offline,
         _disclosure = disclosure,
@@ -85,6 +87,10 @@ class GoOnlineController {
   final EventBus _bus;
   final String Function() _countryCode;
   final AccountProfileUseCase _profile;
+
+  /// Told that this device's data went from one account id to another, once
+  /// its rows and files are there: the backup goes with it.
+  final Future<void> Function({required String from, required String to})? _onAccountMoved;
 
   static const kUserId = 'balsm.user_id';
 
@@ -155,6 +161,7 @@ class GoOnlineController {
           }
           return AppResult.failure(const StorageFailure());
         }
+        await _onAccountMoved?.call(from: localId, to: userId);
         await _storage.writeToken(kLocalId, userId);
         finalId = userId;
       case GoOnlineExistingAccount(:final userId):
@@ -203,6 +210,7 @@ class GoOnlineController {
   Future<AppResult<void>> merge() => _resolvePending(MergeChoice.merge, (localId, target) async {
         await mergeOwner(_db, from: localId, to: target);
         await _files.mergeOwnerFiles(from: localId, to: target);
+        await _onAccountMoved?.call(from: localId, to: target);
       });
 
   /// Merge-or-discard, choice 2: deletes everything this phone holds for the
@@ -255,9 +263,11 @@ class GoOnlineController {
     await _profile.dropLocal();
     await _offline.markOnline();
     if (resync) await _storage.writeToken(kDisclosurePending, 'true');
+    // Nothing is left under it; whoever hears of the sign-in must find the
+    // existing account signed in, not this one.
+    await _storage.deleteToken(kLocalId);
     _bus.publish(UserSignedIn(userId: UserId.value(target), email: email, provider: 'email'));
     await _storage.deleteToken(kPendingMergeTarget);
-    await _storage.deleteToken(kLocalId);
     await _storage.deleteToken(kPendingMergeChoice);
     // Last: until this is cleared, boot routes back to the merge screen.
     await _offline.setPendingMerge(false);
@@ -315,5 +325,6 @@ final goOnlineControllerProvider = Provider<GoOnlineController>((ref) {
     eventBus: ref.watch(eventBusProvider),
     countryCode: () => ref.read(patientAppStateProvider).country.value,
     profile: ref.watch(accountProfileUseCaseProvider),
+    onAccountMoved: ({required from, required to}) => ref.read(backupServiceProvider).accountMoved(from: from, to: to),
   );
 });

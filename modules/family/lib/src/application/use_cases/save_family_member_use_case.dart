@@ -29,19 +29,40 @@ class SaveFamilyMemberUseCase {
     return _members.createMember(draft, groupId: group.value, tone: MemberTone.forIndex(count), now: now);
   }
 
-  /// Member [id] with [draft]'s details.
+  /// Member [id] with [draft]'s details. [since] is the member as the form
+  /// opened on them: what was not changed there is left as it is stored now,
+  /// for it may have come from another phone meanwhile.
   Future<AppResult<FamilyMember>> update(
     HealthProfileId id,
     MemberDraft draft, {
     required UserId userId,
     required DateTime now,
+    FamilyMember? since,
   }) async {
     final invalid = _check(draft, now);
     if (invalid != null) return AppResult.failure(invalid);
     final group = await _groupFor(draft, userId, now);
     if (group.isFailure) return AppResult.failure(group.error);
-    return _members.updateMember(id, draft, groupId: group.value, now: now);
+    final stored = since == null ? null : (await _members.listMembers()).where((m) => m.id == id).firstOrNull;
+    if (since == null || stored == null) return _members.updateMember(id, draft, groupId: group.value, now: now);
+    return _members.updateMember(
+      id,
+      _rebased(draft, since: since, stored: stored),
+      groupId: editedSince(group.value, since: since.groupId, stored: stored.groupId),
+      now: now,
+    );
   }
+
+  static MemberDraft _rebased(MemberDraft draft, {required FamilyMember since, required FamilyMember stored}) =>
+      MemberDraft(
+        displayName: editedSince(draft.displayName.trim(), since: since.displayName, stored: stored.displayName),
+        relationship: editedSince(draft.relationship, since: since.relationship, stored: stored.relationship),
+        dateOfBirth: editedSince(draft.dateOfBirth, since: since.dateOfBirth, stored: stored.dateOfBirth),
+        sex: editedSince(draft.sex, since: since.sex, stored: stored.sex),
+        bloodType: editedSince(draft.bloodType, since: since.bloodType, stored: stored.bloodType),
+        groupId: draft.groupId,
+      );
+
 
   ValidationFailure? _check(MemberDraft draft, DateTime now) {
     final v = draft.violations(now);

@@ -11,10 +11,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'app_state.dart';
+import 'auth/auth_flow_controllers.dart';
 import 'deep_links.dart';
 import 'routes.dart';
 import 'screens/auth_flow.dart';
 import 'screens/care_team_screen.dart';
+import 'screens/family/family_kit.dart';
+import 'screens/go_online_sheet.dart';
 import 'screens/personal_details.dart';
 import 'screens/profile_screen.dart';
 import 'screens/profile_subscreens.dart';
@@ -276,7 +279,8 @@ class _DeepLinkHandlerState extends ConsumerState<DeepLinkHandler> {
     }
   }
 
-  /// Exchanges the single-use token for a session. [token] is null when the
+  /// Exchanges the single-use token for a session, once [_mayRedeem] allows it.
+  /// [token] is null when the
   /// link arrived truncated (some mail clients cut long query strings).
   ///
   /// Where it lands depends on what the link was sent for: a deletion link
@@ -291,30 +295,98 @@ class _DeepLinkHandlerState extends ConsumerState<DeepLinkHandler> {
     if (_handling) return;
 
     _handling = true;
-    final s = AppScope.of(context);
-    final result = await ref.read(signInUseCaseProvider).verifyMagicLink(token: token);
-    if (!mounted) {
+    try {
+      if (!await _mayRedeem(uri, kind) || !mounted) return;
+      final s = AppScope.of(context);
+      final result = await ref.read(signInUseCaseProvider).verifyMagicLink(token: token);
+      if (!mounted) return;
+      result.fold(
+        (_) {
+          _logOpen(uri, kind, 'ok');
+          if (purpose == MagicLinkPurpose.deleteAccount) {
+            pushSubScreen(
+              context,
+              name: 'public/delete_account',
+              (_) => const PublicDeleteScreen(alreadyVerified: true),
+            );
+          } else {
+            // A sign-in link: an existing account, offered its own backup.
+            unawaited(enterAfterSignIn(context, ref, s, offerRestore: true));
+          }
+        },
+        (failure) {
+          // A single-use token that was already spent, or expired — the most
+          // common real failure, and worth a number rather than only a snackbar.
+          _logOpen(uri, kind, 'failed');
+          final message = failure is UnauthorizedFailure ? s.strings.auth.link_used_or_expired : failure.message;
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+        },
+      );
+    } finally {
       _handling = false;
+    }
+  }
+
+  /// Whether a sign-in link may be redeemed on this device. Decided from what
+  /// is stored, because a launch link can arrive before the screens know.
+  ///
+  /// - Nobody signed in: yes.
+  /// - A device-only account: no. Going online is what moves its data to the
+  ///   email's account, so the patient is sent there instead.
+  /// - Someone signed in: only once they agreed and are signed out.
+  Future<bool> _mayRedeem(Uri uri, String kind) async {
+    final storage = ref.read(secureStorageProvider);
+    final mode = AccountMode.fromWire(await storage.readToken(kAccountModeKey));
+    final userId = await storage.readToken(OfflineAccountService.kUserId) ?? '';
+    final refreshToken = await storage.readToken(OfflineAccountService.kRefreshToken) ?? '';
+    if (!mounted) return false;
+
+    if (mode == AccountMode.deviceOnly) {
+      _logOpen(uri, kind, 'device_only');
+      _pointToGoOnline();
+      return false;
+    }
+    // The same test as at launch: an id without a refresh token is no session.
+    if (userId.isEmpty || refreshToken.isEmpty) return true;
+
+    final s = AppScope.of(context);
+    final auth = s.strings.auth;
+    final agreed = await showFamilyConfirmSheet(
+      context,
+      name: 'auth/link_switch',
+      title: auth.link_switch_title,
+      body: auth.link_switch_body,
+      confirmLabel: auth.pw_signin,
+    );
+    if (!agreed || !mounted) {
+      if (mounted) _logOpen(uri, kind, 'declined');
+      return false;
+    }
+    final signedOut = await ref.read(signOutUseCaseProvider).call();
+    if (!mounted) return false;
+    if (signedOut.isFailure) {
+      _logOpen(uri, kind, 'failed');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(signedOut.error.message)));
+      return false;
+    }
+    // As Sign out in Profile does; and no screen of that account stays open.
+    s.resetForSignOut();
+    Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
+    s.go(AppRoutes.welcome);
+    return true;
+  }
+
+  /// The go-online sheet when the account is open; while it is locked, or its
+  /// merge is waiting for an answer, only a message about where to find it.
+  void _pointToGoOnline() {
+    final s = AppScope.of(context);
+    if (s.route != AppRoutes.app) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.strings.auth.link_device_only)));
       return;
     }
-    result.fold(
-      (_) {
-        _logOpen(uri, kind, 'ok');
-        if (purpose == MagicLinkPurpose.deleteAccount) {
-          pushSubScreen(context, name: 'public/delete_account', (_) => const PublicDeleteScreen(alreadyVerified: true));
-        } else {
-          unawaited(enterAfterSignIn(context, ref, s));
-        }
-      },
-      (failure) {
-        // A single-use token that was already spent, or expired — the most
-        // common real failure, and worth a number rather than only a snackbar.
-        _logOpen(uri, kind, 'failed');
-        final message = failure is UnauthorizedFailure ? s.strings.auth.link_used_or_expired : failure.message;
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-      },
-    );
-    _handling = false;
+    // Already open, maybe waiting for the code of this very email.
+    if (ref.read(goOnlineSheetControllerProvider.exists)) return;
+    unawaited(showGoOnlineSheet(context));
   }
 
   @override

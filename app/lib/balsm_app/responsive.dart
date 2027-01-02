@@ -226,6 +226,10 @@ class ContentColumn extends StatelessWidget {
   /// phone's internal proportions and places that block in the middle of the
   /// larger screen. Below the cap nothing changes, so phones are untouched.
   ///
+  /// Not applied at large system text ([BalsmWindow.isLargeText]): the block
+  /// is then taller than designed and scrolls, and a cap would cut it off with
+  /// empty screen right under it.
+  ///
   /// Leave null on scrolling screens: they should keep filling the viewport.
   final double? maxHeight;
 
@@ -234,7 +238,7 @@ class ContentColumn extends StatelessWidget {
         child: ConstrainedBox(
           constraints: BoxConstraints(
             maxWidth: maxWidth,
-            maxHeight: maxHeight ?? double.infinity,
+            maxHeight: BalsmWindow.isLargeText(context) ? double.infinity : maxHeight ?? double.infinity,
           ),
           child: child,
         ),

@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/aggregates/record_document.dart';
@@ -23,7 +24,9 @@ class UpdateRecordDocumentUseCase {
   final DateTime Function() _clock;
 
   /// [profile] is the person the record is filed under (null = the active
-  /// profile, which is whose records the caller is showing).
+  /// profile, which is whose records the caller is showing). [since] is the
+  /// record as the form opened on it: what was not changed there is left as
+  /// it is stored now, for it may have come from another phone meanwhile.
   Future<AppResult<RecordDocument>> call(
     RecordDocumentId id, {
     required String title,
@@ -31,17 +34,20 @@ class UpdateRecordDocumentUseCase {
     required DateTime takenAt,
     List<String>? tags,
     HealthProfileId? profile,
+    RecordDocument? since,
   }) async {
     final trimmed = title.trim();
     if (trimmed.isEmpty) return AppResult.failure(const ValidationFailure('record title is empty'));
     try {
       final existing = await _records.find(id, scope: profile);
       if (existing == null) return AppResult.failure(const NotFoundFailure('record'));
+      final from = since ?? existing;
+      final given = tags?.map((t) => t.trim()).where((t) => t.isNotEmpty).toSet();
       final edited = existing.copyWith(
-        title: trimmed,
-        type: type,
-        takenAt: takenAt,
-        tags: tags == null ? null : List.unmodifiable(tags.map((t) => t.trim()).where((t) => t.isNotEmpty).toSet()),
+        title: editedSince(trimmed, since: from.title, stored: existing.title),
+        type: editedSince(type, since: from.type, stored: existing.type),
+        takenAt: takenAt.isAtSameMomentAs(from.takenAt) ? existing.takenAt : takenAt,
+        tags: given == null || setEquals(given, from.tags.toSet()) ? null : List.unmodifiable(given),
         history: existing.history.stampSelfEdit(_clock()),
       );
       await _records.put(id, edited, scope: profile);

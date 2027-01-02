@@ -127,28 +127,17 @@ abstract class _DriftProfileChildSource<K extends UniqueId, V> extends ScopedDat
     await _db.customUpdate('DELETE FROM $table', updateKind: UpdateKind.delete);
   }
 
+  // Not drift's `watch()`: it hands a query it already ran the former answer,
+  // and nothing tells it about a write. A read starts again with the provider
+  // (`dataRevisionProvider`, or whoever wrote).
   @override
-  Stream<V?> watch(K key, {HealthProfileId? scope}) => _db
-      .customSelect(
-        'SELECT * FROM $table WHERE id = ?',
-        variables: [Variable.withString(key.value)],
-        readsFrom: {},
-      )
-      .watch()
-      .map((rows) => rows.isEmpty ? null : hydrate(rows.first));
+  Stream<V?> watch(K key, {HealthProfileId? scope}) => liveRead(const Stream.empty(), () => find(key, scope: scope));
 
   @override
   Stream<List<V>> watchAll({HealthProfileId? scope}) {
     final id = _resolve(scope);
     if (id == null) return Stream.value(const []);
-    return _db
-        .customSelect(
-          'SELECT * FROM $table WHERE health_profile_id = ? ORDER BY $orderBy',
-          variables: [Variable.withString(id.value)],
-          readsFrom: {},
-        )
-        .watch()
-        .map((rows) => rows.map(hydrate).toList());
+    return liveRead(const Stream.empty(), () => findAll(scope: id));
   }
 
   static DateTime at(QueryRow r) => DateTime.fromMillisecondsSinceEpoch(r.read<int>('created_at'), isUtc: true);
@@ -254,6 +243,7 @@ class DriftEmergencyContactsDataSource extends _DriftProfileChildSource<Emergenc
 }
 
 final allergiesDataSourceProvider = Provider<AllergiesDataSource>((ref) {
+  ref.watch(dataRevisionProvider);
   return DriftAllergiesDataSource(
     db: ref.watch(appDatabaseProvider),
     activeProfile: () => ref.read(currentProfileIdProvider),
@@ -261,6 +251,7 @@ final allergiesDataSourceProvider = Provider<AllergiesDataSource>((ref) {
 });
 
 final chronicConditionsDataSourceProvider = Provider<ChronicConditionsDataSource>((ref) {
+  ref.watch(dataRevisionProvider);
   return DriftChronicConditionsDataSource(
     db: ref.watch(appDatabaseProvider),
     activeProfile: () => ref.read(currentProfileIdProvider),
@@ -268,6 +259,7 @@ final chronicConditionsDataSourceProvider = Provider<ChronicConditionsDataSource
 });
 
 final emergencyContactsDataSourceProvider = Provider<EmergencyContactsDataSource>((ref) {
+  ref.watch(dataRevisionProvider);
   return DriftEmergencyContactsDataSource(
     db: ref.watch(appDatabaseProvider),
     activeProfile: () => ref.read(currentProfileIdProvider),

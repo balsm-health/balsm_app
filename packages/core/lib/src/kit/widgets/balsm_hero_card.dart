@@ -93,11 +93,10 @@ class BalsmHeroCard extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     title,
-                    style: TextStyle(
-                      fontFamily: 'Montserrat',
+                    style: Typo.displayFace(isRtl).copyWith(
                       fontWeight: FontWeight.w800,
                       fontSize: FontSizes.title,
-                      letterSpacing: -0.01 * 26,
+                      letterSpacing: isRtl ? 0 : -0.01 * 26,
                       height: 1.18,
                       color: isDone ? AppColors.textPrimary : AppColors.white,
                     ),

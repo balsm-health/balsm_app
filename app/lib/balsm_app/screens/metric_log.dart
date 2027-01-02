@@ -13,6 +13,7 @@ import 'package:self_report/self_report.dart';
 import '../app_state.dart';
 import '../i18n/strings.i69n.dart';
 import '../kit.dart';
+import '../own_sync/ui/own_sync_file_note.dart';
 import '../widgets/body_map.dart';
 import '../widgets/date_time_row.dart';
 import '../widgets/num_pad.dart';
@@ -294,6 +295,7 @@ mixin _MetricLogState<T extends ConsumerStatefulWidget> on ConsumerState<T> {
             s: s,
             controller: noteCtrl,
             photo: ref.watch(entryExtrasProvider(_extrasKey)).photo,
+            isPhotoElsewhere: initial?.isPhotoElsewhere ?? false,
             onPhoto: (p) {
               // The picker answers after an await; the form may be closed by then.
               if (!mounted) return;
@@ -312,10 +314,17 @@ mixin _MetricLogState<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 }
 
 class _NoteField extends StatelessWidget {
-  const _NoteField({required this.s, required this.controller, required this.photo, required this.onPhoto});
+  const _NoteField({
+    required this.s,
+    required this.controller,
+    required this.photo,
+    required this.isPhotoElsewhere,
+    required this.onPhoto,
+  });
   final PatientAppState s;
   final TextEditingController controller;
   final PickedAttach? photo;
+  final bool isPhotoElsewhere;
   final ValueChanged<PickedAttach?> onPhoto;
   @override
   Widget build(BuildContext context) {
@@ -364,6 +373,7 @@ class _NoteField extends StatelessWidget {
             ),
           ),
         ),
+        if (isPhotoElsewhere) OwnSyncNote(s: s, text: s.strings.own_sync.photo_replace),
         NotePhotoAttach(photo: photo, onChanged: onPhoto),
       ],
     );
@@ -738,7 +748,9 @@ class _BpLogState extends ConsumerState<_BpLog> with _MetricLogState {
   @override
   MetricLogCapture get capture => MetricLogCapture(
         summary: valid
-            ? s.strings.checkin.reading_unit(s.strings.checkin.bp_pair(_bp.sys, _bp.dia), s.strings.checkin.unit_bp)
+            ? s.isolate(
+                s.strings.checkin.reading_unit(s.strings.checkin.bp_pair(_bp.sys, _bp.dia), s.strings.checkin.unit_bp),
+              )
             : '',
         note: _trimmedNote(noteCtrl),
         vitals: _bp.vitals,
@@ -908,7 +920,10 @@ class _GlucoseLogState extends ConsumerState<_GlucoseLog> with _MetricLogState {
   @override
   MetricLogCapture get capture => MetricLogCapture(
         summary: valid
-            ? s.strings.checkin.reading_unit_ctx(_glu.digits, s.strings.checkin.unit_glu, _ctxLabel(_glu.context))
+            ? s.strings.checkin.labeled_where(
+                s.isolate(s.strings.checkin.reading_unit(_glu.digits, s.strings.checkin.unit_glu)),
+                _ctxLabel(_glu.context),
+              )
             : '',
         note: _trimmedNote(noteCtrl),
         vitals: _glu.vitals,
@@ -1030,7 +1045,7 @@ class _WeightLogState extends ConsumerState<_WeightLog> with _MetricLogState {
 
   @override
   MetricLogCapture get capture => MetricLogCapture(
-        summary: valid ? s.strings.checkin.reading_unit(_w.display, s.strings.profile.pd_kg) : '',
+        summary: valid ? s.isolate(s.strings.checkin.reading_unit(_w.display, s.strings.profile.pd_kg)) : '',
         note: _trimmedNote(noteCtrl),
         vitals: _w.vitals,
         when: when,
@@ -1133,7 +1148,7 @@ class _O2LogState extends ConsumerState<_O2Log> with _MetricLogState {
 
   @override
   MetricLogCapture get capture => MetricLogCapture(
-        summary: valid ? '${_o2.digits}${s.strings.checkin.unit_spo2}' : '',
+        summary: valid ? s.isolate('${_o2.digits}${s.strings.checkin.unit_spo2}') : '',
         note: _trimmedNote(noteCtrl),
         vitals: _o2.vitals,
         when: when,
@@ -1244,7 +1259,7 @@ class _PulseLogState extends ConsumerState<_PulseLog> with _MetricLogState {
 
   @override
   MetricLogCapture get capture => MetricLogCapture(
-        summary: valid ? s.strings.checkin.reading_unit(_p.digits, s.strings.checkin.unit_bpm) : '',
+        summary: valid ? s.isolate(s.strings.checkin.reading_unit(_p.digits, s.strings.checkin.unit_bpm)) : '',
         note: _trimmedNote(noteCtrl),
         vitals: _p.vitals,
         when: when,

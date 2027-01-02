@@ -36,8 +36,7 @@ class BalsmAvatar extends StatelessWidget {
       alignment: Alignment.center,
       child: Text(
         initials,
-        style: TextStyle(
-          fontFamily: 'Montserrat',
+        style: Typo.displayFace(Directionality.of(context) == TextDirection.rtl).copyWith(
           fontWeight: FontWeight.w700,
           fontSize: size * 0.36,
           // Measured: white on the default aqua is 2.4:1.

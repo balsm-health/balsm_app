@@ -1,11 +1,9 @@
-import 'dart:ui';
-
 import 'package:core/core.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class _Named extends AppEvent {
-  _Named(this.eventName);
+class _Changed extends AppEvent {
+  _Changed(this.eventName);
   @override
   final String eventName;
   @override
@@ -13,59 +11,48 @@ class _Named extends AppEvent {
 }
 
 void main() {
-  late FakeEventBus bus;
-  late ProviderContainer container;
+  late EventBus bus;
+  late List<AppEvent> requests;
 
-  Iterable<AppEvent> flushes() => bus.published.where((e) => e.eventName == 'backup_flush_requested');
-
-  Future<void> start(WidgetTester tester) async {
-    bus = FakeEventBus();
-    container = ProviderContainer(retry: noProviderRetry, overrides: [eventBusProvider.overrideWithValue(bus)]);
-    addTearDown(container.dispose);
-    container.read(backupDebouncerProvider);
+  BackupDebouncer start() {
+    bus = EventBus();
+    requests = [];
+    bus.events.where((e) => e.eventName == 'backup_flush_requested').listen(requests.add);
+    return BackupDebouncer(bus);
   }
 
-  Future<void> send(WidgetTester tester, String name) async {
-    bus.publish(_Named(name));
-    await tester.pump();
-  }
-
-  testWidgets('a critical event asks for a backup at once, and only once', (tester) async {
-    await start(tester);
-    await send(tester, 'dose_taken');
-    expect(flushes(), hasLength(1));
-    expect(flushes().single.toJson(), isEmpty);
-    await tester.pump(const Duration(hours: 5));
-    expect(flushes(), hasLength(1), reason: 'its own request must not schedule another');
-  });
-
-  testWidgets('other events are gathered into one request an hour after the last', (tester) async {
-    await start(tester);
-    await send(tester, 'profile_saved');
-    await tester.pump(const Duration(minutes: 30));
-    await send(tester, 'profile_saved');
-    await tester.pump(const Duration(minutes: 59));
-    expect(flushes(), isEmpty);
+  testWidgets('one request 15 minutes after the first of several changes, and none after it', (tester) async {
+    final debouncer = start();
+    bus.publish(_Changed('dose_taken'));
+    await tester.pump(const Duration(minutes: 10));
+    bus.publish(_Changed('vital_logged'));
+    await tester.pump(const Duration(minutes: 4));
+    expect(requests, isEmpty);
     await tester.pump(const Duration(minutes: 1));
-    expect(flushes(), hasLength(1));
-    await tester.pump(const Duration(hours: 5));
-    expect(flushes(), hasLength(1));
+    expect(requests, hasLength(1));
+    // Its own request must not re-arm the timer.
+    await tester.pump(const Duration(hours: 3));
+    expect(requests, hasLength(1));
+    debouncer.dispose();
   });
 
-  testWidgets('pausing the app flushes; other lifecycle states do not', (tester) async {
-    await start(tester);
-    final debouncer = container.read(backupDebouncerProvider)..didChangeAppLifecycleState(AppLifecycleState.inactive);
-    expect(flushes(), isEmpty);
-    debouncer.didChangeAppLifecycleState(AppLifecycleState.paused);
-    expect(flushes(), hasLength(1));
+  testWidgets('a deletion requests at once', (tester) async {
+    final debouncer = start();
+    bus.publish(_Changed('deletion_requested'));
     await tester.pump();
+    expect(requests, hasLength(1));
+    debouncer.dispose();
   });
 
-  testWidgets('after dispose nothing is scheduled', (tester) async {
-    await start(tester);
-    await send(tester, 'profile_saved');
-    container.dispose();
-    await tester.pump(const Duration(hours: 2));
-    expect(flushes(), isEmpty);
+  testWidgets('going to the background requests only when a change is pending', (tester) async {
+    final debouncer = start()..didChangeAppLifecycleState(AppLifecycleState.paused);
+    await tester.pump();
+    expect(requests, isEmpty);
+    bus.publish(_Changed('vital_logged'));
+    await tester.pump();
+    debouncer.didChangeAppLifecycleState(AppLifecycleState.paused);
+    await tester.pump();
+    expect(requests, hasLength(1));
+    debouncer.dispose();
   });
 }

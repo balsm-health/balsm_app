@@ -494,6 +494,7 @@ class DriftProfileDataSource extends HealthProfilesDataSource {
 /// Bound to the authenticated user via core's `currentUserIdProvider`;
 /// requires [appDatabaseProvider] to be overridden at bootstrap.
 final profileDataSourceProvider = Provider<HealthProfilesDataSource>((ref) {
+  ref.watch(dataRevisionProvider);
   return DriftProfileDataSource(
     db: ref.watch(appDatabaseProvider),
     activeUser: () => ref.read(currentUserIdProvider),

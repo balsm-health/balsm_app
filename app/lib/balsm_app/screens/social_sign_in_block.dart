@@ -131,7 +131,8 @@ class _SocialSignInBlockState extends ConsumerState<SocialSignInBlock> {
               };
               ref.read(linkNoticeProvider.notifier).show(linked, credentials.email);
             }
-            unawaited(enterAfterSignIn(context, ref, s));
+            // A returning account is offered its own backup; a new one has none.
+            unawaited(enterAfterSignIn(context, ref, s, offerRestore: !isNewUser));
           case SignInLinkRequired(:final offer):
             unawaited(_link(s, provider, offer, credentials));
           case SignInLockout(:final session):
@@ -165,7 +166,8 @@ class _SocialSignInBlockState extends ConsumerState<SocialSignInBlock> {
     switch (exit) {
       case LinkExit.linked:
         s.adoptProviderEmail(offer.email ?? credentials.email);
-        unawaited(enterAfterSignIn(context, ref, s));
+        // Linked to an account that already existed: offer its backup.
+        unawaited(enterAfterSignIn(context, ref, s, offerRestore: true));
       case LinkExit.separate:
         // A new account, the same path as any new Apple/Google account.
         s

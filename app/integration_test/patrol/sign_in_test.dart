@@ -1,28 +1,47 @@
+import 'package:app/balsm_app/i18n/strings.i69n.dart' as en;
 import 'package:app/brands/balsm/main_balsm.dart' as app;
 import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:patrol/patrol.dart';
 
-/// New-account sign-in must land on profile setup, because that is where the
-/// fail-closed DOB/age gate runs. A build that sent new users straight to the
-/// shell would bypass it — which is the whole reason this test exists.
+import 'demo/demo_kit.dart' show acceptDisclosure, pumpUntil, settle, tapWhenReady;
+
+const _t = en.Strings();
+
+/// A new account must read and accept the privacy notice before it reaches the
+/// app. The date of birth is asked later, in Personal details, which refuses
+/// an under-18 date.
+///
+/// pumpAndSettle is never used: the walkthrough animates forever.
 void main() {
-  patrolTest('a new account lands on profile setup', ($) async {
+  patrolTest('a new account accepts the privacy notice, then lands in the app', ($) async {
+    final tester = $.tester;
     final auth = FakeAuthApi()..nextIsNewUser = true;
+    // bootstrap() rewires FlutterError.onError and debugPrint for telemetry;
+    // both are put back, or a failure here would never reach Patrol.
+    final onError = FlutterError.onError;
+    final print = debugPrint;
     await app.bootstrap(extraOverrides: e2eApiOverrides(auth: auth));
-    await $.pumpAndSettle();
+    FlutterError.onError = onError;
+    debugPrint = print;
 
-    // First launch opens the walkthrough; skip it when present.
-    if ($('Skip').exists) {
-      await $('Skip').tap();
-    }
-    await $('Get started').tap();
+    // A fresh install opens on the walkthrough, then Welcome.
+    await tapWhenReady(tester, find.text(_t.walkthrough.wt_skip));
+    await tapWhenReady(tester, find.text(_t.onboarding.w_signin));
 
-    await $(#emailField).enterText(E2eFixture.email);
-    await $(#passwordField).enterText('e2e-password');
-    await $('Sign in').tap();
+    final email = find.byKey(const ValueKey('emailField')).hitTestable();
+    await pumpUntil(tester, email);
+    await tester.enterText(email.first, E2eFixture.email);
+    await tester.enterText(find.byKey(const ValueKey('passwordField')).hitTestable().first, 'e2e-password');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await settle(tester, 3);
+    await tapWhenReady(tester, find.text(_t.onboarding.w_signin));
 
-    // Profile setup asks for the date of birth; the shell never does.
-    expect($('Date of birth'), findsOneWidget);
+    // Waits for the notice: the test fails when it is skipped.
+    await acceptDisclosure(tester, agree: _t.privacy.pv_agree);
+
+    await pumpUntil(tester, find.text(_t.nav.tab_home).hitTestable());
+    expect(find.text(_t.nav.tab_home), findsOneWidget);
   });
 }

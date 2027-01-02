@@ -13,7 +13,9 @@
     "skipped": "تم التخطي",
     "snoozed": "مؤجل",
     "missed": "فائت",
-    "corrected": "مُصحَّح"
+    "corrected": "مُصحَّح",
+    // The same entry, where a logged dose can be undone.
+    "undone": "تم التراجع"
   },
   "notification": {
     "body": "حان وقت تناول دوائك"
@@ -26,7 +28,7 @@
   "scheduleDaily": "يوميًا",
   "scheduleWeekly": "أسبوعيًا",
   "scheduleCustom": "مخصص",
-  "reminderTimes": "أوقات التذكير",
+  "doseTimes": "مواعيد الجرعات",
   "addTime": "إضافة وقت",
   "startDate": "تاريخ البدء",
   "endDate": "تاريخ الانتهاء",
@@ -44,6 +46,8 @@
   "historyLoadError": "تعذّر تحميل سجل جرعاتك. حاول مرة أخرى.",
   "historyEmpty": "لا يوجد سجل جرعات بعد.",
   "snoozedUntil(String time)": "مؤجلة حتى $time",
+  "loggedAt(String time)": "سُجل الساعة $time",
+  "noLongerCounts": "لم يعد محسوبًا",
   "correction": "تصحيح",
   "listTitle": "الأدوية",
   "addShort": "إضافة",

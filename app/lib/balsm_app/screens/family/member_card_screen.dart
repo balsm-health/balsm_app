@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:core/own_sync.dart' show SyncKind;
 import 'package:family/family.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -11,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../app_state.dart';
 import '../../assets.dart';
 import '../../kit.dart';
+import '../../own_sync/ui/own_sync_deletion.dart';
 import '../emergency_card_speech.dart';
 import '../pregnancy/pregnancy_card_screen.dart';
 import '../profile_subscreens.dart';
@@ -96,7 +98,7 @@ class MemberCardScreen extends ConsumerWidget {
       context,
       name: 'family/remove_contact',
       title: f.contact_remove_t(c.name),
-      body: f.contact_remove_b,
+      body: [f.contact_remove_b, ref.alsoDeletedBySync(s, SyncKind.medical, m.id)].nonNulls.join(' '),
       confirmLabel: f.contact_remove,
     );
     if (!yes) return;

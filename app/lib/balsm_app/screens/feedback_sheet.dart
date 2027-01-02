@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../kit.dart';
+import '../own_sync/ui/own_sync_texts.dart';
 import '../widgets/balsm_mark.dart';
 import 'feedback_draft.dart';
 
@@ -266,7 +267,7 @@ class _FeedbackForm extends ConsumerWidget {
               child: Icon(LucideIcons.shieldCheck, size: 16, color: ContrastPalette.of(context).textTertiary),
             ),
             const SizedBox(width: 10),
-            Expanded(child: Text(f.fb_privacy, style: Typo.metaOf(context, ar: s.rtl))),
+            Expanded(child: Text(s.feedbackPrivacyText, style: Typo.metaOf(context, ar: s.rtl))),
           ],
         ),
         const SizedBox(height: 18),

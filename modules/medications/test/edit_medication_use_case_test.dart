@@ -99,4 +99,104 @@ void main() {
       expect(listed.single.history.attribution, addedByDoctor);
     });
   });
+
+  /// Another phone changes the medication while the form is open on
+  /// [original]; then the form is saved with [mine].
+  group('changed by another phone while the form was open:', () {
+    final lowered = original.copyWith(doseAmount: '200 mg');
+    final yesterday = DateTime.now().subtract(const Duration(days: 1));
+    late EditMedicationUseCase edit;
+    setUp(() async {
+      edit = EditMedicationUseCase(dao: dao);
+      await dao.put(original.id, original);
+    });
+
+    Future<String?> amount() async => (await dao.find(original.id))?.doseAmount;
+
+    test('saving a form that was not touched keeps the lower amount', () async {
+      await dao.put(original.id, lowered);
+      await edit(original, since: original);
+      expect(await amount(), '200 mg');
+    });
+
+    test('saving a form that was not touched asks nothing', () async {
+      await dao.put(original.id, lowered);
+      expect(await edit(original, since: original), isNull);
+    });
+
+    test('a form that was touched stores nothing yet', () async {
+      await dao.put(original.id, lowered);
+      await edit(original.copyWith(name: 'Placebex'), since: original);
+      expect((await dao.find(original.id))!.name, 'Testamol');
+    });
+
+    test('and asks, with both plans', () async {
+      await dao.put(original.id, lowered);
+      final question = await edit(original.copyWith(name: 'Placebex'), since: original);
+      expect(
+        (question!.mine.name, question.mine.doseAmount, question.stored?.name, question.stored?.doseAmount),
+        ('Placebex', '500 mg', 'Testamol', '200 mg'),
+      );
+    });
+
+    test('a changed note asks too: it may belong to the plan', () async {
+      await dao.put(original.id, original.copyWith(notes: 'Two tablets'));
+      expect(await edit(original.copyWith(doseAmount: '250 mg'), since: original), isNotNull);
+    });
+
+    test('the same change on both asks nothing', () async {
+      await dao.put(original.id, lowered);
+      expect(await edit(lowered, since: original), isNull);
+    });
+
+    test('the answer "mine" is stored', () async {
+      await dao.put(original.id, lowered);
+      final question = await edit(original.copyWith(name: 'Placebex'), since: original);
+      await edit(question!.mine, since: question.stored);
+      expect((await dao.find(original.id))!.name, 'Placebex');
+    });
+
+    for (final (what, form) in [('untouched', original), ('changed', original.copyWith(name: 'Placebex'))]) {
+      test('stopped meanwhile, an $what form asks', () async {
+        await dao.put(original.id, original.copyWith(endDate: yesterday));
+        expect((await edit(form, since: original))?.isStopped, isTrue);
+      });
+
+      test('stopped meanwhile, an $what form does not start it again', () async {
+        await dao.put(original.id, original.copyWith(endDate: yesterday));
+        await edit(form, since: original);
+        expect((await dao.find(original.id))!.isExpired(), isTrue);
+      });
+    }
+
+    test('removed meanwhile, it asks', () async {
+      await db.customStatement('DELETE FROM medications');
+      expect((await edit(original, since: original))?.isStopped, isTrue);
+    });
+
+    test('removed meanwhile, it is not added again', () async {
+      await db.customStatement('DELETE FROM medications');
+      await edit(original, since: original);
+      expect(await dao.find(original.id), isNull);
+    });
+
+    test('taking it again after all starts it with the plan of the form', () async {
+      await dao.put(original.id, original.copyWith(endDate: yesterday));
+      final question = await edit(original, since: original);
+      await edit(question!.mine, since: question.stored);
+      expect((await dao.find(original.id))!.endDate, isNull);
+    });
+  });
+
+  test('a form that was not touched leaves no trace in the history', () async {
+    final shared = ProvenanceEvent(
+      id: 'p1',
+      actor: ProvenanceActor.other(ProvenanceActorKind.doctor, careProviderId: 'cp-test'),
+      action: ProvenanceAction.added,
+      at: DateTime.utc(2026, 10, 30),
+    );
+    await dao.put(original.id, original.copyWith(history: EntryHistory([shared])));
+    await EditMedicationUseCase(dao: dao)(original, since: original);
+    expect((await dao.find(original.id))!.history.events, [shared]);
+  });
 }

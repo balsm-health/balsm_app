@@ -246,7 +246,7 @@ class _Field extends StatelessWidget {
                 fontSize: FontSizes.bodySm,
                 fontWeight: FontWeight.w700,
                 color: ContrastPalette.of(context).textTertiary,
-                letterSpacing: 0.4,
+                letterSpacing: Directionality.of(context) == TextDirection.rtl ? 0 : 0.4,
               ),
             ),
             const SizedBox(height: 6),

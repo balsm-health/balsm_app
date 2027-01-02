@@ -1,0 +1,32 @@
+appId: app.balsm.health
+# Adds one clearly fake medication ("TestMedAlpha") as restore marker data.
+# Starts from any tab-bar screen. MED_NAME is the fake name, required: no
+# default here, because a flow's own `env` wins over the caller's (runFlow env
+# or -e), which made "TestMedBeta" a second "TestMedAlpha" (rows 36, 39).
+---
+- tapOn: "Meds"
+- extendedWaitUntil:
+    visible: ".*Your daily medicines.*"
+    timeout: 10000
+# The header's + is its own Semantics node ("Add medication", id meds.add).
+- tapOn:
+    id: "meds.add"
+- extendedWaitUntil:
+    visible: ".*For medicines without a prescription.*"
+    timeout: 10000
+- tapOn: "Medication name"
+- inputText: ${MED_NAME}
+- tapOn: "Dose (e.g. 500 mg)"
+- inputText: "10 mg"
+# Enter closes the keyboard; hideKeyboard would send Back and close the sheet.
+- pressKey: Enter
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Add medication"
+    direction: DOWN
+- tapOn:
+    text: "Add medication"
+    index: 1
+- extendedWaitUntil:
+    visible: ".*${MED_NAME}.*"
+    timeout: 10000

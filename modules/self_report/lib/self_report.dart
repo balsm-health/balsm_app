@@ -10,8 +10,8 @@ export 'src/application/full_check_in_plan.dart';
 export 'src/application/ports/check_ins_data_source.dart';
 export 'src/application/use_cases/edit_check_in_reading_use_case.dart';
 export 'src/application/use_cases/list_check_ins_use_case.dart';
+export 'src/application/use_cases/remove_check_in_readings_use_case.dart';
 export 'src/application/use_cases/save_check_in_use_case.dart';
-export 'src/application/use_cases/update_check_in_use_case.dart';
 // Domain
 export 'src/domain/aggregates/check_in.dart';
 export 'src/domain/events/check_in_saved.dart';

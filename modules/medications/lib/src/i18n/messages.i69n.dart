@@ -31,7 +31,7 @@ class Messages implements i69n.I69nMessageBundle {
   String get scheduleDaily => "Daily";
   String get scheduleWeekly => "Weekly";
   String get scheduleCustom => "Custom";
-  String get reminderTimes => "Reminder times";
+  String get doseTimes => "Dose times";
   String get addTime => "Add time";
   String get startDate => "Start date";
   String get endDate => "End date";
@@ -49,6 +49,8 @@ class Messages implements i69n.I69nMessageBundle {
   String get historyLoadError => "Couldn't load your dose history. Try again.";
   String get historyEmpty => "No dose history yet.";
   String snoozedUntil(String time) => "Snoozed until $time";
+  String loggedAt(String time) => "Logged at $time";
+  String get noLongerCounts => "No longer counts";
   String get correction => "Correction";
   String get listTitle => "Medications";
   String get addShort => "Add";
@@ -107,8 +109,8 @@ class Messages implements i69n.I69nMessageBundle {
         return scheduleWeekly;
       case 'scheduleCustom':
         return scheduleCustom;
-      case 'reminderTimes':
-        return reminderTimes;
+      case 'doseTimes':
+        return doseTimes;
       case 'addTime':
         return addTime;
       case 'startDate':
@@ -143,6 +145,10 @@ class Messages implements i69n.I69nMessageBundle {
         return historyEmpty;
       case 'snoozedUntil':
         return snoozedUntil;
+      case 'loggedAt':
+        return loggedAt;
+      case 'noLongerCounts':
+        return noLongerCounts;
       case 'correction':
         return correction;
       case 'listTitle':
@@ -237,6 +243,7 @@ class OutcomeMessages implements i69n.I69nMessageBundle {
   String get snoozed => "Snoozed";
   String get missed => "Missed";
   String get corrected => "Corrected";
+  String get undone => "Undone";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -254,6 +261,8 @@ class OutcomeMessages implements i69n.I69nMessageBundle {
         return missed;
       case 'corrected':
         return corrected;
+      case 'undone':
+        return undone;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }

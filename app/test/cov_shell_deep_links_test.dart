@@ -203,6 +203,8 @@ void main() {
           overrides: [
             signInUseCaseProvider.overrideWithValue(signIn),
             disclosureDaoProvider.overrideWithValue(disclosure),
+            // Nobody signed in.
+            secureStorageProvider.overrideWithValue(FakeSecureStorage()),
           ],
         );
 

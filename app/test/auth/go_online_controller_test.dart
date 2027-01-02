@@ -61,6 +61,7 @@ void main() {
   late List<AppEvent> events;
   late _Db db;
   late GoOnlineController controller;
+  late List<String> moved;
 
   setUpAll(() {
     registerFallbackValue(const DisclosureId.value('x'));
@@ -81,12 +82,17 @@ void main() {
     events = [];
     bus.events.listen(events.add);
     db = _Db();
+    await db.customStatement(
+      'CREATE TABLE account_details (user_id TEXT PRIMARY KEY, first_name TEXT, last_name TEXT, handle TEXT, bio TEXT, '
+      'gender TEXT, nationality TEXT, phone TEXT, date_of_birth TEXT, national_id TEXT, updated_at INTEGER)',
+    );
     await db.customStatement('CREATE TABLE prescription (id TEXT, user_id TEXT)');
     when(() => offline.markOnline()).thenAnswer((_) async {});
     when(() => offline.clearPlainPassword()).thenAnswer((_) async {});
     when(() => offline.setPendingMerge(any())).thenAnswer((_) async {});
     when(() => disclosure.resync(disclosureId: any(named: 'disclosureId'), version: any(named: 'version')))
         .thenAnswer((_) async => true);
+    moved = [];
     controller = GoOnlineController(
       signIn: signIn,
       offline: offline,
@@ -96,7 +102,8 @@ void main() {
       storage: storage,
       eventBus: bus,
       countryCode: () => 'EG',
-      profile: AccountProfileUseCase(accountApi, storage),
+      profile: AccountProfileUseCase(accountApi, storage, DriftAccountDetails(db)),
+      onAccountMoved: ({required from, required to}) async => moved.add('$from->$to ${await owners(db)}'),
     );
   });
 
@@ -175,6 +182,37 @@ void main() {
     verify(() => files.rekeyOwnerFiles(from: 'off-1', to: 'srv-9')).called(1);
     expect(order, ['files', 'signedIn']);
     expect(storage.data.containsKey('balsm.offline.local_id'), isFalse);
+  });
+
+  group('the backup of the device account', () {
+    Future<void> goOnline(GoOnlineResult result) async {
+      await stubCreds(email: 'a@b.co', password: 'correct-horse', localId: 'off-1');
+      when(
+        () => signIn.goOnline(
+          email: any(named: 'email'),
+          code: any(named: 'code'),
+          clientAccountId: any(named: 'clientAccountId'),
+        ),
+      ).thenAnswer((_) async => AppResult.success(result));
+      when(() => signIn.setPassword(password: any(named: 'password'))).thenAnswer((_) async => AppResult.success(null));
+      await controller.verify(email: 'a@b.co', code: '123456');
+    }
+
+    test('goes to the new id, once its rows have', () async {
+      await goOnline(const GoOnlineNewId('srv-9'));
+      expect(moved, ['off-1->srv-9 [srv-9]']);
+    });
+
+    test('stays where it is when the id is kept', () async {
+      await goOnline(const GoOnlineAdopted());
+      expect(moved, isEmpty);
+    });
+
+    test('stays where it is when the files could not move', () async {
+      when(() => files.rekeyOwnerFiles(from: any(named: 'from'), to: any(named: 'to'))).thenThrow(StateError('full'));
+      await goOnline(const GoOnlineNewId('srv-9'));
+      expect(moved, isEmpty);
+    });
   });
 
   test('retry after a failed re-key uses the pinned offline id, not the server id', () async {
@@ -451,6 +489,27 @@ void main() {
           .called(1);
       expect(storage.data.containsKey('balsm.offline.disclosure_pending'), isFalse);
       expectCleared();
+    });
+
+    test('merge: the backup goes to the existing account', () async {
+      await seedPendingMerge(localId: 'off-1', target: 'srv-1');
+      await controller.merge();
+      expect(moved, ['off-1->srv-1 [srv-1, srv-1]']);
+    });
+
+    test('discard: the backup does not go to the existing account', () async {
+      await seedPendingMerge(localId: 'off-1', target: 'srv-1');
+      await controller.discard();
+      expect(moved, isEmpty);
+    });
+
+    test('whoever hears of the sign-in finds the existing account signed in', () async {
+      await seedPendingMerge(localId: 'off-1', target: 'srv-1');
+      final pins = <String?>[];
+      bus.on<UserSignedIn>().listen((_) => pins.add(storage.data['balsm.offline.local_id']));
+      await controller.discard();
+      await flush();
+      expect(pins, [null]);
     });
 
     test('merge: a failed disclosure resync is flagged for the launch retry', () async {

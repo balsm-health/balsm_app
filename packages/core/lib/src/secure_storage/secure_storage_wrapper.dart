@@ -18,6 +18,11 @@ class SecureStorageWrapper {
     // existing v9 data. Drop it only together with the move to v11.
     // ignore: deprecated_member_use
     aOptions: AndroidOptions(encryptedSharedPreferences: true),
+    // iOS: name no accessibility. A named one is part of every lookup, so
+    // items saved under another would not be found: a lost database key. New
+    // items get the system's default (readable while unlocked); the app widens
+    // them for background backups (AppDelegate, `keepReadableWhenLocked`).
+    iOptions: IOSOptions(accessibility: null),
     // macOS: the iOS-style data-protection keychain demands a
     // keychain-access-groups entitlement backed by a provisioning profile;
     // without one every operation fails with errSecMissingEntitlement

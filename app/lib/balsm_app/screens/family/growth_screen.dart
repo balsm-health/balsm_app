@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:core/own_sync.dart';
 import 'package:family/family.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app_state.dart';
 import '../../kit.dart';
+import '../../own_sync/ui/own_sync_deletion.dart';
 import 'family_kit.dart';
 import 'growth_draft.dart';
 import 'health_log_form.dart';
@@ -58,6 +60,8 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
     }
     setState(() => _saving = true);
     final GrowthDraft(:day, :editing) = ref.read(growthDraftProvider(_form));
+    // Shown rounded: what was not typed is what it was.
+    double? edited(double? now, String text, double? opened) => text == _textOf(opened) ? opened : now;
     final result = editing == null
         ? await ref.read(recordGrowthEntryUseCaseProvider)(
             measuredOn: day,
@@ -69,10 +73,11 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
         : await ref.read(updateGrowthEntryUseCaseProvider)(
             id: editing.id,
             measuredOn: day,
-            weightKg: w,
-            heightCm: h,
+            weightKg: edited(w, wText, editing.weightKg),
+            heightCm: edited(h, hText, editing.heightCm),
             now: DateTime.now(),
             profileId: widget.id,
+            since: editing,
           );
     if (!mounted) return;
     setState(() => _saving = false);
@@ -80,7 +85,9 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
       final invalid = result.error is ValidationFailure;
       messenger.showSnackBar(
         SnackBar(
-          content: Text(invalid ? g.invalid(s.gender) : s.strings.family.save_failed(s.gender)),
+          content: Text(
+            invalid ? g.invalid(s.gender) : s.saveFailed(result.error, orElse: s.strings.family.save_failed(s.gender)),
+          ),
         ),
       );
       return;
@@ -95,16 +102,23 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
     ref.read(growthDraftProvider(_form).notifier).reset();
   }
 
+  static String _textOf(double? measure) => measure == null ? '' : formatMeasure(measure);
+
   void _startEdit(GrowthEntry e) {
-    _weight.text = switch (e.weightKg) { final weightKg? => formatMeasure(weightKg), _ => '' };
-    _height.text = switch (e.heightCm) { final heightCm? => formatMeasure(heightCm), _ => '' };
+    _weight.text = _textOf(e.weightKg);
+    _height.text = _textOf(e.heightCm);
     ref.read(growthDraftProvider(_form).notifier).startEdit(e);
   }
 
   Future<void> _delete(GrowthEntry e) async {
     final g = s.strings.growth;
     final messenger = ScaffoldMessenger.of(context);
-    final yes = await showFamilyConfirmSheet(context, name: 'growth/delete', title: g.delete_t, body: g.delete_b);
+    final yes = await showFamilyConfirmSheet(
+      context,
+      name: 'growth/delete',
+      title: g.delete_t,
+      body: [g.delete_b, ref.alsoDeletedBySync(s, SyncKind.vitals, widget.id)].nonNulls.join(' '),
+    );
     if (!yes || !mounted) return;
     final result = await ref.read(deleteGrowthEntryUseCaseProvider)(e.id, profileId: widget.id);
     if (!mounted) return;

@@ -63,6 +63,35 @@ void main() {
     expect(result.value.title, 'Edited title');
   });
 
+  group('changed by another phone while the form was open:', () {
+    late RecordDocument stored;
+    setUp(() async {
+      final opened = doc();
+      await ds.put(id, opened);
+      await update(
+        id,
+        title: 'From the other phone',
+        type: opened.type,
+        takenAt: DateTime.utc(2026, 4, 2),
+        tags: ['Tag two'],
+      );
+      await update(
+        id,
+        title: opened.title,
+        type: RecordType.report,
+        takenAt: opened.takenAt,
+        tags: opened.tags,
+        since: opened,
+      );
+      stored = (await ds.find(id))!;
+    });
+
+    test('its title stays', () => expect(stored.title, 'From the other phone'));
+    test('its date stays', () => expect(stored.takenAt, DateTime.utc(2026, 4, 2)));
+    test('its tags stay', () => expect(stored.tags, ['Tag two']));
+    test('the type picked here is stored', () => expect(stored.type, RecordType.report));
+  });
+
   test('edits the tags when given, trimmed and without blanks or repeats', () async {
     await ds.put(id, doc());
     final result = await update(

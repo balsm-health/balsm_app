@@ -258,6 +258,7 @@ class DriftRecordsDataSource extends ProfileDataSource<RecordDocumentId, RecordD
 /// Exposed as the port, not the Drift class — callers must not be able to
 /// reach past the contract into the storage engine.
 final recordsDataSourceProvider = Provider<RecordsDataSource>((ref) {
+  ref.watch(dataRevisionProvider);
   return DriftRecordsDataSource(
     ref.watch(appDatabaseProvider),
     () => ref.read(currentProfileIdProvider),

@@ -237,24 +237,18 @@ class DriftCareProvidersDataSource extends CareProvidersDataSource {
     await _db.customUpdate('DELETE FROM care_provider', updateKind: UpdateKind.delete);
   }
 
+  // Not drift's `watch()`: it hands a query it already ran the former answer,
+  // and nothing tells it about a write. A read starts again with the provider
+  // (`dataRevisionProvider`, or whoever wrote).
   @override
-  Stream<CareProvider?> watch(CareProviderId key, {HealthProfileId? scope}) => _db
-      .customSelect(
-        'SELECT * FROM care_provider WHERE id = ?',
-        variables: [Variable.withString(key.value)],
-        readsFrom: {},
-      )
-      .watch()
-      .map((rows) => rows.isEmpty ? null : _hydrate(rows.first));
+  Stream<CareProvider?> watch(CareProviderId key, {HealthProfileId? scope}) =>
+      liveRead(const Stream.empty(), () => find(key, scope: scope));
 
   @override
   Stream<List<CareProvider>> watchAll({HealthProfileId? scope}) {
     final id = _resolve(scope);
     if (id == null) return Stream.value(const []);
-    return _db
-        .customSelect(_byProfile, variables: [Variable.withString(id.value)], readsFrom: {})
-        .watch()
-        .map((rows) => rows.map(_hydrate).toList());
+    return liveRead(const Stream.empty(), () => findAll(scope: id));
   }
 
   // ── attachments ─────────────────────────────────────────────────────────
@@ -277,10 +271,8 @@ class DriftCareProvidersDataSource extends CareProvidersDataSource {
   }
 
   @override
-  Stream<List<CareProviderFile>> watchFiles(CareProviderId providerId) => _db
-      .customSelect(_filesByProvider, variables: [Variable.withString(providerId.value)], readsFrom: {})
-      .watch()
-      .map((rows) => rows.map(_hydrateFile).toList());
+  Stream<List<CareProviderFile>> watchFiles(CareProviderId providerId) =>
+      liveRead(const Stream.empty(), () => findFiles(providerId));
 
   @override
   Future<void> putFile(CareProviderId providerId, String path) => _attach(providerId, path, CareFileKind.file);
@@ -319,6 +311,7 @@ class DriftCareProvidersDataSource extends CareProvidersDataSource {
 }
 
 final careProvidersDataSourceProvider = Provider<CareProvidersDataSource>((ref) {
+  ref.watch(dataRevisionProvider);
   return DriftCareProvidersDataSource(
     db: ref.watch(appDatabaseProvider),
     activeProfile: () => ref.read(currentProfileIdProvider),

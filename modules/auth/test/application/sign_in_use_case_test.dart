@@ -37,6 +37,7 @@ void main() {
 
     // Device id already provisioned — avoids the UuidV7 write path.
     when(() => storage.readToken(_did)).thenAnswer((_) async => 'dev-1');
+    when(() => storage.readToken(kAccountModeKey)).thenAnswer((_) async => null);
     when(() => storage.writeToken(any(), any())).thenAnswer((_) async {});
   });
 

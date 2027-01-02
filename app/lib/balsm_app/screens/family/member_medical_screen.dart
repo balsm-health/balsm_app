@@ -34,6 +34,7 @@ class _MemberMedicalScreenState extends ConsumerState<MemberMedicalScreen> {
   Future<void> _save() async {
     final user = ref.read(currentUserIdProvider);
     final draft = ref.read(medicalSummaryDraftProvider(_key));
+    final drafts = ref.read(medicalSummaryDraftProvider(_key).notifier);
     if (user == null || draft == null || _saving) return;
     setState(() => _saving = true);
     // The container outlives this screen: the member's card behind it must
@@ -45,7 +46,9 @@ class _MemberMedicalScreenState extends ConsumerState<MemberMedicalScreen> {
           bloodType: draft.blood,
           allergies: draft.allergies,
           conditions: draft.conditions,
+          since: drafts.since,
         );
+    if (r.isSuccess) drafts.saved(draft);
     container.invalidate(memberHealthProfileProvider(widget.id));
     if (!mounted) return;
     setState(() {

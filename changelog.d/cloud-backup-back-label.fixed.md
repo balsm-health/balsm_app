@@ -1,0 +1,1 @@
+The round back button at the top of a screen is now read by screen readers as a "Back" button (Arabic "رجوع"); before, it was an unlabelled image. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

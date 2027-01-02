@@ -9,15 +9,18 @@ dependencies:
     path: ../../packages/balsm_api
   core:
     path: ../../packages/core
+  drift: ^2.31.0
   flutter:
     sdk: flutter
   flutter_riverpod: ^3.4.1
+  flutter_svg: ^2.0.10+1
   go_router: ^18.1.4
   i69n:
     git:
       url: https://github.com/balsm-health/i69n
       ref: master
   intl: ^0.20.0
+  lucide_icons_flutter: ^4.0.3
   material_ui: ^1.2.0
   riverpod: any
 dev_dependencies:
@@ -27,7 +30,6 @@ dev_dependencies:
     path: ../../packages/balsm_lints
   build_runner: ^2.4.13
   custom_lint: ^0.8.0
-  drift: ^2.31.0
   flutter_test:
     sdk: flutter
   golden_toolkit: ^0.15.0

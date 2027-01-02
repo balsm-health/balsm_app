@@ -1,0 +1,63 @@
+appId: app.balsm.health
+# Row 38, step 2, on a "new phone" (run.sh reinstall after 38a): restore with
+# the recovery key instead of the password (design R2.4–R2.6). Use on this
+# device only -> Restore from a backup -> the backup -> "Enter your backup
+# password" -> "Forgot the password?" (`restore.forgot`) -> "Forgot your backup
+# password?" -> Use your recovery key (`restore.useRecoveryKey`) -> a wrong key
+# first ("That key doesn't open this backup. Check each group."), then
+# RECOVERY_KEY typed in lower case with spaces (they don't matter) -> Unlock
+# backup (`restore.recoveryKeyUnlock`) -> whose journal -> Everything's back.
+# Run: run.sh flow 38b-recovery-key-restore.yaml -e RECOVERY_KEY=<the key>
+# (no default: the key is never written down here).
+env:
+  WRONG_KEY: "0000 0000 0000 0000 0000 0000"
+---
+- runFlow: _restore_start.yaml
+- extendedWaitUntil:
+    visible:
+      id: "restore.forgot"
+    timeout: 60000
+- tapOn:
+    id: "restore.forgot"
+- extendedWaitUntil:
+    visible:
+      id: "restore.useRecoveryKey"
+    timeout: 10000
+- takeScreenshot: 38b-forgot-password
+- tapOn:
+    id: "restore.useRecoveryKey"
+- extendedWaitUntil:
+    visible:
+      id: "restore.recoveryKeyField"
+    timeout: 10000
+- tapOn:
+    id: "restore.recoveryKeyField"
+- inputText: ${WRONG_KEY}
+- hideKeyboard
+- tapOn:
+    id: "restore.recoveryKeyUnlock"
+- extendedWaitUntil:
+    visible: "That key doesn.t open this backup.*"
+    timeout: 60000
+- takeScreenshot: 38b-wrong-key
+# Tapping the field puts the cursor where it lands, so eraseText would leave
+# the wrong key's tail behind it. Back to "Forgot your backup password?" and
+# in again gives an empty field.
+- back
+- extendedWaitUntil:
+    visible:
+      id: "restore.useRecoveryKey"
+    timeout: 10000
+- tapOn:
+    id: "restore.useRecoveryKey"
+- extendedWaitUntil:
+    visible:
+      id: "restore.recoveryKeyField"
+    timeout: 10000
+- tapOn:
+    id: "restore.recoveryKeyField"
+- inputText: ${RECOVERY_KEY}
+- hideKeyboard
+- tapOn:
+    id: "restore.recoveryKeyUnlock"
+- runFlow: _restore_finish.yaml

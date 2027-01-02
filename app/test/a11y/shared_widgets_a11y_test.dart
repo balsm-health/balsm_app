@@ -881,6 +881,18 @@ void main() {
     handle.dispose();
   });
 
+  for (final link in [
+    (PatientAppState s) => s.strings.auth.ph_terms_link,
+    (PatientAppState s) => s.strings.auth.ph_priv_link,
+  ]) {
+    final state = PatientAppState();
+    testWidgets('the "${link(state)}" link is at least 48 high', (tester) async {
+      final handle = await pump(tester, TermsLine(s: state));
+      expect(tester.getSemantics(find.bySemanticsLabel(link(state))).rect.height, greaterThanOrEqualTo(48));
+      handle.dispose();
+    });
+  }
+
   test('home tile units agree with their count, in Arabic and English', () {
     final ar = stringsFor('ar').home;
     // "0 مكان قريب" read as one place.

@@ -1,0 +1,30 @@
+appId: app.balsm.health
+# Repro for the earlier finding "Back up now shows no progress/skip/error and
+# Last backup doesn't change". Needs a backup already set up (_make_backup,
+# whose device-only setup taps Start fresh when a backup is found first).
+# run.sh row 00 captures the app's logcat around this flow.
+---
+- runFlow: _unlock.yaml
+- runFlow: _open_backup_settings.yaml
+- takeScreenshot: 00-before
+# 1) Immediately after relaunch.
+- tapOn:
+    id: "backup.backUpNow"
+- extendedWaitUntil:
+    visible: ".*(Backing up…|Backup complete|Skipped|Couldn't|failed).*"
+    timeout: 5000
+- takeScreenshot: 00-after-tap-1
+# The status card ends on "Your backup is up to date / Last backup: Today,
+# <time> to Google Drive · <size>" (absolute time, no "just now").
+- extendedWaitUntil:
+    visible: ".*Your backup is up to date.*"
+    timeout: 60000
+- takeScreenshot: 00-done-1
+# 2) Again right away, with nothing changed since the last run.
+- tapOn:
+    id: "backup.backUpNow"
+- takeScreenshot: 00-after-tap-2
+- extendedWaitUntil:
+    visible: ".*Your backup is up to date.*"
+    timeout: 60000
+- takeScreenshot: 00-done-2

@@ -57,9 +57,11 @@ void showQuickLog(BuildContext context, {String source = ProductSource.tabBar}) 
 /// Opens the one-metric form on a reading already logged in [checkIn], to
 /// edit it (quicklog.jsx `QuickLogSheet` with `edit`): the same form as a new
 /// quick log, prefilled with the stored values, time, note and [photoBytes].
+/// [isPhotoElsewhere]: its photo is only on another phone, and the form says so.
 /// [symptom] picks one symptom of the check-in to edit. Saving stores the
 /// edit over the reading and resolves to the check-in as stored; closing
-/// without saving resolves to null. [onDelete] adds "Delete this entry",
+/// without saving resolves to null, and so does saving over one that was
+/// deleted meanwhile, which is said. [onDelete] adds "Delete this entry",
 /// which closes the form first.
 Future<CheckIn?> showEditReading(
   BuildContext context, {
@@ -67,6 +69,7 @@ Future<CheckIn?> showEditReading(
   required CheckInMetric metric,
   SymptomId? symptom,
   Uint8List? photoBytes,
+  bool isPhotoElsewhere = false,
   VoidCallback? onDelete,
 }) {
   final s = AppScope.of(context);
@@ -85,6 +88,7 @@ Future<CheckIn?> showEditReading(
       vitals: checkIn.vitals,
       when: checkIn.recordedAt.toLocal(),
       photoBytes: photoBytes,
+      isPhotoElsewhere: isPhotoElsewhere,
     ),
   );
   return showAppSheet<CheckIn>(
@@ -394,6 +398,10 @@ class _QuickLogSheetState extends ConsumerState<_QuickLogSheet> {
     if (saving) return;
     setState(() => saving = true);
     final original = edit.checkIn;
+    // What the form gave before anything was touched: it shows some values
+    // rounded, and those were not changed by it.
+    final flow = _entryKey;
+    final opened = flow == null ? null : ref.read(quickLogEntryProvider(flow)).initial;
     final oldPhoto = original.photoRecordId;
     var photo = oldPhoto;
     if (!identical(capture.photoBytes, edit.initial.photoBytes)) {
@@ -409,23 +417,31 @@ class _QuickLogSheetState extends ConsumerState<_QuickLogSheet> {
     final stored = await ref.read(editCheckInReadingUseCaseProvider).call(
           original,
           edit.metric,
-          CheckIn(
-            id: original.id,
-            healthProfileId: original.healthProfileId,
-            recordedAt: capture.when ?? original.recordedAt,
-            mood: capture.mood,
-            painLevel: capture.painLevel,
-            painSites: capture.painSites,
-            symptoms: capture.symptoms,
-            symptomDetails: capture.symptomDetails,
-            vitals: capture.vitals,
-            note: capture.note,
-            photoRecordId: photo,
-          ),
+          capture == opened
+              ? original
+              : CheckIn(
+                  id: original.id,
+                  healthProfileId: original.healthProfileId,
+                  recordedAt: capture.when == opened?.when ? original.recordedAt : capture.when ?? original.recordedAt,
+                  mood: capture.mood,
+                  painLevel: capture.painLevel,
+                  painSites: capture.painSites,
+                  symptoms: capture.symptoms,
+                  symptomDetails: capture.symptomDetails,
+                  vitals: capture.vitals == opened?.vitals ? original.vitals : capture.vitals,
+                  note: capture.note == opened?.note ? original.note : capture.note,
+                  photoRecordId: photo,
+                ),
           symptom: edit.symptom,
         );
-    if (oldPhoto != null && oldPhoto != photo) await _dropPhoto(oldPhoto);
+    // Of two photos the one that the stored check-in does not name goes; of
+    // one that was deleted meanwhile, the one that was just added.
+    final unused = stored == null ? photo : oldPhoto;
+    if (unused != null && oldPhoto != photo) await _dropPhoto(unused);
     if (!mounted) return;
+    if (stored == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.strings.common.deleted_meanwhile)));
+    }
     Navigator.pop(context, stored);
   }
 
@@ -600,10 +616,16 @@ class _QuickLogSheetState extends ConsumerState<_QuickLogSheet> {
                 ),
               if (_confirm != null)
                 Positioned.fill(
-                  child: _DiscardPrompt(
-                    s: s,
-                    onDiscard: _discard,
-                    onKeep: () => setState(() => _confirm = null),
+                  // The sheet already stands on the keyboard; the prompt must not
+                  // leave room for it again.
+                  child: MediaQuery.removeViewInsets(
+                    context: context,
+                    removeBottom: true,
+                    child: _DiscardPrompt(
+                      s: s,
+                      onDiscard: _discard,
+                      onKeep: () => setState(() => _confirm = null),
+                    ),
                   ),
                 ),
             ],
@@ -1123,37 +1145,42 @@ class _DiscardPrompt extends StatelessWidget {
               namesRoute: true,
               explicitChildNodes: true,
               label: c.ql_discard_title,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(c.ql_discard_title, style: Typo.subhead(ar: ar).copyWith(fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 6),
-                  Text(
-                    c.ql_discard_body,
-                    style: Typo.bodySm(ar: ar).copyWith(color: ContrastPalette.of(context).textSecondary, height: 1.5),
-                  ),
-                  const SizedBox(height: 18),
-                  PButton(
-                    c.ql_discard,
-                    variant: BtnVariant.danger,
-                    large: true,
-                    block: true,
-                    accent: s.accent,
-                    ar: ar,
-                    onTap: onDiscard,
-                  ),
-                  const SizedBox(height: 10),
-                  PButton(
-                    c.ql_keep_editing,
-                    variant: BtnVariant.secondary,
-                    large: true,
-                    block: true,
-                    accent: s.accent,
-                    ar: ar,
-                    onTap: onKeep,
-                  ),
-                ],
+              // Scrolls when the sheet is short (keyboard up, small phone), so
+              // both answers can be reached.
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(c.ql_discard_title, style: Typo.subhead(ar: ar).copyWith(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 6),
+                    Text(
+                      c.ql_discard_body,
+                      style:
+                          Typo.bodySm(ar: ar).copyWith(color: ContrastPalette.of(context).textSecondary, height: 1.5),
+                    ),
+                    const SizedBox(height: 18),
+                    PButton(
+                      c.ql_discard,
+                      variant: BtnVariant.danger,
+                      large: true,
+                      block: true,
+                      accent: s.accent,
+                      ar: ar,
+                      onTap: onDiscard,
+                    ),
+                    const SizedBox(height: 10),
+                    PButton(
+                      c.ql_keep_editing,
+                      variant: BtnVariant.secondary,
+                      large: true,
+                      block: true,
+                      accent: s.accent,
+                      ar: ar,
+                      onTap: onKeep,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

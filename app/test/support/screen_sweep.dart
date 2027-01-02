@@ -246,8 +246,8 @@ class ScreenHarness {
           child: AccentScope(
             accent: state.accent,
             child: MaterialApp(
-              theme: balsmTheme(),
-              highContrastTheme: balsmTheme(highContrast: true),
+              theme: balsmTheme(ar: state.rtl),
+              highContrastTheme: balsmTheme(ar: state.rtl, highContrast: true),
               locale: language.locale,
               localizationsDelegates: GlobalMaterialLocalizations.delegates,
               supportedLocales: sweepLanguages.map((l) => l.locale),
@@ -310,6 +310,34 @@ class ScreenHarness {
                 '${r.source.split('/lib/').last}',
           ),
     );
+  }
+
+  /// The Arabic on screen in another face than Balsm's Arabic one. No Latin
+  /// face has the letters, so the phone's own font steps in.
+  Iterable<String> arabicInOtherFaces() => _arabicWhere(
+        (style) => ![style.fontFamily, ...?style.fontFamilyFallback].contains(Typo.bodyFace(true).fontFamily),
+      );
+
+  /// The Arabic on screen with space between letters, which join.
+  Iterable<String> arabicSpacedOut() => _arabicWhere((style) => (style.letterSpacing ?? 0) != 0);
+
+  Iterable<String> _arabicWhere(bool Function(TextStyle style) isWrong) =>
+      _paragraphs(find.byType(RichText, skipOffstage: false)).expand(
+        (r) => _runs(r.$2.text, const TextStyle()).where((run) => _arabic.hasMatch(run.text) && isWrong(run.style)).map(
+              (run) => '"${run.text}" ${run.style.fontFamily} ${run.style.letterSpacing} '
+                  '${_sourceOf(r.$1).split('/lib/').last}',
+            ),
+      );
+
+  static final _arabic = RegExp(r'[\u0620-\u064A]');
+
+  /// Each piece of text in [span] with the whole style it is drawn in.
+  static Iterable<({String text, TextStyle style})> _runs(InlineSpan span, TextStyle outer) {
+    final style = outer.merge(span.style);
+    return [
+      if (span case TextSpan(:final text?)) (text: text, style: style),
+      if (span case TextSpan(:final children?)) ...children.expand((c) => _runs(c, style)),
+    ];
   }
 
   /// The laid-out paragraphs [f] finds, leaving out icon glyphs (one-character
@@ -575,12 +603,12 @@ List<TodayDose> _doses() => [
       TodayDose(
         medication: _alpha,
         scheduledAt: _today(8, 0),
-        event: _logged(_alpha, _today(8, 0), DoseOutcome.taken),
+        entries: [_logged(_alpha, _today(8, 0), DoseOutcome.taken)],
       ),
       TodayDose(
         medication: _alpha,
         scheduledAt: _today(20, 0),
-        event: _logged(_alpha, _today(20, 0), DoseOutcome.skipped),
+        entries: [_logged(_alpha, _today(20, 0), DoseOutcome.skipped)],
       ),
       TodayDose(medication: _beta, scheduledAt: _today(23, 30)),
     ];
@@ -694,6 +722,13 @@ List<Override> _careDirectory() => [
       carePinsProvider.overrideWith((ref) async => CarePinResults.fresh([CarePin.of(_pharmacy)])),
       careDirectoryProvider.overrideWith((ref) async => const CareResults.fresh([_pharmacy])),
     ];
+
+/// The walkthrough's second slide.
+Future<void> _walkthroughDemo(ScreenHarness h) async {
+  await h.pump(const WalkthroughScreen(), wait: briefly);
+  await h.tester.tap(find.text(h.state.strings.walkthrough.wt_next));
+  await h.frames(briefly);
+}
 
 // ── The screens ─────────────────────────────────────────────────────────────
 
@@ -1006,6 +1041,29 @@ final sweepScreens = <(String, Future<void> Function(ScreenHarness h))>[
   ),
   // The aura loops forever, so the walkthrough never settles.
   ('walkthrough', (h) => h.pump(const WalkthroughScreen(), wait: briefly)),
+  ('walkthrough: a day with Balsm', _walkthroughDemo),
+  (
+    'walkthrough: the demo check-in',
+    (h) async {
+      await _walkthroughDemo(h);
+      await h.tap(find.text(h.state.strings.walkthrough.wt_demo_checkin), wait: briefly);
+    },
+  ),
+  (
+    'walkthrough: the demo map',
+    (h) async {
+      await _walkthroughDemo(h);
+      await h.tap(find.text(h.state.strings.walkthrough.wt_demo_nearby), wait: briefly);
+    },
+  ),
+  (
+    'walkthrough: your data',
+    (h) async {
+      await _walkthroughDemo(h);
+      await h.tester.tap(find.text(h.state.strings.walkthrough.wt_next));
+      await h.frames(briefly);
+    },
+  ),
 
   // Signing in.
   ('auth: welcome', (h) => h.pump(const AuthRouter(), overrides: _auth())),

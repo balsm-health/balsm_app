@@ -19,12 +19,45 @@ class EditCheckInReadingUseCase {
 
   final CheckInsDataSource dao;
 
-  /// Returns the check-in as stored.
-  Future<CheckIn> call(CheckIn original, CheckInMetric metric, CheckIn edit, {SymptomId? symptom}) async {
-    final edited = original.withReading(metric, edit, symptom: symptom);
+  /// Returns the check-in as stored; null when it was deleted while the form
+  /// was open: saving does not bring it back.
+  Future<CheckIn?> call(CheckIn original, CheckInMetric metric, CheckIn edit, {SymptomId? symptom}) async {
+    // As stored now: another phone's part may have arrived while the form was
+    // open, and is not undone by saving this reading.
+    final stored = await dao.find(original.id);
+    if (stored == null) return null;
+    final reading = edit.hasSameReading(metric, original, symptom: symptom) ? stored : edit;
+    final edited = stored.withReading(
+      metric,
+      _changesOf(edit, reading: reading, since: original, on: stored),
+      symptom: symptom,
+    );
     await dao.put(edited.id, edited);
     return edited;
   }
+
+  /// [edit] with the values of [reading], and with the time, note and photo of
+  /// [on] where the patient left them as they were in [since].
+  static CheckIn _changesOf(
+    CheckIn edit, {
+    required CheckIn reading,
+    required CheckIn since,
+    required CheckIn on,
+  }) =>
+      CheckIn(
+        id: edit.id,
+        healthProfileId: edit.healthProfileId,
+        recordedAt: edit.recordedAt.isAtSameMomentAs(since.recordedAt) ? on.recordedAt : edit.recordedAt,
+        mood: reading.mood,
+        painLevel: reading.painLevel,
+        painSites: reading.painSites,
+        symptoms: reading.symptoms,
+        symptomDetails: reading.symptomDetails,
+        vitals: reading.vitals,
+        note: edit.note == since.note ? on.note : edit.note,
+        photoRecordId: edit.photoRecordId == since.photoRecordId ? on.photoRecordId : edit.photoRecordId,
+        history: edit.history,
+      );
 }
 
 final editCheckInReadingUseCaseProvider = Provider<EditCheckInReadingUseCase>(

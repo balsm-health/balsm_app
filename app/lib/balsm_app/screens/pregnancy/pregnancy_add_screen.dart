@@ -6,6 +6,7 @@ import 'package:pregnancy/pregnancy.dart';
 
 import '../../app_state.dart';
 import '../../kit.dart';
+import '../../own_sync/ui/own_sync_texts.dart';
 import '../../widgets/photo_attach.dart';
 import '../family/family_kit.dart';
 import 'pregnancy_drafts.dart';
@@ -93,7 +94,9 @@ class _PregnancyAddScreenState extends ConsumerState<PregnancyAddScreen> {
       final f = d.file;
       if (f != null && kind != ItemKind.measure) {
         // pickAttachment only hands over a file with its bytes (see _pickFile).
-        ref0 = await ref.read(userFileStoreProvider).save(f.name ?? 'pregnancy-record', f.bytes!);
+        ref0 = await ref
+            .read(userFileStoreProvider)
+            .save(uniqueVaultName(UuidV7.generate().toString(), f.name ?? 'pregnancy-record'), f.bytes!);
       }
     } on Object catch (_) {
       ref0 = null;
@@ -373,7 +376,7 @@ class _FileField extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                     ),
-                    Text(p.file_local, style: Typo.metaOf(context, ar: s.rtl)),
+                    Text(s.pregnancyFileText, style: Typo.metaOf(context, ar: s.rtl)),
                   ],
                 ),
               ),

@@ -1,0 +1,1 @@
+Preparation, not available yet: an encrypted backup of your health journal and files to your own iCloud or Google Drive, or both, and restoring from it. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

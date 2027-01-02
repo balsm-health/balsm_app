@@ -248,6 +248,7 @@ class DriftVaccinationsDataSource extends ProfileDataSource<VaccinationRecordId,
 /// Bound to the active profile and the signed-in account; requires
 /// [appDatabaseProvider] to be overridden at bootstrap. Exposed as the port.
 final vaccinationsDataSourceProvider = Provider<VaccinationsDataSource>((ref) {
+  ref.watch(dataRevisionProvider);
   return DriftVaccinationsDataSource(
     db: ref.watch(appDatabaseProvider),
     activeProfile: () => ref.read(currentProfileIdProvider),

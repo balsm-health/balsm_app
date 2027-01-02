@@ -10,6 +10,9 @@ import 'remove_allergy_use_case.dart';
 import 'remove_chronic_condition_use_case.dart';
 import 'update_health_profile_use_case.dart';
 
+/// What a medical summary form shows: allergies and conditions by name.
+typedef MedicalSummary = ({BloodType? bloodType, List<String> allergies, List<String> conditions});
+
 /// Saves a profile's medical summary as one form (mother-child.jsx
 /// `MCMedicalScreen`): the blood type, and the allergy and chronic condition
 /// names as the lists now read.
@@ -46,13 +49,15 @@ class SaveMedicalSummaryUseCase {
   final RemoveChronicConditionUseCase _removeCondition;
 
   /// [profileId] is a member profile of [userId], or null for the account
-  /// holder's own. A missing or closed member fails with [NotFoundFailure].
+  /// holder's own. [since] is what the form opened on: only what differs from
+  /// it is changed, so what another phone added meanwhile stays. A missing or closed member fails with [NotFoundFailure].
   Future<AppResult<void>> execute({
     required UserId userId,
     required BloodType? bloodType,
     required List<String> allergies,
     required List<String> conditions,
     HealthProfileId? profileId,
+    MedicalSummary? since,
   }) async {
     final HealthProfile? current;
     try {
@@ -64,7 +69,7 @@ class SaveMedicalSummaryUseCase {
       return AppResult.failure(const NotFoundFailure('Health profile not found'));
     }
 
-    if (current?.bloodType != bloodType) {
+    if (current?.bloodType != bloodType && (since == null || since.bloodType != bloodType)) {
       final r = await _update.execute(
         userId: userId,
         profileId: profileId,
@@ -75,32 +80,37 @@ class SaveMedicalSummaryUseCase {
     }
 
     final wantAllergies = _distinct(allergies);
+    final hadAllergies = since == null ? null : _distinct(since.allergies);
     for (final a in current?.allergies ?? const <Allergy>[]) {
-      if (wantAllergies.containsKey(_key(a.name))) continue;
+      if (wantAllergies.containsKey(_key(a.name)) || _isNew(a.name, hadAllergies)) continue;
       final r = await _removeAllergy.execute(userId: userId, profileId: profileId, allergyId: a.id);
       if (r.isFailure) return AppResult.failure(r.error);
     }
     final haveAllergies = (current?.allergies ?? const <Allergy>[]).map((a) => _key(a.name)).toSet();
     for (final e in wantAllergies.entries) {
-      if (haveAllergies.contains(e.key)) continue;
+      if (haveAllergies.contains(e.key) || (hadAllergies?.containsKey(e.key) ?? false)) continue;
       final r = await _addAllergy.execute(userId: userId, profileId: profileId, name: e.value, severity: 'mild');
       if (r.isFailure) return AppResult.failure(r.error);
     }
 
     final wantConditions = _distinct(conditions);
+    final hadConditions = since == null ? null : _distinct(since.conditions);
     for (final c in current?.conditions ?? const <ChronicCondition>[]) {
-      if (wantConditions.containsKey(_key(c.name))) continue;
+      if (wantConditions.containsKey(_key(c.name)) || _isNew(c.name, hadConditions)) continue;
       final r = await _removeCondition.execute(userId: userId, profileId: profileId, conditionId: c.id);
       if (r.isFailure) return AppResult.failure(r.error);
     }
     final haveConditions = (current?.conditions ?? const <ChronicCondition>[]).map((c) => _key(c.name)).toSet();
     for (final e in wantConditions.entries) {
-      if (haveConditions.contains(e.key)) continue;
+      if (haveConditions.contains(e.key) || (hadConditions?.containsKey(e.key) ?? false)) continue;
       final r = await _addCondition.execute(userId: userId, profileId: profileId, name: e.value);
       if (r.isFailure) return AppResult.failure(r.error);
     }
     return AppResult.success(null);
   }
+
+  /// Not there when the form opened ([had]): it came from another phone.
+  static bool _isNew(String name, Map<String, String>? had) => had != null && !had.containsKey(_key(name));
 
   static String _key(String name) => name.trim().toLowerCase();
 

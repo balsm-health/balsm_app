@@ -53,10 +53,17 @@ class OfflineAccountService {
   static const _freeAttempts = 4; // the 5th failure starts the first wait
   static const _waits = [30, 60, 300, 900, 3600];
 
-  Future<String> create({required String email, required String password}) async {
+  /// Creates the phone's device-only account and signs it in.
+  ///
+  /// [id]: the account's id, when it already has one — a device-only account
+  /// a backup brought back keeps the id its data and backups carry, so the
+  /// next restore of that backup recognises it as the same account. Omitted,
+  /// a new id is generated.
+  Future<String> create({required String email, required String password, String? id}) async {
     if (password.length < minPasswordLength) {
       throw ArgumentError.value('<redacted>', 'password', 'must be at least $minPasswordLength characters');
     }
+    if (id != null && id.isEmpty) throw ArgumentError.value(id, 'id', 'must not be empty');
     // One device-only account per phone: creating a second would overwrite the
     // first's password hash and id and orphan its data. The UI never offers
     // this; the guard makes sure nothing else can either.
@@ -68,17 +75,17 @@ class OfflineAccountService {
     // start locked, or wrongly flagged for merge.
     await _s.deleteToken(kLockout);
     await _s.deleteToken(kPendingMerge);
-    final id = UuidV7.generate().toString();
+    final userId = id ?? UuidV7.generate().toString();
     final normalized = email.trim().toLowerCase();
     final hash = await _hasher.hash(password);
     await _s.writeToken(kEmail, normalized);
     await _s.writeToken(kHash, hash);
     await _s.writeToken(kPlain, password);
-    await _s.writeToken(kUserId, id);
+    await _s.writeToken(kUserId, userId);
     // Mode last: a crash before this leaves an ordinary signed-out install.
     await _s.writeToken(kAccountModeKey, AccountMode.deviceOnly.wire);
-    _bus.publish(UserSignedIn(userId: UserId.value(id), email: normalized, provider: 'device'));
-    return id;
+    _bus.publish(UserSignedIn(userId: UserId.value(userId), email: normalized, provider: 'device'));
+    return userId;
   }
 
   Future<AccountMode> mode() async => AccountMode.fromWire(await _s.readToken(kAccountModeKey));

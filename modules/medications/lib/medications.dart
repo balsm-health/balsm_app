@@ -6,6 +6,7 @@ export 'src/application/ports/medications_data_source.dart';
 export 'src/application/use_cases/add_medication_use_case.dart';
 export 'src/application/use_cases/delete_medication_use_case.dart';
 export 'src/application/use_cases/edit_medication_use_case.dart';
+export 'src/application/use_cases/keep_medication_use_case.dart';
 export 'src/application/use_cases/record_dose_outcome_use_case.dart';
 // Domain — aggregate & entity
 export 'src/domain/aggregates/medication.dart';
@@ -17,7 +18,9 @@ export 'src/domain/events/dose_snoozed.dart';
 export 'src/domain/events/dose_taken.dart';
 // Domain — events
 export 'src/domain/events/medication_added.dart';
+export 'src/domain/services/dose_log.dart';
 export 'src/domain/services/dose_schedule.dart';
+export 'src/domain/services/same_medicine.dart';
 export 'src/domain/value_objects/ids.dart';
 export 'src/infrastructure/drift/drift_medications_data_source.dart';
 // Presentation — providers, screens & routes

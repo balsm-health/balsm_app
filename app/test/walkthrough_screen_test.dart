@@ -6,16 +6,14 @@ import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/app_fonts.dart';
+
 /// The onboarding walkthrough: Back beside Next from the second slide on (the
 /// last included), and a Next button whose glow matches its own fill.
 void main() {
-  // The slide-2 demo's fixed-size tabs are wider than the test font's glyphs allow
-  // (the same on the unchanged screen), which is a test-font artifact: accept that
-  // overflow, and only that, so anything else still fails the test.
-  void allowDemoOverflow(WidgetTester tester) {
-    final e = tester.takeException();
-    if (e != null) expect(e.toString(), contains('overflowed'));
-  }
+  // The buttons' names decide whether they sit side by side, so they are
+  // measured in the app's own faces.
+  setUpAll(loadAppFonts);
 
   // The aura loops forever, so the screen never settles: step past the slide
   // transition instead. An implicit animation starts on the frame after the
@@ -23,7 +21,6 @@ void main() {
   Future<void> frames(WidgetTester tester) async {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    allowDemoOverflow(tester);
   }
 
   /// The width of the animated slot Back lives in (the button inside is laid out full width and clipped).
@@ -31,7 +28,6 @@ void main() {
       tester.getSize(find.ancestor(of: back, matching: find.byType(SizedBox)).first).width;
 
   Future<PatientAppState> pump(WidgetTester tester) async {
-    // The screen caps itself at 440dp; the slide-2 demo's tabs overflow the test font below that.
     tester.view.physicalSize = const Size(480, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -82,7 +78,6 @@ void main() {
     await tester.tap(find.widgetWithText(PButton, wt.wt_next));
     await tester.pump(); // the slide changes; Back starts at zero width
     await tester.pump(const Duration(milliseconds: 100));
-    allowDemoOverflow(tester);
     final midBack = slot(tester, back);
     final midNext = tester.getSize(find.widgetWithText(PButton, wt.wt_next)).width;
     await tester.pump(const Duration(milliseconds: 400));
@@ -112,7 +107,6 @@ void main() {
     await tester.tap(find.widgetWithText(PButton, wt.wt_next));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 80));
-    allowDemoOverflow(tester);
 
     expect(find.text(wt.wt_next), findsOne, reason: 'the old label is still fading out');
     expect(find.text(wt.wt_start), findsOne, reason: 'the new label is already fading in');

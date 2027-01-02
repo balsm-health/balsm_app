@@ -9,8 +9,8 @@ enum DoseOutcome { taken, skipped, snoozed, missed, correction }
 /// A single immutable record in a medication's APPEND-ONLY dose history.
 ///
 /// Dose events are never updated or deleted. To change an outcome, append a new
-/// [DoseOutcome.correction] event that points at the original via
-/// [parentEventId].
+/// event that names the one it answers in [parentEventId]; to undo one, a
+/// [DoseOutcome.correction]. `DoseLog` reads them together.
 class DoseEvent {
   const DoseEvent({
     required this.id,
@@ -20,6 +20,8 @@ class DoseEvent {
     required this.outcome,
     this.parentEventId,
     this.snoozeUntil,
+    this.loggedName,
+    this.loggedDose,
   });
 
   final DoseEventId id;
@@ -33,9 +35,16 @@ class DoseEvent {
 
   final DoseOutcome outcome;
 
-  /// For [DoseOutcome.correction], the id of the event being corrected.
+  /// The entry the patient saw when they made this one, which this one
+  /// answers. Always there for a [DoseOutcome.correction].
   final DoseEventId? parentEventId;
 
   /// For [DoseOutcome.snoozed], when the reminder should fire again.
   final DateTime? snoozeUntil;
+
+  /// The medicine's name and amount when this was logged. The plan may change
+  /// afterwards, or have changed on another phone; what was taken does not.
+  /// Null in entries from before they were kept.
+  final String? loggedName;
+  final String? loggedDose;
 }

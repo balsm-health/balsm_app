@@ -106,6 +106,32 @@ class ScheduleConfig {
       );
 }
 
+/// The answer to "The same medicine twice?" that stopped a medication.
+@immutable
+class Replaced {
+  const Replaced({required this.by, this.endDate});
+
+  /// The one that was kept instead.
+  final MedicationId by;
+
+  /// The end the medication had of its own, before it was stopped.
+  final DateTime? endDate;
+}
+
+/// The patient stopped a medication themselves, not by keeping another one.
+@immutable
+class Stopped {
+  const Stopped({required this.knowing, this.endDate});
+
+  /// Those that were stopped because this one was kept, as far as the phone
+  /// knew at that moment. One that is missing here was stopped on another
+  /// phone, for a medication that no longer runs.
+  final Set<MedicationId> knowing;
+
+  /// The end the medication had of its own, before it was stopped.
+  final DateTime? endDate;
+}
+
 /// Medication aggregate root.
 ///
 /// PHI — lives on-device only. Dose history is APPEND-ONLY: [DoseEvent]s are
@@ -124,6 +150,8 @@ class Medication {
     this.isControlled = false,
     this.notes,
     this.history = EntryHistory.none,
+    this.replaced,
+    this.stopped,
   });
 
   final MedicationId id;
@@ -143,8 +171,49 @@ class Medication {
   /// the patient's own edits since. Append-only; empty for the patient's own.
   final EntryHistory history;
 
+  /// Set while it is stopped because another one was kept. Saving the plan
+  /// anew ends that.
+  final Replaced? replaced;
+
+  /// Set while it is stopped because the patient stopped it. A plan that ended
+  /// on its own day has none.
+  final Stopped? stopped;
+
+  /// The same medication with the end it had before it was stopped, in either
+  /// way.
+  Medication get asBeforeStopped => switch ((replaced, stopped)) {
+        (Replaced(:final endDate), _) || (_, Stopped(:final endDate)) => Medication(
+            id: id,
+            userId: userId,
+            name: name,
+            doseAmount: doseAmount,
+            scheduleType: scheduleType,
+            scheduleConfig: scheduleConfig,
+            startDate: startDate,
+            endDate: endDate,
+            isControlled: isControlled,
+            notes: notes,
+            history: history,
+            replaced: replaced,
+            stopped: stopped,
+          ),
+        _ => this,
+      };
+
   /// True when an end date is set and has passed (medication no longer active).
   bool isExpired() => endDate != null && DateTime.now().isAfter(endDate!);
+
+  /// Whether [other] says the same of the medication: every field a form can
+  /// change, and not who changed it.
+  bool saysTheSameAs(Medication other) =>
+      other.name == name &&
+      other.doseAmount == doseAmount &&
+      other.scheduleType == scheduleType &&
+      other.scheduleConfig == scheduleConfig &&
+      other.startDate == startDate &&
+      other.endDate == endDate &&
+      other.isControlled == isControlled &&
+      other.notes == notes;
 
   /// Validates the invariants of a dose event before it is appended to history.
   ///
@@ -179,6 +248,8 @@ class Medication {
         isControlled: isControlled ?? this.isControlled,
         notes: notes ?? this.notes,
         history: history ?? this.history,
+        replaced: replaced,
+        stopped: stopped,
       );
 
   @override

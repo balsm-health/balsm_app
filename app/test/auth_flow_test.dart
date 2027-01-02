@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:app/balsm_app/app_state.dart';
 import 'package:app/balsm_app/auth/device_account_remover.dart';
+import 'package:app/balsm_app/backup/backup_wiring.dart' show keptBackupIdProvider;
 import 'package:app/balsm_app/dev/shake_to_dev_config.dart';
 import 'package:app/balsm_app/routes.dart';
 import 'package:app/balsm_app/screens/auth_flow.dart';
@@ -76,6 +77,9 @@ void main() {
           offlineAccountServiceProvider.overrideWithValue(offline),
           deviceAccountRemoverProvider.overrideWithValue(remover),
           canShakeProvider.overrideWith((ref) async => canShake),
+          // No cloud backup on this phone: removal is not held up by the
+          // restore offer (see restore_flow_test.dart).
+          keptBackupIdProvider.overrideWithValue(() async => null),
         ],
         child: MaterialApp(
           home: Material(

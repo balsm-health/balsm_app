@@ -18,15 +18,20 @@ import 'package:self_report/self_report.dart';
 ///
 /// The screen shows the day from the live store, so every store goes through
 /// to a real (in-memory) one; the recorder also keeps what was asked for.
-class _Recorder extends UpdateCheckInUseCase {
+class _Recorder extends RemoveCheckInReadingsUseCase {
   _Recorder(CheckInsDataSource dao) : super(dao: dao);
 
   final stored = <CheckIn>[];
 
   @override
-  Future<bool> call(CheckIn edited) {
-    stored.add(edited);
-    return super.call(edited);
+  Future<CheckIn?> call(
+    CheckInId id,
+    Iterable<CheckInMetric> metrics, {
+    Future<void> Function(CheckIn emptied)? beforeDelete,
+  }) async {
+    final left = await super.call(id, metrics, beforeDelete: beforeDelete);
+    stored.add(left!);
+    return left;
   }
 }
 
@@ -38,9 +43,13 @@ class _Gated extends _Recorder {
   final gate = Completer<void>();
 
   @override
-  Future<bool> call(CheckIn edited) async {
+  Future<CheckIn?> call(
+    CheckInId id,
+    Iterable<CheckInMetric> metrics, {
+    Future<void> Function(CheckIn emptied)? beforeDelete,
+  }) async {
     await gate.future;
-    return super.call(edited);
+    return super.call(id, metrics, beforeDelete: beforeDelete);
   }
 }
 
@@ -83,7 +92,7 @@ void main() {
           appDatabaseProvider.overrideWithValue(db),
           userFileStoreProvider.overrideWithValue(MemoryUserFileStore()),
           checkInsDataSourceProvider.overrideWithValue(ds),
-          updateCheckInUseCaseProvider.overrideWithValue(recorder),
+          removeCheckInReadingsUseCaseProvider.overrideWithValue(recorder),
           currentUserIdProvider.overrideWithValue(const UserId.value('user-1')),
         ],
         child: AppScope(

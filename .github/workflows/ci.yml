@@ -102,6 +102,14 @@ jobs:
             exit 1
           fi
           echo "No machine-specific paths found."
+      # Test runs make new images every time and git keeps each one forever.
+      # .gitignore covers the folder; this catches a forced add.
+      - name: Reject test evidence in git
+        run: |
+          if git ls-files -- docs/qa/evidence | grep .; then
+            echo "::error::Screenshots and logs of test runs do not belong in git. Put a few in the pull request description."
+            exit 1
+          fi
 
   analyze:
     name: Analyze (all packages)

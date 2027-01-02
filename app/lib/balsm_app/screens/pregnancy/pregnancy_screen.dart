@@ -485,9 +485,13 @@ class _VisitSheetState extends ConsumerState<_VisitSheet> {
   Future<void> _save(NextVisit? visit) async {
     if (_saving) return;
     setState(() => _saving = true);
-    final r = await ref
-        .read(pregnancyRecordsUseCaseProvider)
-        .setNextVisit(widget.pregnancy.id, visit, motherId: widget.pregnancy.motherId, now: DateTime.now());
+    final r = await ref.read(pregnancyRecordsUseCaseProvider).setNextVisit(
+          widget.pregnancy.id,
+          visit,
+          motherId: widget.pregnancy.motherId,
+          now: DateTime.now(),
+          since: widget.pregnancy.nextVisit,
+        );
     if (!mounted) return;
     setState(() => _saving = false);
     r.isSuccess ? Navigator.pop(context) : _failed(context);

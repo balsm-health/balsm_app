@@ -1,0 +1,60 @@
+appId: app.balsm.health
+# From the one-time "Keep a safe copy of your health records" ask: Turn on
+# backup -> Where (Google Drive, the Android default) -> Google account
+# chooser -> backup password. DRIVE_ACCOUNT is a regex for the Google account
+# already on the phone (never add/remove accounts). The account only holds the
+# Drive appData backup; it is not signed in to the Balsm server.
+env:
+  DRIVE_ACCOUNT: ".*@balsm\\.health"
+  BACKUP_PASSWORD: "BackupPw2026x"
+---
+- extendedWaitUntil:
+    visible:
+      id: "backup.consentTurnOn"
+    timeout: 15000
+- tapOn:
+    id: "backup.consentTurnOn"
+- extendedWaitUntil:
+    visible:
+      id: "backup.whereContinue"
+    timeout: 10000
+- tapOn:
+    id: "backup.whereContinue"
+# Google's account chooser opens a moment after Continue, and not at all
+# when Drive access is already granted to this install, so wait for whichever
+# screen comes first and treat every Google step as optional.
+- extendedWaitUntil:
+    visible: "Choose an account|Choose a backup password|Allow"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "Choose an account"
+    commands:
+      - tapOn: ${DRIVE_ACCOUNT}
+# drive.appdata consent appears only the first time this account grants it.
+- extendedWaitUntil:
+    visible: "Choose a backup password|Allow"
+    timeout: 30000
+    optional: true
+- runFlow:
+    when:
+      visible: "Allow"
+    commands:
+      - tapOn: "Allow"
+- extendedWaitUntil:
+    visible:
+      id: "backup.password"
+    timeout: 30000
+- tapOn:
+    id: "backup.password"
+- inputText: ${BACKUP_PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: "backup.passwordConfirm"
+- inputText: ${BACKUP_PASSWORD}
+- hideKeyboard
+# Save stays off until "I've saved my password somewhere safe" is ticked.
+- tapOn:
+    id: "backup.passwordSaved"
+- tapOn:
+    id: "backup.passwordSave"

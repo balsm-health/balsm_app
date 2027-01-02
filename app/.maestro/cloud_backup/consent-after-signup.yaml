@@ -1,0 +1,11 @@
+appId: app.balsm.health
+# Fresh install -> device-only account -> the one-time backup question must
+# appear (it once went missing in ~2 of 14 installs). Run after
+# `run.sh reinstall`; repeat to check it is deterministic.
+---
+- runFlow: _setup_device_account.yaml
+- extendedWaitUntil:
+    visible:
+      id: "backup.consentTurnOn"
+    timeout: 20000
+- takeScreenshot: consent-shown

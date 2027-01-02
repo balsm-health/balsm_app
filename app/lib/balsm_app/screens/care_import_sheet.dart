@@ -9,6 +9,7 @@ import 'package:profile/profile.dart';
 
 import '../app_state.dart';
 import '../kit.dart';
+import '../own_sync/ui/own_sync_texts.dart';
 import 'care_import_draft.dart';
 import 'care_team_screen.dart';
 
@@ -173,7 +174,7 @@ class _CareImportSheetState extends ConsumerState<CareImportSheet> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      picker.isAvailable ? c.care_import_note(s.gender) : c.care_import_unavailable,
+                      picker.isAvailable ? s.careImportText : c.care_import_unavailable,
                       style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5),
                     ),
                     const SizedBox(height: 14),

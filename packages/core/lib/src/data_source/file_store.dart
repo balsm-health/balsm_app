@@ -20,6 +20,10 @@ import 'storage_exceptions.dart';
 /// PHI rule: implementations MUST encrypt at rest (the DB is SQLCipher-
 /// protected; loose plaintext files would break the on-device story).
 abstract class UserFileStore {
+  /// Every file in the vault, across all owners. [VaultFile.fileName] is the
+  /// name passed to [save] (no storage suffix); [VaultFile.path] is what to read it by.
+  Future<List<VaultFile>> listAll();
+
   /// Writes [bytes] under the user's partition and returns the RELATIVE
   /// path to persist in metadata. [fileName] should already be unique
   /// (e.g. `<recordId>.pdf`).
@@ -28,6 +32,10 @@ abstract class UserFileStore {
   /// Reads a blob previously written by [save]; null when absent.
   /// A present-but-undecryptable file throws [StorageDecodeException].
   Future<Uint8List?> read(String path, {UserId? scope});
+
+  /// How long the content is, without reading it into memory; null when
+  /// absent.
+  Future<int?> sizeOf(String path, {UserId? scope});
 
   Future<bool> exists(String path, {UserId? scope});
 
@@ -54,4 +62,15 @@ abstract class UserFileStore {
   /// Removes every file owned by [owner] and whatever decrypts them (an
   /// offline account's data discarded). Idempotent.
   Future<void> deleteOwnerFiles({required String owner});
+}
+
+/// One file in the vault: who owns it and the name it was saved under.
+class VaultFile {
+  const VaultFile({required this.owner, required this.fileName, required this.path});
+
+  final String owner;
+  final String fileName;
+
+  /// The exact path [UserFileStore.read] accepts for this file.
+  final String path;
 }

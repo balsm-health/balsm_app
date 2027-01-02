@@ -27,32 +27,38 @@ abstract final class Typo {
   /// Design `--font-mono` — numerics, IDs, batch codes.
   static const _familyMono = 'IBM Plex Mono';
 
+  /// For letters a face does not have: an Arabic name in an English screen or
+  /// next to a number would otherwise be drawn in the phone's own font.
+  static const List<String> _fallback = [_familyArabic, _familyBody];
+
   /// The display family for [ar] with nothing else set: the base for a custom heading style.
-  static TextStyle displayFace(bool ar) => TextStyle(fontFamily: ar ? _familyArabic : _familyDisplay);
+  static TextStyle displayFace(bool ar) =>
+      TextStyle(fontFamily: ar ? _familyArabic : _familyDisplay, fontFamilyFallback: _fallback);
 
   /// The body family for [ar] with nothing else set: the base for a custom text style.
-  static TextStyle bodyFace(bool ar) => TextStyle(fontFamily: ar ? _familyArabic : _familyBody);
-  static TextStyle mono() => const TextStyle(fontFamily: _familyMono);
+  static TextStyle bodyFace(bool ar) =>
+      TextStyle(fontFamily: ar ? _familyArabic : _familyBody, fontFamilyFallback: _fallback);
+  static TextStyle mono() => const TextStyle(fontFamily: _familyMono, fontFamilyFallback: _fallback);
 
   static TextStyle display({bool ar = false}) => displayFace(ar).copyWith(
         fontWeight: FontWeight.w800,
         fontSize: FontSizes.display,
         height: 1.1,
-        letterSpacing: -0.64,
+        letterSpacing: ar ? 0 : -0.64,
         color: AppColors.textPrimary,
       );
   static TextStyle title({bool ar = false}) => displayFace(ar).copyWith(
         fontWeight: FontWeight.w700,
         fontSize: FontSizes.title,
         height: 1.18,
-        letterSpacing: -0.4,
+        letterSpacing: ar ? 0 : -0.4,
         color: AppColors.textPrimary,
       );
   static TextStyle heading({bool ar = false}) => displayFace(ar).copyWith(
         fontWeight: FontWeight.w700,
         fontSize: FontSizes.heading,
         height: 1.25,
-        letterSpacing: -0.21,
+        letterSpacing: ar ? 0 : -0.21,
         color: AppColors.textPrimary,
       );
   static TextStyle subhead({bool ar = false}) => displayFace(ar)

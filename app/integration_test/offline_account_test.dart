@@ -91,6 +91,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'either_finder.dart';
+
 const _email = 'offline.e2e@example.com';
 const _password = 'offline-e2e-pass';
 const _medName = 'Test med';
@@ -182,13 +184,9 @@ class _RecordingAdapter implements dio.HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-/// Matches when either finder does.
-Finder _either(Finder a, Finder b) =>
-    find.byElementPredicate((e) => a.evaluate().contains(e) || b.evaluate().contains(e));
-
 /// The Welcome screen: today's, with "Use on this device only" on it, or the
 /// older one that opened on "Get started".
-Finder _welcome() => _either(find.text(_en.onboarding.w_device), find.text('Get started'));
+Finder _welcome() => either(find.text(_en.onboarding.w_device), find.text('Get started'));
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -202,6 +200,16 @@ void main() {
 
   const storage = SecureStorageWrapper.storage;
 
+  /// What the patient can read right now, for a timeout's message.
+  String visibleTexts() => find
+      .byType(Text)
+      .evaluate()
+      .map((e) => (e.widget as Text).data ?? (e.widget as Text).textSpan?.toPlainText() ?? '')
+      .where((t) => t.trim().isNotEmpty)
+      .toSet()
+      .take(40)
+      .join(' | ');
+
   /// Pumps frame by frame until [finder] matches (pumpAndSettle can't be used:
   /// the shell has looping animations and countdown timers).
   Future<void> pumpUntil(WidgetTester tester, Finder finder, {Duration timeout = const Duration(seconds: 30)}) async {
@@ -210,7 +218,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       if (finder.evaluate().isNotEmpty) return;
     }
-    throw TestFailure('Timed out waiting for $finder');
+    throw TestFailure('Timed out waiting for $finder\nOn screen: ${visibleTexts()}');
   }
 
   /// Same, for an async condition (keychain / database state).
@@ -265,7 +273,7 @@ void main() {
     await app.bootstrap(
       extraOverrides: [
         ...e2eApiOverrides(auth: auth),
-        // No device location: Home's "Nearby" would otherwise raise the iOS
+        // No device location: opening Nearby would otherwise raise the iOS
         // location prompt, a native alert the test cannot answer.
         deviceLocationProvider.overrideWith((ref) async => (position: null, issue: DeviceLocationIssue.denied)),
       ],
@@ -304,8 +312,8 @@ void main() {
     final skip = find.text(t.walkthrough.wt_skip);
     final device = find.text(t.onboarding.w_device);
     final start = find.text(t.walkthrough.wt_start);
-    final welcome = _either(device, start);
-    await pumpUntil(tester, _either(skip.hitTestable(), welcome));
+    final welcome = either(device, start);
+    await pumpUntil(tester, either(skip.hitTestable(), welcome));
     if (skip.hitTestable().evaluate().isNotEmpty) {
       await tapWhenReady(tester, skip.hitTestable());
       await pumpUntil(tester, welcome);
@@ -340,7 +348,7 @@ void main() {
   /// Waits for the signed-in shell, accepting the disclosure gate on the way
   /// if this account has not accepted it on this phone yet.
   Future<void> enterAppAcceptingDisclosure(WidgetTester tester) async {
-    await pumpUntil(tester, _either(find.text('Meds'), find.text('I agree & continue')));
+    await pumpUntil(tester, either(find.text('Meds'), find.text('I agree & continue')));
     if (find.text('I agree & continue').evaluate().isNotEmpty) {
       await acceptDisclosure(tester);
     }
@@ -360,8 +368,8 @@ void main() {
 
   Future<void> addMedication(WidgetTester tester) async {
     await tapWhenReady(tester, find.text('Meds'));
-    await pumpUntil(tester, find.bySemanticsLabel('Add'));
-    await tapWhenReady(tester, find.bySemanticsLabel('Add'));
+    await pumpUntil(tester, find.bySemanticsLabel(_en.meds.med_add_title));
+    await tapWhenReady(tester, find.bySemanticsLabel(_en.meds.med_add_title));
     await pumpUntil(tester, find.widgetWithText(TextField, 'Medication name'));
     await tester.enterText(find.widgetWithText(TextField, 'Medication name'), _medName);
     FocusManager.instance.primaryFocus?.unfocus();
@@ -903,7 +911,7 @@ void main() {
 
     await shutDown(tester);
     await launch(tester, auth);
-    await pumpUntil(tester, _either(find.text('Meds').hitTestable(), find.text('Unlock Balsm')));
+    await pumpUntil(tester, either(find.text('Meds').hitTestable(), find.text('Unlock Balsm')));
     check(find.text('Unlock Balsm').evaluate().isEmpty, 'relaunch after retry asks to Unlock');
 
     await shutDown(tester);
@@ -936,13 +944,13 @@ void main() {
     // A device-only account is removed from the phone here. (Its Sign out
     // only locks the app, #122.)
     await tester.scrollUntilVisible(
-      find.text('Remove this account from this phone'),
+      find.text(_en.auth.remove_device_account),
       200,
       scrollable: find.byType(Scrollable).first,
     );
     await settle(tester, 2);
-    await tapWhenReady(tester, find.text('Remove this account from this phone'));
-    await pumpUntil(tester, find.text('Remove this account and its data?'));
+    await tapWhenReady(tester, find.text(_en.auth.remove_device_account));
+    await pumpUntil(tester, find.text(_en.auth.remove_device_confirm_title));
     await tapWhenReady(tester, find.text('Remove'));
     await pumpUntil(tester, _welcome());
 
@@ -989,7 +997,7 @@ void main() {
     // A relaunch reaches the app, not Unlock.
     await shutDown(tester);
     await launch(tester, auth);
-    await pumpUntil(tester, _either(find.text('Meds').hitTestable(), find.text('Unlock Balsm')));
+    await pumpUntil(tester, either(find.text('Meds').hitTestable(), find.text('Unlock Balsm')));
     expect(find.text('Unlock Balsm'), findsNothing);
     expect(_welcome(), findsNothing);
 
@@ -1033,17 +1041,17 @@ void main() {
     await tapWhenReady(tester, find.text('Forgot password? Start over'));
     await pumpUntil(tester, find.text(_en.auth.unlock_forgot_confirm_body));
     await tapWhenReady(tester, find.text('Remove'));
-    await pumpUntil(tester, find.text('Remove this account and its data?'));
+    await pumpUntil(tester, find.text(_en.auth.remove_device_confirm_title));
     await tapWhenReady(tester, find.text('Cancel'));
     await settle(tester, 5);
-    expect(find.text('Remove this account and its data?'), findsNothing);
+    expect(find.text(_en.auth.remove_device_confirm_title), findsNothing);
     await expectIntact();
 
     // Confirm both.
     await tapWhenReady(tester, find.text('Forgot password? Start over'));
     await pumpUntil(tester, find.text(_en.auth.unlock_forgot_confirm_body));
     await tapWhenReady(tester, find.text('Remove'));
-    await pumpUntil(tester, find.text('Remove this account and its data?'));
+    await pumpUntil(tester, find.text(_en.auth.remove_device_confirm_title));
     await tapWhenReady(tester, find.text('Remove'));
     await pumpUntil(tester, _welcome());
 
@@ -1090,7 +1098,7 @@ void main() {
     expect(await mode(), AccountMode.deviceOnly);
 
     await launch(tester, auth);
-    await pumpUntil(tester, _either(find.text('Skip').hitTestable(), _welcome()));
+    await pumpUntil(tester, either(find.text('Skip').hitTestable(), _welcome()));
     expect(find.text('Unlock Balsm'), findsNothing);
 
     expect(await key('balsm.user_id'), isNull);
@@ -1104,7 +1112,7 @@ void main() {
   });
 
   // ── 13 ────────────────────────────────────────────────────────────────────
-  testWidgets('13. device-only gate: QR share → Go online sheet; care team opens; Storage shows the cloud rows',
+  testWidgets('13. device-only gate: QR share → Go online sheet; care team opens; Storage shows this device only',
       (tester) async {
     final auth = _GoOnlineAuthApi(_Outcome.adopt);
     await wipeDevice(tester);
@@ -1134,21 +1142,14 @@ void main() {
     Navigator.of(tester.element(find.byType(CareTeamScreen))).pop();
     await settle(tester);
 
-    // Storage & sync: iCloud / Google Drive "Coming soon", Balsm Cloud "Go online".
+    // Storage with cloud backup switched off (its default): only what is on
+    // this device, and no cloud to connect.
     await tester.scrollUntilVisible(find.text('Storage & cloud'), -200, scrollable: find.byType(Scrollable).first);
     await settle(tester, 2);
     await tapWhenReady(tester, find.text('Storage & cloud'));
-    await pumpUntil(tester, find.text('Balsm Cloud'));
+    await pumpUntil(tester, find.text(_en.storage.store_intro).hitTestable());
     await settle(tester, 5);
-    Finder rowOf(String label) => find.ancestor(of: find.text(label), matching: find.byType(Row)).first;
-    for (final label in ['iCloud', 'Google Drive']) {
-      expect(find.descendant(of: rowOf(label), matching: find.text('Coming soon')), findsOneWidget, reason: label);
-    }
-    expect(find.descendant(of: rowOf('Balsm Cloud'), matching: find.text('Go online')), findsOneWidget);
-    await tester.ensureVisible(find.text('Balsm Cloud'));
-    await settle(tester, 2);
-    await tapWhenReady(tester, find.text('Balsm Cloud'));
-    await pumpUntil(tester, find.text('Send code'));
+    expect(find.text(_en.storage.store_accounts), findsNothing);
 
     await shutDown(tester);
   });

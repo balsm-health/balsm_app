@@ -3,6 +3,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show Notifier;
 import 'package:flutter_riverpod/legacy.dart';
+import 'backup/app_backup_prefs.dart';
 import 'care/care_entity.dart';
 import 'prefs.dart';
 import 'routes.dart';
@@ -56,10 +57,19 @@ class PatientAppState extends ChangeNotifier {
   /// Binds the loaded flags, and rebuilds the app when one changes — a flag
   /// flipped remotely takes effect on screen without a restart.
   void attachFlags(FeatureFlags f) {
-    flags.removeListener(notifyListeners);
-    flags = f..addListener(notifyListeners);
+    flags.removeListener(_onFlagsChanged);
+    flags = f..addListener(_onFlagsChanged);
+    _onFlagsChanged();
+  }
+
+  void _onFlagsChanged() {
+    backup.flagsChanged();
     notifyListeners();
   }
+
+  /// The patient's cloud-backup choices (on/off, target, password). Shared
+  /// with the backup screens through `backupPrefsProvider`.
+  late final AppBackupPrefs backup = AppBackupPrefs(flags: () => flags)..addListener(notifyListeners);
 
   /// The patient's choice to mirror the care team to Balsm Cloud (on by
   /// default). Persisted in prefs, which is what the sync service reads.
@@ -154,6 +164,7 @@ class PatientAppState extends ChangeNotifier {
   }) async {
     final s = PatientAppState().._prefs = prefs;
     try {
+      await s.backup.load(prefs);
       // `prefs.lang()` already resolves saved choice, then device language, then
       // Arabic; the fallback here only covers a value that cannot be parsed.
       s
@@ -165,7 +176,8 @@ class PatientAppState extends ChangeNotifier {
         // write, which pinned existing installs to a stale accent and silently
         // overrode the design. Restore this read only alongside a real picker.
         // Persisted as the bare ISO code; malformed values fall back to home.
-        ..country = CountryCode.tryFromCode(await prefs.country()) ?? kHomeCountry;
+        ..country = CountryCode.tryFromCode(await prefs.country()) ?? kHomeCountry
+        .._hasUnsavedLang = await prefs.hasUnsavedLang();
       // Cloud backup is disabled (see storage_sheet): only `local` is a real
       // target, so a target persisted before that change must not keep
       // claiming the record is backed up to a cloud that never received it.
@@ -209,9 +221,16 @@ class PatientAppState extends ChangeNotifier {
   bool get rtl => lang.isRtl;
   TextDirection get dir => rtl ? TextDirection.rtl : TextDirection.ltr;
 
+  /// An amount, a time or a reading, kept in one piece in an Arabic line.
+  String isolate(String text) => isolated(text, dir);
+
   /// Stringly-typed lookup — keep only for keys computed at runtime
   /// (e.g. `t(rows[i].key)`). For static keys prefer [strings].
   String t(String key) => tr(key, lang.value);
+
+  /// Why an edit was not saved: what was edited is gone by now, or [orElse].
+  String saveFailed(AppFailure? failure, {required String orElse}) =>
+      failure is NotFoundFailure ? strings.common.deleted_meanwhile : orElse;
 
   /// Locale-aware, compile-time-checked message bundle:
   /// `s.strings.meds.med_snooze15` fails to compile on a typo, whereas
@@ -235,6 +254,17 @@ class PatientAppState extends ChangeNotifier {
     lang = l;
     _save();
     notifyListeners();
+  }
+
+  /// Whether the language was chosen and no account has it yet
+  /// (`AccountSettingsKeeper`). Outlives a restart.
+  bool get hasUnsavedLang => _hasUnsavedLang;
+  bool _hasUnsavedLang = false;
+  set hasUnsavedLang(bool value) {
+    if (value == _hasUnsavedLang) return;
+    _hasUnsavedLang = value;
+    final p = _prefs;
+    if (p != null) unawaited(p.setHasUnsavedLang(value));
   }
 
   void setAccent(Accent a) {

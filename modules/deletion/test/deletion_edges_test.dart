@@ -15,6 +15,9 @@ import 'support/fake_deletion_api.dart';
 /// events, and the flow's less-travelled answers.
 const _offline = ApiException(code: 'network_error', isOffline: true);
 
+/// Every call here fails, so the backup is never told anything.
+class _NoBackup extends Fake implements BackupErasurePort {}
+
 void main() {
   const m = Messages();
 
@@ -58,7 +61,7 @@ void main() {
   group('use cases', () {
     test('cancelling maps each error', () async {
       Future<AppFailure> failureFor(ApiException e) async =>
-          (await CancelDeletionUseCase(FakeDeletion()..cancelError = e, EventBus())()).error;
+          (await CancelDeletionUseCase(FakeDeletion()..cancelError = e, EventBus(), _NoBackup(), () => null)()).error;
 
       expect(await failureFor(_offline), isA<OfflineFailure>());
       expect(await failureFor(httpError(401)), isA<UnauthorizedFailure>());
@@ -75,9 +78,9 @@ void main() {
     test('status, resend and cancel-pending report their failures', () async {
       final api = FakeDeletion(statusError: httpError(404), resendError: httpError(429));
 
-      expect((await LoadDeletionStatusUseCase(api)()).error, isA<NotFoundFailure>());
+      expect((await LoadDeletionStatusUseCase(api, _NoBackup(), () => null)()).error, isA<NotFoundFailure>());
       api.statusError = httpError(500);
-      expect((await LoadDeletionStatusUseCase(api)()).error, isA<NetworkFailure>());
+      expect((await LoadDeletionStatusUseCase(api, _NoBackup(), () => null)()).error, isA<NetworkFailure>());
       expect((await ResendDeletionEmailUseCase(api)() as ResendRateLimited).retryAfter, isNull);
       api.resendError = httpError(404);
       expect(await ResendDeletionEmailUseCase(api)(), isA<ResendNothingPending>());

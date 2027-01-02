@@ -126,9 +126,11 @@ mixin DeleteKit<W extends StatefulWidget, K> on State<W> {
               children: [
                 const Icon(LucideIcons.pencil, size: 18, color: AppColors.textPrimary),
                 const SizedBox(width: 10),
-                Text(
-                  editLabel,
-                  style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                Flexible(
+                  child: Text(
+                    editLabel,
+                    style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                  ),
                 ),
               ],
             ),
@@ -141,9 +143,11 @@ mixin DeleteKit<W extends StatefulWidget, K> on State<W> {
             children: [
               const Icon(LucideIcons.trash2, size: 18, color: AppColors.danger),
               const SizedBox(width: 10),
-              Text(
-                deleteLabel ?? s.strings.common.del,
-                style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.danger),
+              Flexible(
+                child: Text(
+                  deleteLabel ?? s.strings.common.del,
+                  style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.danger),
+                ),
               ),
             ],
           ),
@@ -492,7 +496,8 @@ class ConfirmDeleteDialog extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadii.xl)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 340),
-        child: Padding(
+        // Large text can make it higher than the screen.
+        child: SingleChildScrollView(
           padding: const EdgeInsetsDirectional.fromSTEB(20, 22, 20, 18),
           child: Column(
             mainAxisSize: MainAxisSize.min,

@@ -1,5 +1,4 @@
 import 'package:account/account.dart';
-import 'package:account/src/presentation/screens/backup_settings_screen.dart';
 import 'package:core/core.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,10 +9,42 @@ import 'package:mocktail/mocktail.dart';
 
 class _Backup extends Mock implements BackupService {}
 
+class _Engine extends Mock implements RestoreEngine {}
+
+/// Backup on, to Google Drive, with a password: the hub with every section.
+class _Prefs extends BackupPrefs {
+  @override
+  bool get featureOn => true;
+  @override
+  bool get enabled => true;
+  @override
+  BackupTarget get target => BackupTarget.drive;
+  @override
+  bool get passwordSet => true;
+  @override
+  bool get cellular => false;
+  @override
+  bool get passwordBannerDismissed => false;
+  @override
+  bool get hasKeptBackup => false;
+  @override
+  Future<void> setEnabled(bool value) async {}
+  @override
+  Future<void> setTarget(BackupTarget value) async {}
+  @override
+  Future<void> setCellular(bool value) async {}
+  @override
+  Future<void> setPasswordSet(bool value) async {}
+  @override
+  Future<void> dismissPasswordBanner() async {}
+}
+
 /// Screen-reader checks for the account settings screens: Flutter's four
 /// guidelines, and that each row reads as one button with its value.
 /// The account here is invented ("jane_doe").
 void main() {
+  setUpAll(() => registerFallbackValue(BackupTarget.drive));
+
   setUp(() {
     FlavorConfig.init(
       brand: AppBrand.balsm,
@@ -68,7 +99,25 @@ void main() {
 
   testWidgets('backup settings', (tester) async {
     final handle = tester.ensureSemantics();
-    await pump(tester, const BackupSettingsScreen(), overrides: [backupServiceProvider.overrideWithValue(_Backup())]);
+    final backup = _Backup();
+    when(backup.passwordRequired).thenAnswer((_) async => true);
+    when(backup.isPaused).thenAnswer((_) async => false);
+    when(backup.lastBackupBytes).thenAnswer((_) async => null);
+    when(backup.quota).thenAnswer((_) async => null);
+    when(backup.keySyncs).thenAnswer((_) async => true);
+    when(backup.recoveryKeyStatus).thenAnswer((_) async => (set: true, savedAt: null));
+    when(backup.lastHealthCheck).thenAnswer((_) async => null);
+    final engine = _Engine();
+    when(engine.incompleteRestore).thenAnswer((_) async => null);
+    await pump(
+      tester,
+      const BackupSettingsScreen(),
+      overrides: [
+        backupPrefsProvider.overrideWith((_) => _Prefs()),
+        backupServiceProvider.overrideWithValue(backup),
+        restoreEngineProvider.overrideWithValue(engine),
+      ],
+    );
     await expectAccessible(tester);
     handle.dispose();
   });

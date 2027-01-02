@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
 import '../kit.dart';
+import '../own_sync/ui/own_sync_texts.dart';
 import '../tokens.dart';
 import '../widgets/balsm_mark.dart';
 import 'feedback_sheet.dart';
@@ -106,8 +107,7 @@ class _EcosystemSheetState extends State<_EcosystemSheet> {
   }
 
   Future<void> _shareApp() async {
-    final e = AppScope.of(context).strings.ecosystem;
-    final text = '${e.eco_share_text} $_kDownloadUrl';
+    final text = '${AppScope.of(context).shareText} $_kDownloadUrl';
     final result = await SharePlus.instance.share(ShareParams(text: text, subject: 'Balsm'));
     if (result.status == ShareResultStatus.unavailable) {
       await Clipboard.setData(ClipboardData(text: text));
@@ -338,8 +338,11 @@ class _PartRow extends StatelessWidget {
                             BoxDecoration(color: AppColors.ink50, borderRadius: BorderRadius.circular(AppRadii.pill)),
                         child: Text(
                           s.strings.common.roadmap,
-                          style: Typo.metaOf(context, ar: s.rtl)
-                              .copyWith(fontSize: FontSizes.eyebrow, fontWeight: FontWeight.w700, letterSpacing: 0.4),
+                          style: Typo.metaOf(context, ar: s.rtl).copyWith(
+                            fontSize: FontSizes.eyebrow,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: s.rtl ? 0 : 0.4,
+                          ),
                         ),
                       ),
                   ],

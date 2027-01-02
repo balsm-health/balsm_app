@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:core/own_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +7,7 @@ import 'package:vaccinations/vaccinations.dart';
 
 import '../../app_state.dart';
 import '../../kit.dart';
+import '../../own_sync/ui/own_sync_deletion.dart';
 import 'family_kit.dart';
 import 'health_log_form.dart';
 import 'profile_bar.dart';
@@ -367,11 +369,14 @@ class _AddVaccinationScreenState extends ConsumerState<AddVaccinationScreen> {
             nextDueOn: draft.next,
             now: DateTime.now(),
             profileId: widget.id,
+            since: editing,
           );
     if (!mounted) return;
     setState(() => _saving = false);
     if (result.isFailure) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.strings.family.save_failed(s.gender))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(s.saveFailed(result.error, orElse: s.strings.family.save_failed(s.gender)))),
+      );
       return;
     }
     Navigator.pop(context);
@@ -379,7 +384,12 @@ class _AddVaccinationScreenState extends ConsumerState<AddVaccinationScreen> {
 
   Future<void> _delete(VaccinationRecord record) async {
     final v = s.strings.vacc;
-    final yes = await showFamilyConfirmSheet(context, name: 'vaccinations/delete', title: v.delete_t, body: v.delete_b);
+    final yes = await showFamilyConfirmSheet(
+      context,
+      name: 'vaccinations/delete',
+      title: v.delete_t,
+      body: [v.delete_b, ref.alsoDeletedBySync(s, SyncKind.medical, widget.id)].nonNulls.join(' '),
+    );
     if (!yes || !mounted) return;
     setState(() => _saving = true);
     final result = await ref.read(deleteVaccinationUseCaseProvider)(record.id, profileId: widget.id);

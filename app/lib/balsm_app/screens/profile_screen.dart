@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:auth/auth.dart';
 import 'package:core/core.dart';
 import 'package:deletion/deletion.dart';
@@ -13,10 +14,13 @@ import '../app_state.dart';
 import '../dev/shake_to_dev_config.dart';
 import '../flags.dart';
 import '../kit.dart';
+import '../own_sync/own_sync_controller.dart';
+import '../own_sync/ui/own_sync_words.dart';
 import '../responsive.dart';
 import '../routes.dart';
 import '../shell.dart';
 import '../widgets/badges.dart';
+import '../widgets/storage_glance_row.dart';
 import 'care_team_screen.dart';
 import 'ecosystem_sheet.dart';
 import 'feedback_sheet.dart';
@@ -39,8 +43,9 @@ class ProfileScreen extends ConsumerWidget {
     final summary = account.value;
     final displayName = (summary?.displayName ?? '').trim();
     final curLang = s.lang;
-    // Reflects the active backup target (StorageTarget).
-    final stCfg = storageCfg(s.storageProvider);
+    // The clouds with a backup or sync, else this device.
+    final clouds = s.ownClouds(ref.watch(ownSyncProvider));
+    final stCfg = storageCfg(clouds.firstOrNull ?? s.storageProvider);
     // Design order (home.jsx ProfileScreen): personal → conditions → care →
     // emergency → notif → privacy → feedback → ecosystem → help. Governance
     // (sessions / status / deletion) stays in its own card below.
@@ -188,15 +193,24 @@ class ProfileScreen extends ConsumerWidget {
           // Storage — opens the backup/sync sheet (connect iCloud / Google Drive).
           _ListCard(
             children: [
-              _ListRow(
-                icon: stCfg.icon,
-                label: s.strings.storage.storage,
-                iconBg: stCfg.bg,
-                iconFg: stCfg.color,
-                trailingWidget: Pill(s.storageProvider.label(s.strings.storage), dot: false, ar: s.rtl),
-                first: true,
-                onTap: () => showStorageSync(context),
-              ),
+              if (s.backup.featureOn)
+                StorageGlanceRow(onTap: () => openStorageAndSync(context))
+              else
+                _ListRow(
+                  icon: stCfg.icon,
+                  label: s.strings.storage.storage,
+                  iconBg: stCfg.bg,
+                  iconFg: stCfg.color,
+                  trailingWidget: Pill(
+                    clouds.length > 1
+                        ? s.strings.own_sync.clouds(clouds.length)
+                        : (clouds.firstOrNull ?? s.storageProvider).label(s.strings.storage),
+                    dot: false,
+                    ar: s.rtl,
+                  ),
+                  first: true,
+                  onTap: () => openStorageAndSync(context),
+                ),
               // Device-only accounts: the way to a server account (Balsm Cloud,
               // sharing). Same row widget as Storage, directly beneath it.
               if (s.accountMode == AccountMode.deviceOnly)
@@ -322,8 +336,11 @@ class ProfileScreen extends ConsumerWidget {
                 ar: s.rtl,
                 color: AppColors.danger,
                 onTap: () async {
-                  if (!await confirmRemoveDeviceAccount(context, s)) return;
-                  if (!await removeDeviceAccount(ref, s) && context.mounted) {
+                  if (!await confirmRemoveDeviceAccount(context, s) || !context.mounted) return;
+                  final deletesSynced = await askAboutSyncedCopy(context, ref, s);
+                  if (deletesSynced == null || !context.mounted) return;
+                  if (!await guardRemovalWithBackup(context, ref)) return;
+                  if (!await removeDeviceAccount(ref, s, deletesSyncedCopy: deletesSynced) && context.mounted) {
                     ScaffoldMessenger.maybeOf(context)
                         ?.showSnackBar(SnackBar(content: Text(s.strings.offline.merge_failed(s.gender))));
                   }

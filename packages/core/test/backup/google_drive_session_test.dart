@@ -9,10 +9,9 @@ import 'package:google_sign_in_platform_interface/google_sign_in_platform_interf
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-/// The default Drive client factory, over a fake Google platform.
+/// The app's own Drive client ([driveAppDataClient]), over a fake Google platform.
 class _Google extends GoogleSignInPlatform {
   final inits = <InitParameters>[];
-  bool signedIn = true;
   String? token = 'test-access';
   bool refuses = false;
 
@@ -23,12 +22,10 @@ class _Google extends GoogleSignInPlatform {
   Future<AuthenticationResults?> attemptLightweightAuthentication(
     AttemptLightweightAuthenticationParameters params,
   ) async =>
-      signedIn
-          ? const AuthenticationResults(
-              user: GoogleSignInUserData(email: 'user@example.com', id: '1'),
-              authenticationTokens: AuthenticationTokenData(idToken: null),
-            )
-          : null;
+      const AuthenticationResults(
+        user: GoogleSignInUserData(email: 'user@example.com', id: '1'),
+        authenticationTokens: AuthenticationTokenData(idToken: null),
+      );
 
   @override
   Future<ClientAuthorizationTokenData?> clientAuthorizationTokensForScopes(
@@ -71,16 +68,14 @@ void main() {
   tearDownAll(() => debugDefaultTargetPlatformOverride = null);
   setUp(() {
     google
-      ..signedIn = true
       ..token = 'test-access'
       ..refuses = false;
   });
 
   test('sends the Google token with each Drive request, initialising once with the flavor ids', () async {
     final sent = <http.BaseRequest>[];
-    final adapter = DriveBackupAdapter();
     final found = await http.runWithClient(
-      () => adapter.hasBackup('k.aes'),
+      () => DriveBackupStore(clientFactory: driveAppDataClient).get('k'),
       () => MockClient((request) async {
         sent.add(request);
         return http.Response(jsonEncode({'files': <Object>[]}), 200, headers: {'content-type': 'application/json'});
@@ -88,21 +83,18 @@ void main() {
     );
     await GoogleSignInGate.ensureInitialized();
 
-    expect(found, isFalse);
+    expect(found, isNull);
     expect(sent.single.headers['Authorization'], 'Bearer test-access');
     expect(google.inits.map((p) => (p.serverClientId, p.clientId)), [('server-id', 'ios-id')]);
   });
 
-  test('no signed-in account means no session', () async {
-    google.signedIn = false;
-    await expectLater(DriveBackupAdapter().download('k'), throwsA(isA<BackupUnavailableException>()));
+  test('no granted scope means no session', () async {
+    google.token = null;
+    expect(await driveAppDataClient(), isNull);
   });
 
-  test('no granted scope, or a refused prompt, means no session', () async {
-    google.token = null;
-    // authorizeScopes throws when the platform returns no tokens.
-    expect(await DriveBackupAdapter().hasBackup('k'), isFalse);
+  test('a refused prompt means no session', () async {
     google.refuses = true;
-    expect(await DriveBackupAdapter().hasBackup('k'), isFalse);
+    expect(await driveAppDataClient(), isNull);
   });
 }

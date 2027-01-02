@@ -1,5 +1,7 @@
 import 'package:drift/drift.dart';
 
+import '../own_sync/track/sync_schema.dart';
+
 /// Every table that has a column named [column], discovered from the schema
 /// rather than a hard-coded list, so a module that adds such a table later is
 /// covered without touching the helpers below.
@@ -19,7 +21,9 @@ Future<List<String>> ownedTables(GeneratedDatabase db) => tablesWithColumn(db, '
 /// Moves every locally-owned row from account [from] to account [to].
 ///
 /// Discovers tables by column (see [ownedTables]). One transaction: a crash
-/// leaves either every row on [from] or every row on [to].
+/// leaves either every row on [from] or every row on [to]. Own-cloud sync
+/// goes with the account; if [to] already syncs, [to]'s is kept. Everything
+/// is compared at the next run.
 Future<int> rekeyOwner(
   GeneratedDatabase db, {
   required String from,
@@ -27,7 +31,13 @@ Future<int> rekeyOwner(
   required bool dropOutbox,
 }) async {
   if (from == to) return 0;
-  return db.transaction(() => _rekeyRows(db, from: from, to: to, dropOutbox: dropOutbox));
+  return withoutSyncTracking(db, () async {
+    await keepOneOwnSync(db, from: from, to: to);
+    final changed = await _rekeyRows(db, from: from, to: to, dropOutbox: dropOutbox);
+    // Neither account's sync knows the other's rows, and none was recorded.
+    await rescanOwnSync(db, owner: to);
+    return changed;
+  });
 }
 
 /// Merges the offline account [from] into the existing account [to], which
@@ -42,9 +52,11 @@ Future<int> rekeyOwner(
 /// demoting [from]'s primary emergency contact if [to] already has one. Then every
 /// `user_id` row moves, dropping [from]'s outbox rows. All in one
 /// transaction; a second run finds nothing owned by [from] and does nothing.
+/// Own-cloud sync pauses until the patient has seen its choices again.
 Future<int> mergeOwner(GeneratedDatabase db, {required String from, required String to}) async {
   if (from == to) return 0;
-  return db.transaction(() async {
+  return withoutSyncTracking(db, () async {
+    await keepOneOwnSync(db, from: from, to: to);
     var changed = 0;
     final owned = await ownedTables(db);
     if (owned.contains('health_profile')) {
@@ -106,6 +118,71 @@ Future<int> mergeOwner(GeneratedDatabase db, {required String from, required Str
         }
       }
     }
+    changed += await _rekeyRows(db, from: from, to: to, dropOutbox: true);
+    await pauseOwnSync(db, owner: to);
+    return changed;
+  });
+}
+
+/// Moves account [from]'s rows into account [to] as a separate family
+/// profile: [from]'s own (self) profile becomes a dependent of [to], named
+/// [displayName] when it has no name of its own, and nothing is merged into
+/// [to]'s self profile. [from]'s other profiles move across whole, its
+/// profile selection is dropped (so [to] keeps looking at its own) and its
+/// outbox rows go. One transaction; a second run finds nothing owned by
+/// [from] and does nothing.
+Future<int> adoptOwnerAsDependent(
+  GeneratedDatabase db, {
+  required String from,
+  required String to,
+  required String displayName,
+}) async {
+  if (from == to) return 0;
+  return withoutSyncTracking(db, () async {
+    // The person's id in the synced copy was "self"; it is someone else now.
+    await endOwnSync(db, owner: from);
+    await rescanOwnSync(db, owner: to);
+    var changed = 0;
+    final owned = await ownedTables(db);
+    final vars = [Variable.withString(from)];
+    if (owned.contains('health_profile') && (await _columnsOf(db, 'health_profile')).contains('is_self')) {
+      // Rows still unanchored belong to the account holder (see
+      // `AppDatabase.runProfileAnchorBackfill`): anchor them to [from]'s self
+      // before it stops being a self, so none falls to [to]'s.
+      final anchored = await tablesWithColumn(db, 'health_profile_id');
+      for (final t in anchored.where(owned.contains)) {
+        changed += await db.customUpdate(
+          'UPDATE "$t" SET health_profile_id = (SELECT id FROM health_profile '
+          'WHERE user_id = ? AND is_self = 1 ORDER BY rowid LIMIT 1) '
+          'WHERE user_id = ? AND health_profile_id IS NULL',
+          variables: [Variable.withString(from), Variable.withString(from)],
+          updateKind: UpdateKind.update,
+        );
+      }
+      final cols = await _columnsOf(db, 'health_profile');
+      final kind = cols.contains('kind') ? ", kind = 'dependent'" : '';
+      final name = cols.contains('display_name') ? ", display_name = COALESCE(NULLIF(display_name, ''), ?)" : '';
+      changed += await db.customUpdate(
+        'UPDATE health_profile SET is_self = 0$kind$name WHERE user_id = ? AND is_self = 1',
+        variables: [if (name.isNotEmpty) Variable.withString(displayName), ...vars],
+        updateKind: UpdateKind.update,
+      );
+    }
+    if (owned.contains('active_profile')) {
+      changed += await db.customUpdate(
+        'DELETE FROM active_profile WHERE user_id = ?',
+        variables: vars,
+        updateKind: UpdateKind.delete,
+      );
+    }
+    // They describe [from]'s person, never [to]'s.
+    await Future.forEach(_accountTables.where(owned.contains), (table) async {
+      changed += await db.customUpdate(
+        'DELETE FROM $table WHERE user_id = ?',
+        variables: vars,
+        updateKind: UpdateKind.delete,
+      );
+    });
     return changed + await _rekeyRows(db, from: from, to: to, dropOutbox: true);
   });
 }
@@ -113,6 +190,30 @@ Future<int> mergeOwner(GeneratedDatabase db, {required String from, required Str
 /// `health_profile` columns that describe the person (not bookkeeping) and
 /// are kept from the offline profile on merge when the target's are NULL.
 const _profileHeadFields = ['blood_type', 'weight_kg', 'height_cm'];
+
+/// An account's own details and settings: one row per account in each.
+const _accountTables = ['account_details', 'account_settings'];
+
+/// [to] may have only one row: when it has its own, [from]'s fills the fields
+/// it left empty and goes.
+Future<int> _foldAccountRow(GeneratedDatabase db, String table, {required String from, required String to}) async {
+  final fields = (await _columnsOf(db, table)).difference({'user_id', 'updated_at'});
+  if (fields.isEmpty) return 0;
+  await db.customUpdate(
+    'UPDATE $table SET ${fields.map(
+          (c) => '"$c" = COALESCE(NULLIF("$c", \'\'), '
+              '(SELECT "$c" FROM $table WHERE user_id = ?))',
+        ).join(', ')} '
+    'WHERE user_id = ? AND EXISTS (SELECT 1 FROM $table WHERE user_id = ?)',
+    variables: [...fields.map((_) => from), to, from].map(Variable.withString).toList(),
+    updateKind: UpdateKind.update,
+  );
+  return db.customUpdate(
+    'DELETE FROM $table WHERE user_id = ? AND EXISTS (SELECT 1 FROM $table WHERE user_id = ?)',
+    variables: [Variable.withString(from), Variable.withString(to)],
+    updateKind: UpdateKind.delete,
+  );
+}
 
 Future<Set<String>> _columnsOf(GeneratedDatabase db, String table) async {
   final rows =
@@ -124,9 +225,10 @@ Future<Set<String>> _columnsOf(GeneratedDatabase db, String table) async {
 /// row, every row keyed to one of its health profiles, and — following
 /// foreign keys down — every row that depends on those (e.g. dose events
 /// under a medication), children before parents so a non-cascading foreign
-/// key never blocks the delete. One transaction; idempotent.
+/// key never blocks the delete. One transaction; idempotent. Own-cloud sync
+/// ends for [owner] on this phone; the copy in the cloud is not touched.
 Future<int> discardOwner(GeneratedDatabase db, {required String owner}) async {
-  return db.transaction(() async {
+  return withoutSyncTracking(db, () async {
     var changed = 0;
     final owned = await ownedTables(db);
     final vars = [Variable.withString(owner)];
@@ -155,6 +257,9 @@ Future<int> _rekeyRows(
   required bool dropOutbox,
 }) async {
   var changed = 0;
+  await Future.forEach(_accountTables, (table) async {
+    changed += await _foldAccountRow(db, table, from: from, to: to);
+  });
   for (final t in await ownedTables(db)) {
     if (dropOutbox && t == 'sync_outbox') {
       changed += await db.customUpdate(

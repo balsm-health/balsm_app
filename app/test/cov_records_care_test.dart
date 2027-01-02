@@ -77,8 +77,6 @@ class _SlowFiles extends MemoryUserFileStore {
   Future<String> save(String fileName, Uint8List bytes, {UserId? scope}) => saved.future;
 }
 
-class _Sync extends Mock implements CareTeamSyncService {}
-
 class _BrokenProviders extends Mock implements CareProvidersDataSource {}
 
 const _user = UserId.value('u-cov-care');
@@ -249,20 +247,9 @@ void main() {
       await finish(tester);
     });
 
-    testWidgets('a pull syncs the signed-in profile when cloud sync is on', (tester) async {
-      final sync = _Sync();
-      when(() => sync.sync(any())).thenAnswer((_) async {});
-      await start(tester, sync: true, extra: [careTeamSyncServiceProvider.overrideWithValue(sync)]);
-      await tester.widget<RefreshIndicator>(find.byType(RefreshIndicator)).onRefresh();
-      verify(() => sync.sync(profile)).called(1);
-      await finish(tester);
-    });
-
-    testWidgets('a pull does nothing without a profile', (tester) async {
-      final sync = _Sync();
-      await start(tester, sync: true, signedIn: false, extra: [careTeamSyncServiceProvider.overrideWithValue(sync)]);
-      await tester.widget<RefreshIndicator>(find.byType(RefreshIndicator)).onRefresh();
-      verifyNever(() => sync.sync(any()));
+    testWidgets('there is nothing to pull for, even with the sync flags on', (tester) async {
+      await start(tester, sync: true);
+      expect(find.byType(RefreshIndicator), findsNothing);
       await finish(tester);
     });
 
@@ -345,7 +332,7 @@ void main() {
       expect((p.specialty, p.email, p.clinic), ('Delivery', 'a@example.test', 'Test Branch'));
       expect((p.address, p.mapUrl, p.notes), ('Test Street', 'https://maps.example.test/y', 'Test note'));
       final files = await container.read(careProvidersDataSourceProvider).findFiles(p.id);
-      expect(files.map((f) => f.locator), containsAll(['mem/card.png', 'https://files.example.test/doc']));
+      expect(files.map((f) => f.locator), containsAll([endsWith('_card.png'), 'https://files.example.test/doc']));
       await finish(tester);
     });
 
@@ -523,14 +510,14 @@ void main() {
       await tapSeen(tester, find.text(state.strings.common.continue_));
       await tapSeen(tester, find.text(c.care_attach));
       await tapSeen(tester, find.text(r.att_src_gallery));
-      expect(await locators(), containsAll(['mem/card.png', 'https://files.example.test/new']));
+      expect(await locators(), containsAll([endsWith('_card.png'), 'https://files.example.test/new']));
 
       await tapSeen(tester, find.bySemanticsLabel('${c.care_link_remove} files.example.test').first);
       expect(await locators(), isNot(contains('https://files.example.test/old')));
       final gallery = tester.widget<VaultAttachmentGallery>(find.byType(VaultAttachmentGallery));
       gallery.onRemove!(0);
       await tester.pumpAndSettle();
-      expect(await locators(), isNot(contains('mem/card.png')));
+      expect(await locators(), isNot(contains(endsWith('_card.png'))));
       await finish(tester);
     });
 

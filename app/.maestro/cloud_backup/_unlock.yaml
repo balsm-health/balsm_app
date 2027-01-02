@@ -1,0 +1,26 @@
+appId: app.balsm.health
+# Relaunch and pass the device-account app lock (if shown).
+env:
+  APP_PASSWORD: "TestPass2026x"
+---
+- launchApp:
+    stopApp: true
+# The lock screen comes up a moment after the first frame; give it time.
+- extendedWaitUntil:
+    visible:
+      id: "unlockPasswordField"
+    timeout: 10000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: "unlockPasswordField"
+    commands:
+      - tapOn:
+          id: "unlockPasswordField"
+      - inputText: ${APP_PASSWORD}
+      - hideKeyboard
+      - tapOn: "Unlock"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 20000

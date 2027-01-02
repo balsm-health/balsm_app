@@ -98,20 +98,18 @@ class _MetricTile extends StatelessWidget {
               children: [
                 TextSpan(
                   text: tile.value,
-                  style: const TextStyle(
-                    fontFamily: 'Montserrat',
+                  style: Typo.displayFace(isRtl).copyWith(
                     fontWeight: FontWeight.w800,
                     fontSize: FontSizes.title,
                     color: AppColors.textPrimary,
-                    letterSpacing: -0.01 * 26,
+                    letterSpacing: isRtl ? 0 : -0.01 * 26,
                     height: 1.1,
                   ),
                 ),
                 if (tile.unit != null)
                   TextSpan(
                     text: isRtl ? ' ${tile.unit}' : ' ${tile.unit}',
-                    style: TextStyle(
-                      fontFamily: 'IBM Plex Sans',
+                    style: Typo.bodyFace(isRtl).copyWith(
                       fontWeight: FontWeight.w600,
                       fontSize: FontSizes.bodySm,
                       color: palette.textTertiary,

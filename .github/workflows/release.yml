@@ -304,6 +304,7 @@ jobs:
               <key>app.balsm.health</key><string>$PROFILE_NAME</string>
             </dict>
             <key>compileBitcode</key><false/>
+            <key>iCloudContainerEnvironment</key><string>Production</string>
           </dict></plist>
           EOF
       - id: signed

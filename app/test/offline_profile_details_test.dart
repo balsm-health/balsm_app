@@ -1,6 +1,7 @@
 import 'package:account/account.dart';
 import 'package:balsm_api/balsm_api.dart';
 import 'package:core/core.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -26,9 +27,13 @@ void main() {
   late AccountProfileUseCase profile;
 
   setUp(() {
-    storage = _MemStorage()..data[kAccountModeKey] = AccountMode.deviceOnly.wire;
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    storage = _MemStorage()
+      ..data[kAccountModeKey] = AccountMode.deviceOnly.wire
+      ..data['balsm.user_id'] = 'off-1';
     api = _MockAccountApi();
-    profile = AccountProfileUseCase(api, storage);
+    profile = AccountProfileUseCase(api, storage, DriftAccountDetails(db));
   });
 
   test('a new device-only account loads an empty profile, so the screen can save', () async {
@@ -76,7 +81,7 @@ void main() {
     final r = await profile.update(UpdateProfileInput(dateOfBirth: '${now.year - 10}-01-01'.padLeft(10, '0')));
     expect(r.isFailure, isTrue);
     expect(r.error, isA<ValidationFailure>());
-    expect(storage.data.containsKey(AccountProfileUseCase.kLocalProfileKey), isFalse);
+    expect(await profile.localDetails(), isNull);
   });
 
   test('online accounts still use the API', () async {
@@ -85,7 +90,7 @@ void main() {
     when(() => api.updateProfile(any())).thenAnswer((_) async {});
     await profile.update(const UpdateProfileInput(firstName: 'Test'));
     verify(() => api.updateProfile(any())).called(1);
-    expect(storage.data.containsKey(AccountProfileUseCase.kLocalProfileKey), isFalse);
+    expect(await profile.localDetails(), isNull);
   });
 
   test('dropLocal forgets the details without sending them', () async {

@@ -86,7 +86,7 @@ void main() {
     addTearDown(() => dir.delete(recursive: true));
     sqlite3.open(file.path)
       ..execute('CREATE TABLE health_record (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, type TEXT NOT NULL, '
-          'title TEXT NOT NULL, tags TEXT NOT NULL, source TEXT NOT NULL, taken_at TEXT NOT NULL, '
+          'title TEXT NOT NULL, tags TEXT NOT NULL, source TEXT NOT NULL, file_path TEXT, taken_at TEXT NOT NULL, '
           'created_at TEXT NOT NULL)')
       ..dispose();
 

@@ -17,7 +17,6 @@ import 'package:app/balsm_app/widgets/qr_scan_resolve.dart';
 import 'package:auth/auth.dart' show LinkProvider;
 import 'package:core/core.dart';
 import 'package:emergency_card/emergency_card.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -143,14 +142,8 @@ void main() {
       late PatientAppState s;
       s = await host(tester, Builder(builder: (c) => TermsLine(s: AppScope.of(c))));
       final a = s.strings.auth;
-      final spans = <TextSpan>[];
-      tester.widget<RichText>(find.byType(RichText).first).text.visitChildren((span) {
-        spans.addAll([span].whereType<TextSpan>().where((t) => t.recognizer != null));
-        return true;
-      });
-      expect(spans.map((t) => t.text), [a.ph_terms_link, a.ph_priv_link]);
-      for (final (span, title) in [(spans[0], a.legal_terms_t), (spans[1], a.legal_priv_t)]) {
-        (span.recognizer! as TapGestureRecognizer).onTap!();
+      for (final (link, title) in [(a.ph_terms_link, a.legal_terms_t), (a.ph_priv_link, a.legal_priv_t)]) {
+        await tester.tap(find.text(link));
         await tester.pumpAndSettle();
         expect(find.text(title), findsOne);
         await tester.tap(find.byIcon(LucideIcons.x));
