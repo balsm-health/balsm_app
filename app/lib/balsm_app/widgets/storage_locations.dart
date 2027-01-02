@@ -167,16 +167,3 @@ class LocIcons extends StatelessWidget {
     );
   }
 }
-
-/// Where one record is, in a list: this device, and the clouds it has reached.
-class RecordPlaces extends StatelessWidget {
-  const RecordPlaces({required this.s, required this.clouds, super.key});
-  final PatientAppState s;
-  final Set<StorageTarget> clouds;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-        label: locSummary(s.strings.storage, clouds.toList()),
-        child: LocIcons(targets: clouds.toList(), size: 26),
-      );
-}

@@ -52,10 +52,14 @@ void main() {
     List<RecordDocument> records = const [],
     OwnSync? sync,
     Set<String> reached = const {'gdrive'},
+    BackupTarget? backup,
+    SyncStatus? status,
   }) async {
     final shown = await SyncScreen.pump(
       tester,
       sync ?? labs,
+      backup: backup,
+      status: status,
       home: (_) => Material(child: screen),
       overrides: [
         fileStandingProvider.overrideWith((ref, path) => standing),
@@ -77,7 +81,7 @@ void main() {
       find.byWidgetPredicate((w) => w is RoundBtn && w.semanticLabel == screen.s.strings.common.a11y_delete);
 
   group('where a record is kept', () {
-    const places = 'Device · backup and sync in Google Drive';
+    const places = 'Synced';
     for (final (name, screen, taps) in <(String, Widget, List<String>)>[
       ('its own page', RecordDetailScreen(record: record()), const []),
       ('its storage sheet', Opener((c) => showManageRecordStorage(c, record: record())), const ['open']),
@@ -94,17 +98,17 @@ void main() {
 
       testWidgets('is not only this phone then: $name', (tester) async {
         await open(tester, labs);
-        expect(find.textContaining('Local only', findRichText: true), findsNothing);
+        expect(find.text('Only on this device'), findsNothing);
       });
 
       testWidgets('is said as before when its kind does not sync: $name', (tester) async {
         await open(tester, syncing(careForAll));
-        expect(find.textContaining('Local only', findRichText: true), findsOneWidget);
+        expect(find.text('Only on this device'), findsOneWidget);
       });
 
       testWidgets('is said as before while sync is switched off: $name', (tester) async {
         await open(tester, syncing(emptyPolicy.all(SyncKind.labs), isAllowed: false));
-        expect(find.textContaining('Local only', findRichText: true), findsOneWidget);
+        expect(find.text('Only on this device'), findsOneWidget);
       });
     }
 
@@ -134,9 +138,35 @@ void main() {
       expect(find.text(places), findsNothing);
     });
 
+    for (final (what, reached, made, words) in [
+      ('a backup and sync', const {'gdrive'}, DateTime(2026, 6), 'Backed up and synced'),
+      ('a backup', const <String>{}, DateTime(2026, 6), 'Backed up'),
+      ('a backup from before it', const <String>{}, DateTime(2026, 4), 'Only on this device'),
+    ]) {
+      testWidgets('$what is said as: $words', (tester) async {
+        await show(
+          tester,
+          RecordDetailScreen(record: record()),
+          null,
+          reached: reached,
+          backup: BackupTarget.drive,
+          status: SyncStatus(state: SyncState.synced, lastSyncedAt: made),
+        );
+        expect(find.text(words), findsOneWidget);
+      });
+    }
+
+    testWidgets('the box is one button that says it all', (tester) async {
+      await show(tester, RecordDetailScreen(record: record()), null);
+      expect(
+        tester.getSemantics(byId('record.place')),
+        isSemantics(isButton: true, label: 'Synced\nManage storage\nOn this device, Google Drive'),
+      );
+    });
+
     testWidgets('the place is spoken', (tester) async {
       await show(tester, const RecordsScreen(), null, records: [record()], reached: const {});
-      expect(find.bySemanticsLabel(RegExp('This device only')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('On this device')), findsOneWidget);
     });
 
     testWidgets('and of the phone when its kind does not sync', (tester) async {

@@ -5,6 +5,7 @@ import 'package:records/records.dart';
 
 import '../../app_state.dart';
 import '../../storage_target.dart';
+import '../../widgets/storage_locations.dart';
 import '../own_sync_choices.dart';
 import '../own_sync_controller.dart';
 import '../own_sync_files.dart';
@@ -39,6 +40,19 @@ extension OwnSyncOfProfile on WidgetRef {
     return syncedClouds(record.type.syncKind, watch(currentProfileIdProvider))
         .where((c) => reached.contains(c.id))
         .toSet();
+  }
+
+  /// The clouds whose backup has [record] as it is now: made after its last
+  /// change, and still this device's.
+  Set<StorageTarget> backupsOfRecord(PatientAppState s, RecordDocument record) {
+    final changedAt = record.history.events.map((e) => e.at).fold(record.createdAt, (a, b) => b.isAfter(a) ? b : a);
+    bool has(SyncStatus status) => !backupStopsHere(status) && (status.lastSyncedAt?.isAfter(changedAt) ?? false);
+    final (main, other) = (watch(syncStatusProvider), watch(secondBackupStatusProvider));
+    if (!s.backup.active) return const {};
+    return {
+      if (has(main)) storageTargetFor(s.backup.target),
+      if (s.backup.second case final second? when has(other)) storageTargetFor(second),
+    };
   }
 
   /// "It also goes from your other phones and from Google Drive", for deleting

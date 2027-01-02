@@ -62,8 +62,8 @@ String? notBackedUpLine(PatientAppState s, SyncStatus status) {
 /// BkLocPill, board 8.1): "Backed up", "In the next backup" or "Only on this
 /// phone", with its icon; tapped, it explains ([showCategoryStorage]).
 ///
-/// [compact] draws the icon alone, for a header that already holds buttons
-/// (`storage.jsx` DataLocPill `compact`); the words stay in its Semantics
+/// Once the data is in a cloud it shows the places' icons alone, and always
+/// with [compact] (`storage.jsx` DataLocPill); the words stay in its Semantics
 /// label.
 class DataLocPill extends ConsumerWidget {
   const DataLocPill({required this.category, super.key, this.compact = false});
@@ -79,6 +79,10 @@ class DataLocPill extends ConsumerWidget {
     final loc = dataLocFor(s, status);
     final accent = AccentScope.of(context).d;
     final (icon, label, color) = _synced(s, ref, accent) ?? _look(st, loc, accent);
+    final reached = _reached(s, ref, status);
+    // The icons say which clouds; words are for when there is none, or when it
+    // waits for something.
+    final hasWords = !compact && (reached.isEmpty || icon != LucideIcons.cloud);
 
     // `container:` keeps it a node of its own, the pill's size: without it the
     // button merged into the header row and covered the title and Back,
@@ -97,7 +101,7 @@ class DataLocPill extends ConsumerWidget {
           child: Container(
             // 30 tall as designed; taller when large system text needs it.
             constraints: const BoxConstraints(minHeight: 30),
-            padding: compact
+            padding: !hasWords
                 ? const EdgeInsetsDirectional.symmetric(horizontal: 7, vertical: 3)
                 : const EdgeInsetsDirectional.fromSTEB(8, 3, 10, 3),
             // The tap target stretches the pill to its minimum width; keep the
@@ -112,11 +116,8 @@ class DataLocPill extends ConsumerWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (compact)
-                  LocIcons(targets: _reached(s, ref, status).toList())
-                else
-                  Icon(icon, size: 14, color: palette.ink(color)),
-                if (!compact) ...[
+                if (!hasWords) LocIcons(targets: reached.toList()) else Icon(icon, size: 14, color: palette.ink(color)),
+                if (hasWords) ...[
                   const SizedBox(width: 6),
                   // Flexible: at large text the words wrap inside the pill
                   // rather than running past the header's edge.

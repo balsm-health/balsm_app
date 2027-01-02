@@ -6899,6 +6899,9 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get intro_no_backup =>
       "Backup is off. Choose where each kind is synced, for everyone or for the profiles you pick.";
   String get sync_all => "Sync all";
+  String get rec_both => "Backed up and synced";
+  String get rec_backed => "Backed up";
+  String get rec_synced => "Synced";
   String get pk_select => "Select";
   String get pk_all => "Select all";
   String get pk_none => "Clear all";
@@ -7417,6 +7420,12 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return intro_no_backup;
       case 'sync_all':
         return sync_all;
+      case 'rec_both':
+        return rec_both;
+      case 'rec_backed':
+        return rec_backed;
+      case 'rec_synced':
+        return rec_synced;
       case 'pk_select':
         return pk_select;
       case 'pk_all':

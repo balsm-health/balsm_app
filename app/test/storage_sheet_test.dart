@@ -365,7 +365,7 @@ void main() {
       final at = DateTime.now();
       c.read(syncStatusProvider.notifier).set(SyncState.synced, lastSyncedAt: at);
       await frames(tester);
-      expect(find.text(st(s).loc_backed), findsOneWidget);
+      expect(find.bySemanticsLabel(st(s).loc_a11y(st(s).loc_backed)), findsOneWidget);
 
       await tester.tap(find.byType(DataLocPill));
       await frames(tester);

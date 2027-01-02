@@ -173,7 +173,7 @@ void main() {
 
     testWidgets('names the cloud once all is there', (tester) async {
       await pump(tester, syncing(careForAll));
-      expect(find.text('Google Drive'), findsOneWidget);
+      expect(tester.getSemantics(byId('storage.locPill')).label, 'Where this is kept: Google Drive');
     });
 
     testWidgets('says what it waits for otherwise', (tester) async {

@@ -7053,6 +7053,9 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
       "نسختك الاحتياطية تضم دائمًا كل الملفات وكل بياناتها. ويمكن أن يُزامَن كل نوع أيضًا، للجميع أو لملفات بعينها.";
   String get intro_no_backup => "النسخ الاحتياطي متوقف. ويمكن أن يُزامَن كل نوع، للجميع أو لملفات بعينها.";
   String get sync_all => "مزامنة الكل";
+  String get rec_both => "منسوخ ومُزامَن";
+  String get rec_backed => "محفوظ احتياطيًا";
+  String get rec_synced => "مُزامَن";
   String get pk_select => "تحديد";
   String get pk_all => "تحديد الكل";
   String get pk_none => "إلغاء تحديد الكل";
@@ -7593,6 +7596,12 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return intro_no_backup;
       case 'sync_all':
         return sync_all;
+      case 'rec_both':
+        return rec_both;
+      case 'rec_backed':
+        return rec_backed;
+      case 'rec_synced':
+        return rec_synced;
       case 'pk_select':
         return pk_select;
       case 'pk_all':

@@ -2209,6 +2209,9 @@
     "intro_no_backup": "النسخ الاحتياطي متوقف. ويمكن أن يُزامَن كل نوع، للجميع أو لملفات بعينها.",
     "sync_all": "مزامنة الكل",
     // Several kinds picked, and changed together.
+    "rec_both": "منسوخ ومُزامَن",
+    "rec_backed": "محفوظ احتياطيًا",
+    "rec_synced": "مُزامَن",
     "pk_select": "تحديد",
     "pk_all": "تحديد الكل",
     "pk_none": "إلغاء تحديد الكل",

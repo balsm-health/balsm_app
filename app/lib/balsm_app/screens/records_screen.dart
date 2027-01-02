@@ -13,7 +13,7 @@ import '../kit.dart';
 import '../own_sync/ui/own_sync_deletion.dart';
 import '../responsive.dart';
 import '../widgets/entry_attribution.dart';
-import '../widgets/storage_locations.dart';
+import '../widgets/record_places.dart';
 import 'family/profile_bar.dart';
 import 'records_detail.dart';
 
@@ -486,8 +486,7 @@ class _RecordCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = AppScope.of(context);
     final style = recordTypeStyle(record.type);
-    final places = ref.placesOfRecord(record);
-    final icons = RecordPlaces(s: s, clouds: places);
+    final icons = RecordPlaces(record: record);
     // Someone else's entry is named by its chip, never "You uploaded".
     final attributed = record.history.isAttributed;
     final source = record.source.isSelf ? (attributed ? null : s.strings.records.rec_self) : record.source.value;

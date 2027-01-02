@@ -2255,6 +2255,9 @@
     "intro_no_backup": "Backup is off. Choose where each kind is synced, for everyone or for the profiles you pick.",
     "sync_all": "Sync all",
     // Several kinds picked, and changed together.
+    "rec_both": "Backed up and synced",
+    "rec_backed": "Backed up",
+    "rec_synced": "Synced",
     "pk_select": "Select",
     "pk_all": "Select all",
     "pk_none": "Clear all",
