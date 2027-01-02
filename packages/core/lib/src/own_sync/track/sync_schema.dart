@@ -26,6 +26,7 @@ const kSyncTables = {
   'own_sync_attempt',
   'own_sync_upload',
   'own_sync_waiting',
+  'own_sync_sent',
 };
 
 /// The tables a restore empties: what they say is about the phone the backup
@@ -38,6 +39,7 @@ const kSyncTablesOfInstallation = [
   'own_sync_attempt',
   'own_sync_upload',
   'own_sync_waiting',
+  'own_sync_sent',
 ];
 
 const _tables = <String>[
@@ -207,6 +209,20 @@ const _tables = <String>[
     hash TEXT NOT NULL,
     PRIMARY KEY (user_id, cloud, hash)
   )''',
+  // The newest change of each bucket (`rev` of `own_sync_version`) that a run
+  // found or put in a cloud, but for files that wait (`own_sync_waiting`).
+  // `buckets`: how many the kind was spread over.
+  '''
+  CREATE TABLE IF NOT EXISTS own_sync_sent (
+    user_id TEXT NOT NULL,
+    cloud TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    profile TEXT NOT NULL,
+    bucket INTEGER NOT NULL,
+    buckets INTEGER NOT NULL,
+    rev INTEGER NOT NULL,
+    PRIMARY KEY (user_id, cloud, kind, profile, bucket)
+  )''',
   // Files of the vault that nothing uses, `<owner>/<name>`, since when, and on
   // how many `days` that was seen, `seen_on` (days since 1970) the last time
   // (`LeftFiles`). Of the whole phone, so it has no account.
@@ -371,6 +387,7 @@ const _ownedTables = [
   'own_sync_attempt',
   'own_sync_upload',
   'own_sync_waiting',
+  'own_sync_sent',
 ];
 
 Future<List<String>> _ownedSyncTables(GeneratedDatabase db) async =>

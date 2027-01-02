@@ -6,9 +6,8 @@ import 'package:app/balsm_app/own_sync/ui/own_sync_file_note.dart';
 import 'package:app/balsm_app/screens/prescriptions_screen.dart';
 import 'package:app/balsm_app/screens/records_detail.dart';
 import 'package:app/balsm_app/screens/records_screen.dart';
-import 'package:app/balsm_app/storage_target.dart';
 import 'package:app/balsm_app/widgets/attachment_thumb.dart';
-import 'package:app/balsm_app/widgets/badges.dart';
+import 'package:app/balsm_app/widgets/storage_locations.dart';
 import 'package:app/balsm_app/widgets/vault_file_viewer.dart';
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
@@ -52,6 +51,7 @@ void main() {
     FileStanding? standing, {
     List<RecordDocument> records = const [],
     OwnSync? sync,
+    Set<String> reached = const {'gdrive'},
   }) async {
     final shown = await SyncScreen.pump(
       tester,
@@ -59,6 +59,7 @@ void main() {
       home: (_) => Material(child: screen),
       overrides: [
         fileStandingProvider.overrideWith((ref, path) => standing),
+        recordCloudsProvider.overrideWith((_) => {'x': reached}),
         recordListProvider.overrideWith((ref) => Stream.value(records)),
         recordDocumentProvider.overrideWith((ref, id) => const Stream.empty()),
       ],
@@ -115,12 +116,32 @@ void main() {
 
     testWidgets('the list has the mark of the cloud', (tester) async {
       await show(tester, const RecordsScreen(), null, records: [record()]);
-      expect(tester.widget<StorageBadge>(find.byType(StorageBadge)).storage, drive);
+      expect(tester.widget<LocIcons>(find.byType(LocIcons)).targets, [drive]);
+    });
+
+    testWidgets('and of the phone beside it', (tester) async {
+      await show(tester, const RecordsScreen(), null, records: [record()]);
+      expect(tester.widget<LocIcons>(find.byType(LocIcons)).hasDevice, isTrue);
+    });
+
+    testWidgets('a record that is not there yet has the mark of the phone only', (tester) async {
+      await show(tester, const RecordsScreen(), null, records: [record()], reached: const {});
+      expect(tester.widget<LocIcons>(find.byType(LocIcons)).targets, isEmpty);
+    });
+
+    testWidgets('and its page does not name the cloud', (tester) async {
+      await show(tester, RecordDetailScreen(record: record()), null, reached: const {});
+      expect(find.text(places), findsNothing);
+    });
+
+    testWidgets('the place is spoken', (tester) async {
+      await show(tester, const RecordsScreen(), null, records: [record()], reached: const {});
+      expect(find.bySemanticsLabel(RegExp('This device only')), findsOneWidget);
     });
 
     testWidgets('and of the phone when its kind does not sync', (tester) async {
       await show(tester, const RecordsScreen(), null, records: [record()], sync: syncing(careForAll));
-      expect(tester.widget<StorageBadge>(find.byType(StorageBadge)).storage, StorageTarget.local);
+      expect(tester.widget<LocIcons>(find.byType(LocIcons)).targets, isEmpty);
     });
   });
 

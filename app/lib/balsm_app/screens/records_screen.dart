@@ -12,8 +12,8 @@ import '../flags.dart';
 import '../kit.dart';
 import '../own_sync/ui/own_sync_deletion.dart';
 import '../responsive.dart';
-import '../widgets/badges.dart';
 import '../widgets/entry_attribution.dart';
+import '../widgets/storage_locations.dart';
 import 'family/profile_bar.dart';
 import 'records_detail.dart';
 
@@ -486,7 +486,8 @@ class _RecordCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = AppScope.of(context);
     final style = recordTypeStyle(record.type);
-    final place = ref.placesOfRecord(record.type).firstOrNull ?? s.storageProvider;
+    final places = ref.placesOfRecord(record);
+    final icons = RecordPlaces(s: s, clouds: places);
     // Someone else's entry is named by its chip, never "You uploaded".
     final attributed = record.history.isAttributed;
     final source = record.source.isSelf ? (attributed ? null : s.strings.records.rec_self) : record.source.value;
@@ -573,12 +574,12 @@ class _RecordCard extends ConsumerWidget {
                   if (large)
                     Padding(
                       padding: const EdgeInsetsDirectional.only(top: 6),
-                      child: StorageBadge(storage: place),
+                      child: icons,
                     ),
                 ],
               ),
             ),
-            if (!large) ...[const SizedBox(width: 8), StorageBadge(storage: place)],
+            if (!large) ...[const SizedBox(width: 8), icons],
             if (selected == null) ...[
               const SizedBox(width: 6),
               Chevron(rtl: s.rtl),

@@ -65,6 +65,17 @@ final FutureProviderFamily<int, OwnSyncFilesOf> ownSyncFileBytesProvider =
   );
 });
 
+/// The clouds each record has reached, by the record's id.
+final FutureProvider<Map<String, Set<String>>> recordCloudsProvider = FutureProvider.autoDispose((ref) async {
+  final userId = ref.watch(currentUserIdProvider)?.value;
+  if (userId == null || !ref.watch(ownSyncProvider.select((v) => v.isOn))) return const {};
+  // A record was added or changed, or a run ended.
+  ref
+    ..watch(ownSyncProvider.select((v) => v.runningIn))
+    ..watch(dataRevisionProvider);
+  return recordClouds(ref.watch(appDatabaseProvider), userId: userId);
+});
+
 /// Whether the file at a path is on another phone only.
 final ProviderFamily<bool, String> fileIsAwayProvider = Provider.autoDispose
     .family<bool, String>((ref, path) => ref.watch(fileStandingProvider(path)).value?.isHere == false);

@@ -120,6 +120,7 @@ class SyncAccounts {
           'DELETE FROM own_sync_object WHERE user_id = ? AND cloud = ?',
           [_userId, cloud],
         );
+        await _db.customStatement('DELETE FROM own_sync_sent WHERE user_id = ? AND cloud = ?', [_userId, cloud]);
         await _db.customStatement(
           'INSERT INTO own_sync_cloud (user_id, cloud, set_id, account, policy, joined, seen_copy) '
           'VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -134,7 +135,7 @@ class SyncAccounts {
   /// between, and when, from what the other phones changed.
   Future<void> stopUsing(String cloud) => _db.transaction(() async {
         await Future.forEach(
-          const ['own_sync_cloud', 'own_sync_object', 'own_sync_upload', 'own_sync_waiting'],
+          const ['own_sync_cloud', 'own_sync_object', 'own_sync_upload', 'own_sync_waiting', 'own_sync_sent'],
           (t) => _db.customStatement('DELETE FROM $t WHERE user_id = ? AND cloud = ?', [_userId, cloud]),
         );
         if ((await copies()).isNotEmpty) return;

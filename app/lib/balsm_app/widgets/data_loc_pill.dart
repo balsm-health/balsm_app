@@ -22,6 +22,7 @@ import '../own_sync/own_sync.dart';
 import '../own_sync/own_sync_choices.dart';
 import '../own_sync/own_sync_controller.dart';
 import '../own_sync/ui/own_sync_data_sheet.dart';
+import '../own_sync/ui/own_sync_deletion.dart';
 import '../own_sync/ui/own_sync_people.dart';
 import '../own_sync/ui/own_sync_words.dart';
 import '../screens/storage_sheet.dart' show showStorageSync;
@@ -112,7 +113,7 @@ class DataLocPill extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (compact)
-                  LocIcons(targets: syncTargetsFor(category, s, status))
+                  LocIcons(targets: _reached(s, ref, status).toList())
                 else
                   Icon(icon, size: 14, color: palette.ink(color)),
                 if (!compact) ...[
@@ -132,6 +133,24 @@ class DataLocPill extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  /// The clouds that have all of it as it is now.
+  Set<StorageTarget> _reached(PatientAppState s, WidgetRef ref, SyncStatus status) {
+    final sync = ref.watch(ownSyncProvider);
+    final active = ref.watch(currentProfileIdProvider);
+    final person =
+        ref.watch(ownSyncPeopleProvider).where((p) => p.profile == active?.value || p.isSelf && active == null);
+    final kinds = category.kinds.where((k) => k.canOwnSync);
+    bool isThere(DataCategory k) => switch (sync.stateOf(k.syncKind, person.cloudIds).state) {
+          OwnSyncState.synced || OwnSyncState.filesNotHere => true,
+          _ => false,
+        };
+    return {
+      if (hasCurrentBackup(s, status)) ...syncTargetsFor(category, s, status),
+      if (sync.isAllowed && sync.isOn && kinds.isNotEmpty && kinds.every(isThere))
+        ...kinds.expand((k) => ref.syncedClouds(k.syncKind, active)),
+    };
   }
 
   /// While this kind syncs for the profile on screen: the cloud's name once

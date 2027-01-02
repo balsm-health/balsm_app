@@ -13,6 +13,7 @@ import '../model/sync_entity.dart';
 import '../model/sync_kind.dart';
 import '../model/sync_table_map.dart';
 import '../policy/sync_policy.dart';
+import '../status/record_clouds.dart';
 import '../status/scope_status.dart';
 import '../store/sync_store.dart';
 import '../track/change_capture.dart';
@@ -84,6 +85,7 @@ class SyncRun {
   static Future<bool> _always() async => true;
   final SyncAccounts _accounts;
   final ItemStates _states;
+  late final SentChanges _sent = SentChanges(_db, _userId, cloud);
   final ItemRows _rows;
   final ChangeCapture _capture;
 
@@ -249,6 +251,7 @@ class SyncRun {
     final wanted = await files?.wanted(active) ?? const [];
     final toSend = await files?.toSend(wanted) ?? const [];
     _unsent = toSend.map((f) => f.hash).toSet();
+    await _sent.keepOnly(policy.scopes);
     // What can be read at once goes first, then the files, then what names them.
     await write();
     if (files != null && toSend.isNotEmpty && isPolicySent && !_isFull) {
@@ -734,7 +737,8 @@ class SyncRun {
       profile: scope.profile,
       buckets: scope.buckets,
     ))[index];
-    if (revision == null || CloudObjects.isUpToDate(tagged, revision)) return;
+    if (revision == null) return;
+    if (CloudObjects.isUpToDate(tagged, revision)) return _sent.note(scope, index, revision);
     final (:items, revision: upTo) = await _db.transaction(() async {
       await _look();
       final stored = await _states.inBucket(
@@ -765,6 +769,7 @@ class SyncRun {
       revision: isWhole ? upTo : 0,
       seal: (name) => _seal(body, name, tag),
     );
+    await _sent.note(scope, index, upTo);
   }
 
   /// [item] as it may be sent now: it says nothing of a file that is not in

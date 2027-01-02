@@ -7,6 +7,7 @@ import '../../app_state.dart';
 import '../../storage_target.dart';
 import '../own_sync_choices.dart';
 import '../own_sync_controller.dart';
+import '../own_sync_files.dart';
 import 'own_sync_words.dart';
 
 extension OwnSyncOfRecord on RecordType {
@@ -32,8 +33,13 @@ extension OwnSyncOfProfile on WidgetRef {
     return OwnSyncChoices(sync, profiles: people).cloudsOf(kind);
   }
 
-  /// The clouds that have the records of [type] of whoever is shown.
-  Set<StorageTarget> placesOfRecord(RecordType type) => syncedClouds(type.syncKind, watch(currentProfileIdProvider));
+  /// The clouds that have [record] as it is now, and not only will.
+  Set<StorageTarget> placesOfRecord(RecordDocument record) {
+    final reached = watch(recordCloudsProvider).value?[record.id.value] ?? const <String>{};
+    return syncedClouds(record.type.syncKind, watch(currentProfileIdProvider))
+        .where((c) => reached.contains(c.id))
+        .toSet();
+  }
 
   /// "It also goes from your other phones and from Google Drive", for deleting
   /// something of a kind that syncs. Null when it does not.

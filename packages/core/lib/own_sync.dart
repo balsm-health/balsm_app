@@ -27,6 +27,7 @@ export 'src/own_sync/model/sync_kind.dart';
 export 'src/own_sync/own_cloud_sync_flag.dart';
 export 'src/own_sync/policy/sync_policy.dart';
 export 'src/own_sync/status/file_standing.dart';
+export 'src/own_sync/status/record_clouds.dart' show recordClouds;
 export 'src/own_sync/status/scope_status.dart';
 export 'src/own_sync/status/sync_file_bytes.dart';
 export 'src/own_sync/store/cloudkit_sync_store.dart';

@@ -24,6 +24,7 @@ import '../widgets/badges.dart';
 import '../widgets/date_time_row.dart';
 import '../widgets/entry_attribution.dart';
 import '../widgets/photo_attach.dart';
+import '../widgets/storage_locations.dart';
 import '../widgets/vault_file_viewer.dart';
 import 'record_draft.dart';
 import 'records_screen.dart';
@@ -359,7 +360,8 @@ class _StorageRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final target = ref.placesOfRecord(record.type).firstOrNull ?? s.storageProvider;
+    final places = ref.placesOfRecord(record);
+    final target = places.firstOrNull ?? s.storageProvider;
     final c = storageCfg(target);
     return Semantics(
       button: true,
@@ -384,7 +386,7 @@ class _StorageRow extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // Where the record is kept is read in full; it wraps.
-                    _WhereKept(s: s, type: record.type, weight: FontWeight.w700),
+                    _WhereKept(s: s, record: record, weight: FontWeight.w700),
                     const SizedBox(height: 2),
                     Row(
                       children: [
@@ -402,7 +404,7 @@ class _StorageRow extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              StorageBadge(storage: target),
+              LocIcons(targets: places.toList(), size: 26),
             ],
           ),
         ),
@@ -411,22 +413,24 @@ class _StorageRow extends ConsumerWidget {
   }
 }
 
-/// Where records of [type] are kept: the clouds they sync to, or the old
-/// setting, which knows nothing of them, when they do not.
+/// Where [record] is kept: the clouds it has reached, or the old setting,
+/// which knows nothing of them, when it is in none.
 class _WhereKept extends ConsumerWidget {
-  const _WhereKept({required this.s, required this.type, required this.weight});
+  const _WhereKept({required this.s, required this.record, required this.weight});
   final PatientAppState s;
-  final RecordType type;
+  final RecordDocument record;
   final FontWeight weight;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final st = s.strings.storage;
     final target = s.storageProvider;
-    final clouds = ref.placesOfRecord(type);
+    final clouds = ref.placesOfRecord(record);
     final style = Typo.bodySm(ar: s.rtl);
     final main = style.copyWith(fontWeight: weight, color: AppColors.textPrimary);
-    if (clouds.isNotEmpty) return Text(s.placesLine(type.category, ref.watch(syncStatusProvider), clouds), style: main);
+    if (clouds.isNotEmpty) {
+      return Text(s.placesLine(record.type.category, ref.watch(syncStatusProvider), clouds), style: main);
+    }
     return Text.rich(
       TextSpan(
         children: [
@@ -522,7 +526,7 @@ class _ManageStorageSheetState extends ConsumerState<_ManageStorageSheet> {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final st = s.strings.storage;
-    final target = ref.placesOfRecord(widget.record.type).firstOrNull ?? s.storageProvider;
+    final target = ref.placesOfRecord(widget.record).firstOrNull ?? s.storageProvider;
     final cfg = storageCfg(target);
 
     return Container(
@@ -578,7 +582,8 @@ class _ManageStorageSheetState extends ConsumerState<_ManageStorageSheet> {
 
   Widget _actions(PatientAppState s) {
     final st = s.strings.storage;
-    final target = ref.placesOfRecord(widget.record.type).firstOrNull ?? s.storageProvider;
+    final places = ref.placesOfRecord(widget.record);
+    final target = places.firstOrNull ?? s.storageProvider;
     final cfg = storageCfg(target);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -595,9 +600,9 @@ class _ManageStorageSheetState extends ConsumerState<_ManageStorageSheet> {
             children: [
               StorageIcon(target, size: 16, color: cfg.color),
               const SizedBox(width: 10),
-              Expanded(child: _WhereKept(s: s, type: widget.record.type, weight: FontWeight.w600)),
+              Expanded(child: _WhereKept(s: s, record: widget.record, weight: FontWeight.w600)),
               const SizedBox(width: 8),
-              StorageBadge(storage: target),
+              LocIcons(targets: places.toList(), size: 26),
             ],
           ),
         ),

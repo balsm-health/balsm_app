@@ -163,3 +163,6 @@ Format — one entry per lesson, newest first:
 - **A design section is one section.** The cloud page had sync's own rows, a status line and a second heading around the
   design's "Syncing here". Before calling a screen done, put its headings, rows and buttons beside the design's, in order;
   anything extra is left out, or asked about first.
+- **Show where data is, not where it will go.** A record just added had the cloud's icon, because the icon followed the
+  chosen location. A place mark names this device, and a cloud only once the item, as it is now and with its file, has
+  reached it (`recordClouds`).
